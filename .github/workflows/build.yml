@@ -14,8 +14,8 @@ jobs:
       - name: Build Android
         working-directory: mobile_flutter
         run: |
-          cp -r lib /tmp/lib_bak && flutter create --platforms=android --project-name parus . && cp -rf /tmp/lib_bak/* lib/ && rm -rf test
-          sed -i 's/<application/    <uses-permission android:name="android.permission.INTERNET"\/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"\/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"\/>\n    <uses-permission android:name="android.permission.WAKE_LOCK"\/>\n    <application android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml
+          cp -r lib /tmp/lib_bak && flutter create --platforms=android . && cp -rf /tmp/lib_bak/* lib/ && rm -rf test
+          sed -i 's/<application/    <uses-permission android:name="android.permission.INTERNET"\/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"\/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"\/>\n    <uses-permission android:name="android.permission.WAKE_LOCK"\/>\n    <application android:label="PaRUS" android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml
           flutter pub get
           flutter build apk --release
       - uses: actions/upload-artifact@v4
