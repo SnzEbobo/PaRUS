@@ -1,4 +1,4 @@
-name: parus_app
+﻿name: parus_app
 environment:
   sdk: ^3.5.0
 dependencies:
@@ -13,6 +13,7 @@ dependencies:
   wakelock_plus: any
   battery_plus: any
   flutter_map: any
-  latlong2: any
+  latlong2: ^0.9.1
 flutter:
   uses-material-design: true
+
