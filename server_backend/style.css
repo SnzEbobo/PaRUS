@@ -1,0 +1,15 @@
+body { margin: 0; font-family: sans-serif; display: flex; flex-direction: column; height: 100vh; background: #0f172a; color: #fff; }
+#main { display: flex; flex: 1; overflow: hidden; position: relative; }
+#map { flex: 3; height: 100%; }
+#sidebar { flex: 1; min-width: 320px; padding: 15px; background: #111827; border-left: 1px solid #334155; overflow-y: auto; }
+h2, h3 { margin: 0 0 8px 0; color: #38bdf8; }
+.box { background: #1e293b; padding: 10px; border-radius: 8px; margin-bottom: 10px; border: 1px solid #334155; }
+select, input { width: 100%; box-sizing: border-box; padding: 6px; margin-top: 4px; background: #0f172a; border: 1px solid #475569; color: #fff; border-radius: 4px; }
+button { width: 100%; padding: 8px; margin-top: 8px; background: #0284c7; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+.btn-red { background: #dc2626; }
+.btn-green { background: #16a34a; }
+.boat-card { background: #0f172a; padding: 10px; margin-top: 8px; border-radius: 6px; border-left: 4px solid #38bdf8; font-size: 13px; }
+#map-toggle { position: absolute; bottom: 20px; left: 20px; z-index: 1000; width: auto; background: #fff; color: #111; border: 2px solid #ccc; padding: 8px 14px; }
+#replay-bar { height: 58px; background: #1e293b; border-top: 1px solid #334155; display: flex; align-items: center; padding: 0 20px; gap: 15px; }
+#replay-bar button { width: auto; margin: 0; padding: 8px 14px; }
+#timeline { flex: 1; }

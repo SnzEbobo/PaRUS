@@ -1,0 +1,741 @@
+
+1. Общая архитектура системы
+
+Система работает в двух режимах: Live (гонка в реальном времени) и Post-Race (разбор полетов).
+1. Яхта (Edge-узел):
+	• ESP32-S: Опрашивает датчики (потенциометр/энкодер на руле, тензодатчик шкота, флюгер/анемометр) и отправляет пакеты по Wi-Fi (UDP или WebSockets) на локальный IP смартфона.
+	• Android-смартфон: Выступает роутером (Wi-Fi Hotspot), агрегатором данных (GPS 1–10 Гц + акселерометр + компас + пакеты от ESP32), бортовым компьютером (вывод приборов на экран) и буфером памяти.
+2. Облако / Стационарный ПК (Сервер):
+	• Принимает облегченные пакеты телеметрии по 4G (протокол MQTT или WebSockets) для отрисовки гонки в реальном времени.
+	• После гонки по команде тренера запрашивает со смартфонов полные, высокоточные логи (в формате JSON/CSV или GPX) для детального 2D/3D-разбора.
+
+2. Реализация компонентов и стек технологий
+
+
+А. Смартфон на мачте (Android-приложение)
+
+Поскольку телефон примотан к мачте «Оптимиста» (высокий риск заливания водой, яркое солнце, тряска), интерфейс и логика должны быть максимально надежными.
+• Язык/Фреймворк: Kotlin (нативный Android) или Flutter. Нативный Kotlin предпочтительнее для стабильной фоновой работы с GPS, сенсорами и Wi-Fi.
+• Экран (Приборная панель / Тактический экран):
+	• Огромные контрастные цифры (черное на белом — лучше читается на солнце).
+	• Таймер старта: Обратный отсчет (5-4-1-0 мин) с кнопкой «Sync» (сброс до ближайшей минуты по сигналу ГК) и звуковыми/вибро сигналами.
+	• Дистанция до линии старта (Distance to Line): Расчет перпендикуляра от носа яхты до отрезка между судейским судном (ГК) и стартовым буем. Отображение в метрах и секундах (Time to Burn) с учетом текущей скорости.
+	• VMG (Velocity Made Good): Скорость приближения к следующему знаку или строго против ветра (полезно на лавировке).
+	• Крен и дифферент: С акселерометра/гироскопа телефона (важно для «Оптимиста», который должен идти ровно).
+• Локальное хранилище: База данных SQLite (Room) или запись в бинарный файл/CSV каждые 100–200 мс (5–10 Гц). При потере 4G данные не пропадают, а кэшируются.
+• Удаленное управление (Pull-модель): Смартфон держит открытым легкое соединение с сервером (например, через MQTT). Когда тренер на ПК нажимает «Скачать трек яхты RUS-123», сервер шлет команду, и телефон загружает файл по HTTP POST, после чего отключает трансляцию для экономии заряда.
+
+Б. Плата ESP32-S (Сбор данных с датчиков)
+
+• Среда разработки: PlatformIO (C++ / Arduino framework) или ESP-IDF.
+• Протокол: UDP-broadcast на порт смартфона (например, 192.168.43.1:8888) с частотой 10–20 Гц. UDP не тратит время на установку соединения и идеально подходит для потоковой телеметрии.
+• Фильтрация: На борту ESP32 нужно сразу применять фильтр Калмана или скользящее среднее для данных с руля и флюгера, чтобы отсечь вибрации мачты и волну.
+
+В. Стационарный ПК (Сервер и Веб-интерфейс)
+
+• Backend: Python (FastAPI) или Node.js. Они отлично справляются с одновременным подключением десятков клиентов по WebSockets.
+• База данных: PostgreSQL с расширением PostGIS (идеально для гео-расчетов: расстояний до знаков, пересечения линий) + TimescaleDB (для хранения временных рядов телеметрии).
+• Frontend (Страница просмотра гонки): React или Vue.js + библиотека карт MapLibre GL JS или Leaflet (с подключением спутниковых снимков или морских карт OpenSeaMap).
+
+3. Ключевые математические алгоритмы (Парусная аналитика)
+
+Чтобы система была не просто «трекером», а полноценным тренерским инструментом, на сервере и в телефоне реализуются следующие расчеты:
+
+Функция	Как рассчитывается
+Лейнлайны (Laylines)	От координат верхнего знака строятся два луча под углом лавировки (для «Оптимиста» это обычно 45°–50° от направления ветра в обе стороны). На карте видно, дошла ли яхта до границы, с которой она одним галсом обогнет знак.
+Линия старта и ГК	Координаты судна ГК и стартового буя задаются тренером с любого смартфона (подплыл к бую -> нажал «Записать координату»). Расстояние до линии считается через векторное произведение координат яхты и концов стартовой линии.
+Определение ветра без датчиков	1. Ручной ввод тренером перед гонкой.
+2. Авторасчет: система анализирует треки всех яхт на лавировке. Биссектриса угла между левым и правым галсом (при максимальной скорости) дает точное направление ветра.
+Пересчет дистанции	На карте в реальном времени строятся отрезки от каждой яхты до следующего знака дистанции (по схеме: петля, трапеция, треугольник).
+
+
+4. Практические нюансы для класса «Оптимист»
+
+1. Крепление и защита: Обычный чехол-аквапак на солнце перегревает телефон за 20 минут. Используйте светлый (белый/серебристый) гермобокс, закрепленный в нижней части мачты (ниже гика, чтобы не мешать парусу и не завышать центр тяжести).
+2. Магнитный компас: На мачте рядом с металлическими деталями (оковки гика, шпринт) компас смартфона будет врать (девиация). Для курса лучше использовать COG (Course Over Ground) по GPS, а компас применять только на минимальных скоростях (на старте).
+3. Питание: Включенный экран + GPS + точка доступа Wi-Fi + 4G разряжают смартфон за 2.5–3 часа. Обязательно заложите в гермобокс небольшой плоский PowerBank на 5000 mAh, подключенный коротким угловым кабелем.
+4. Настройка дистанции с одного устройства: Сделайте в приложении роль «Тренер/Судья». Тренер на катере ставит знаки, нажимает кнопки в своем телефоне, и координаты знаков + таймер старта мгновенно прилетают по сети на все смартфоны участников.
+
+С чего начать (План MVP)
+
+1. Этап 1: Поднять на ПК связку FastAPI + WebSockets + Leaflet для отображения точек на карте и прорисовки хвостов треков.
+2. Этап 2: Написать простое Android-приложение, которое берет GPS (1 Гц), рисует крупный спидометр/таймер и шлет координаты на сервер. Проверить работу в полевых условиях (на воде, с оценкой качества 4G).
+3. Этап 3: Добавить геометрию дистанции (стартовая линия, знаки, лейнлайны) и функцию выгрузки полного файла трека после финиша.
+4. Этап 4: Подключить ESP32-S с датчиком угла руля по Wi-Fi к смартфону и добавить эти данные в общий пакет телеметрии.
+Уточните, пожалуйста, какие аспекты проекта для вас сейчас в приоритете:
+• Стек и уровень разработки (готовы писать код с нуля на Python/Kotlin или нужны готовые open-source решения для адаптации)
+• Конкретный этап (нужна помощь с математикой расчета дистанции/лейнлайнов, архитектурой базы данных или кодом для связки ESP32-Android)
+
+
+
+
+************************************************************************
+
+
+Я спроектировал архитектуру и подготовил базовый рабочий код для проекта PaRUS, объединив лучшие практики из SAP Sailing (разделение ролей и гео-математика), SailTrack (телеметрия флота) и Sailing Assistant (контрастный гоночный интерфейс на Flutter).
+Ниже представлена структура проекта, описание ролей и готовый код для всех трех узлов: ESP32-S, Мобильное приложение (Flutter) и Сервер аналитики (Python + Карта).
+
+1. Ролевая модель системы «PaRUS»
+
+Приложение одно для всех, но при входе выбирается роль, которая меняет интерфейс и права доступа (по аналогии с Sail Insight / Buoy Pinger / Race Manager):
+
+Роль	Устройство	Основной функционал
+Гонщик (Оптимист)	Смартфон на мачте + ESP32-S	Приборная панель (SOG, COG, VMG, крен, угол руля), таймер старта, дистанция до стартовой линии (в метрах и секундах), локальная запись трека (5 Гц), отправка лайв-телеметрии (1 Гц), выгрузка полного трека по команде тренера.
+Тренер	Смартфон на катере / ПК	Просмотр всех своих лодок на карте в реальном времени, наложение лейнлайнов (Laylines), ручной ввод/корректировка ветра, кнопка «Запросить треки» после гонки, режим разбора (Replay) с графиками скорости и углов.
+Судья (ГК)	Смартфон на судейском судне	Установка координат судна ГК и стартового/финишного буя («Пинг» текущей GPS-точки), выбор схемы дистанции (Петля, Трапеция) и установка знаков 1, 2, 3, запуск общего обратного отсчета (5-4-1-0) с синхронизацией на все лодки.
+
+
+2. Структура репозитория проекта PaRUS
+
+Показать код
+Скачать диаграмму в формате SVG
+
+3. Код для ESP32-S (firmware_esp32/main.cpp)
+
+Плата подключается к точке доступа смартфона (PaRUS_Boat) и отправляет данные в стандартном морском формате Signal K (JSON по UDP) с частотой 10 Гц.
+cpp
+#include <WiFi.h>
+#include <WiFiUdp.h>
+#include <ArduinoJson.h>
+
+const char* ssid = "PaRUS_Boat";       // Точка доступа на смартфоне
+const char* password = "parus_password";
+const char* udpAddress = "192.168.43.1"; // Стандартный IP шлюза Android Hotspot
+const int udpPort = 8888;
+
+WiFiUDP udp;
+
+// Пины датчиков (пример)
+const int RUDDER_PIN = 34; // Потенциометр на руле
+const int WIND_PIN = 35;   // Магнитный энкодер флюгера
+
+void setup() {
+  Serial.begin(115200);
+  WiFi.begin(ssid, password);
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+  Serial.println("\nConnected to Smartphone Hotspot");
+}
+
+void loop() {
+  // Чтение и калибровка датчиков (перевод в радианы для стандарта Signal K)
+  int rawRudder = analogRead(RUDDER_PIN);
+  float rudderAngleRad = map(rawRudder, 0, 4095, -45, 45) * PI / 180.0;
+
+  int rawWind = analogRead(WIND_PIN);
+  float windAngleRad = map(rawWind, 0, 4095, 0, 360) * PI / 180.0;
+
+  // Формирование пакета в формате Signal K Delta
+  StaticJsonDocument<512> doc;
+  doc["context"] = "vessels.self";
+  JsonArray updates = doc.createNestedArray("updates");
+  JsonObject update = updates.createNestedObject();
+  
+  JsonArray values = update.createNestedArray("values");
+  
+  JsonObject rudderVal = values.createNestedObject();
+  rudderVal["path"] = "steering.rudderAngle";
+  rudderVal["value"] = rudderAngleRad;
+
+  JsonObject windVal = values.createNestedObject();
+  windVal["path"] = "environment.wind.angleApparent";
+  windVal["value"] = windAngleRad;
+
+  char jsonBuffer[512];
+  serializeJson(doc, jsonBuffer);
+
+  // Отправка по UDP на смартфон
+  udp.beginPacket(udpAddress, udpPort);
+  udp.print(jsonBuffer);
+  udp.endPacket();
+
+  delay(100); // 10 Гц
+}
+Используйте код с осторожностью.
+
+4. Код для Android-приложения (Flutter / Dart)
+
+
+А. Парусная математика (mobile_flutter/lib/math/sailing_math.dart)
+
+Расчет дистанции до стартовой линии (перпендикуляр к отрезку ГК–Буй), VMG и лейнлайнов.
+dart
+import 'dart:math';
+
+class GeoPoint {
+  final double lat;
+  final double lon;
+  GeoPoint(this.lat, this.lon);
+}
+
+class SailingMath {
+  static const double earthRadius = 6371000.0; // метры
+
+  /// Расстояние в метрах от яхты (P) до стартовой линии (A - судно ГК, B - буй)
+  /// Отрицательное значение означает фальстарт (пересечение линии)
+  static double distanceToStartLine(GeoPoint p, GeoPoint a, GeoPoint b) {
+    // Переводим координаты в локальную декартову систему (метры) относительно точки A
+    double kx = 111320.0 * cos(a.lat * pi / 180.0);
+    double ky = 110540.0;
+
+    double px = (p.lon - a.lon) * kx;
+    double py = (p.lat - a.lat) * ky;
+    double bx = (b.lon - a.lon) * kx;
+    double by = (b.lat - a.lat) * ky;
+
+    double lineLen = sqrt(bx * bx + by * by);
+    if (lineLen == 0) return 0.0;
+
+    // Векторное произведение дает площадь параллелограмма; делим на длину линии -> высота (дистанция)
+    double crossProduct = (px * by - py * bx);
+    return crossProduct / lineLen; 
+  }
+
+  /// Расчет VMG (скорость приближения к знаку или против ветра)
+  static double calculateVMG(double sogKnots, double cogDeg, double targetBearingDeg) {
+    double angleDiffRad = (cogDeg - targetBearingDeg) * pi / 180.0;
+    return sogKnots * cos(angleDiffRad);
+  }
+}
+Используйте код с осторожностью.
+
+Б. Приборная панель Гонщика (mobile_flutter/lib/ui/racer_dashboard.dart)
+
+Дизайн в стиле Sailing Assistant: высококонтрастный интерфейс (черное на белом для идеальной читаемости на солнце), крупные цифры и таймер старта.
+dart
+import 'package:flutter/material.dart';
+import 'dart:async';
+
+class RacerDashboard extends StatefulWidget {
+  final String sailNumber; // Например, "RUS 1045"
+  const RacerDashboard({Key? key, required this.sailNumber}) : super(key: key);
+
+  @override
+  _RacerDashboardState createState() => _RacerDashboardState();
+}
+
+class _RacerDashboardState extends State<RacerDashboard> {
+  int _secondsToStart = 300; // 5 минут
+  Timer? _timer;
+  
+  // Данные с GPS и ESP32
+  double sog = 4.2;          // Скорость (узлы)
+  int cog = 145;             // Курс (градусы)
+  double distToLine = 18.5;  // Метров до стартовой линии
+  double heelAngle = 4.0;    // Крен (градусы)
+  double rudderAngle = -2.0; // Руль от ESP32 (градусы)
+
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      setState(() {
+        if (_secondsToStart > 0) _secondsToStart--;
+      });
+    });
+  }
+
+  // Кнопка SYNC (округление до ближайшей минуты по сигналу судьи)
+  void _syncTimer() {
+    setState(() {
+      int minutes = (_secondsToStart / 60).round();
+      _secondsToStart = minutes * 60;
+    });
+  }
+
+  String _formatTime(int totalSeconds) {
+    int m = totalSeconds ~/ 60;
+    int s = totalSeconds % 60;
+    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    bool isOCS = distToLine < 0; // Фальстарт
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        title: Text('PaRUS | ${widget.sailNumber}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        actions: [
+          IconButton(icon: const Icon(Icons.cloud_upload, color: Colors.greenAccent), onPressed: () {}),
+        ],
+      ),
+      body: Column(
+        children: [
+          // Блок 1: Таймер старта
+          Container(
+            color: _secondsToStart <= 60 ? Colors.amber.shade200 : Colors.grey.shade200,
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  _formatTime(_secondsToStart),
+                  style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w900, color: Colors.black),
+                ),
+                Column(
+                  children: [
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(backgroundColor: Colors.black),
+                      onPressed: _startTimer,
+                      child: const Text('START', style: TextStyle(color: Colors.white, fontSize: 18)),
+                    ),
+                    OutlinedButton(
+                      onPressed: _syncTimer,
+                      child: const Text('SYNC', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                )
+              ],
+            ),
+          ),
+
+          // Блок 2: Дистанция до линии старта
+          Container(
+            width: double.infinity,
+            color: isOCS ? Colors.red.shade700 : Colors.black,
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              children: [
+                Text(
+                  isOCS ? 'OCS (ФАЛЬСТАРТ)' : 'ДО ЛИНИИ СТАРТА',
+                  style: const TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  '${distToLine.abs().toStringAsFixed(1)} м',
+                  style: const TextStyle(color: Colors.white, fontSize: 48, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+          ),
+
+          // Блок 3: Скорость (SOG) и Курс (COG)
+          Expanded(
+            child: Row(
+              children: [
+                _buildMetricBox('SOG (узлы)', sog.toStringAsFixed(1)),
+                Container(width: 2, color: Colors.black),
+                _buildMetricBox('COG (°)', '$cog°'),
+              ],
+            ),
+          ),
+          Container(height: 2, color: Colors.black),
+
+          // Блок 4: Датчики (Крен с телефона + Руль с ESP32)
+          Expanded(
+            child: Row(
+              children: [
+                _buildMetricBox('КРЕН', '${heelAngle.toStringAsFixed(0)}°'),
+                Container(width: 2, color: Colors.black),
+                _buildMetricBox('РУЛЬ (ESP32)', '${rudderAngle.toStringAsFixed(0)}°'),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetricBox(String label, String value) {
+    return Expanded(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black54)),
+          const SizedBox(height: 4),
+          Text(value, style: const TextStyle(fontSize: 52, fontWeight: FontWeight.w900, color: Colors.black)),
+        ],
+      ),
+    );
+  }
+}
+Используйте код с осторожностью.
+
+5. Код для Сервера и Карты регаты
+
+
+А. Backend на Python (server_backend/server.py)
+
+Принимает данные от смартфонов, управляет дистанцией от Судьи, рассылает команду на скачивание полных треков после гонки. Зависимости: pip install fastapi uvicorn websockets.
+python
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File
+from fastapi.responses import HTMLResponse
+import json
+import os
+
+app = FastAPI(title="PaRUS Regatta Server")
+
+# Хранилище активных подключений (яхты, тренеры, судьи)
+active_connections: dict[str, WebSocket] = {}
+# Состояние гонки (знаки дистанции, ветер, таймер)
+race_state = {
+    "wind_dir": 180,
+    "wind_speed": 10.0,
+    "marks": {
+        "rc_boat": None,  # Судно ГК
+        "pin_end": None,  # Стартовый буй
+        "mark_1": None    # Верхний знак
+    },
+    "boats": {}
+}
+
+os.makedirs("saved_tracks", exist_ok=True)
+
+@app.websocket("/ws/{role}/{client_id}")
+async def websocket_endpoint(websocket: WebSocket, role: str, client_id: str):
+    await websocket.accept()
+    active_connections[client_id] = websocket
+    try:
+        while True:
+            data = await websocket.receive_text()
+            msg = json.loads(data)
+
+            # 1. Гонщик присылает лайв-телеметрию
+            if role == "racer" and msg["type"] == "telemetry":
+                race_state["boats"][client_id] = msg["payload"]
+                await broadcast_state()
+
+            # 2. Судья устанавливает знаки дистанции или ветер
+            elif role == "judge" and msg["type"] == "set_mark":
+                mark_name = msg["mark"]
+                race_state["marks"][mark_name] = msg["coords"]
+                await broadcast_state()
+
+            # 3. Тренер запрашивает выгрузку полного трека со смартфона яхты и отключение трансляции
+            elif role == "coach" and msg["type"] == "request_full_track":
+                target_boat = msg["target_id"]
+                if target_boat in active_connections:
+                    await active_connections[target_boat].send_text(json.dumps({
+                        "command": "UPLOAD_AND_STOP"
+                    }))
+
+    except WebSocketDisconnect:
+        active_connections.pop(client_id, None)
+        race_state["boats"].pop(client_id, None)
+
+async def broadcast_state():
+    state_json = json.dumps({"type": "state_update", "data": race_state})
+    for conn in list(active_connections.values()):
+        try:
+            await conn.send_text(state_json)
+        except Exception:
+            pass
+
+# Прием полного трека (5 Гц) от смартфона после гонки
+@app.post("/upload_track/{boat_id}")
+async def upload_track(boat_id: str, file: UploadFile = File(...)):
+    file_path = f"saved_tracks/{boat_id}_{file.filename}"
+    with open(file_path, "wb") as f:
+        f.write(await file.read())
+    return {"status": "saved", "file": file_path}
+
+@app.get("/")
+async def get_map():
+    with open("index.html", "r", encoding="utf-8") as f:
+        return HTMLResponse(f.read())
+Используйте код с осторожностью.
+
+Б. Веб-интерфейс Тренера (server_backend/index.html)
+
+Отображает карту (Leaflet), стартовую линию, знаки, лейнлайны от верхнего знака, лодки в реальном времени и кнопку выгрузки треков.
+html
+<!DOCTYPE html>
+<html>
+<head>
+    <title>PaRUS — Центр управления регатой</title>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="https://unpkg.com" />
+    <script src="https://unpkg.com"></script>
+    <style>
+        body { margin: 0; font-family: sans-serif; display: flex; height: 100vh; }
+        #map { flex: 3; height: 100%; }
+        #sidebar { flex: 1; padding: 15px; background: #1e1e1e; color: white; overflow-y: auto; }
+        button { width: 100%; padding: 10px; margin-top: 8px; background: #0078d7; color: white; border: none; cursor: pointer; font-weight: bold; }
+        .boat-card { background: #2d2d2d; padding: 10px; margin-top: 10px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    <div id="sidebar">
+        <h2>PaRUS Аналитика</h2>
+        <div id="wind-info">Ветер: 180° | 10 узлов</div>
+        <hr>
+        <h3>Флот на воде:</h3>
+        <div id="boats-list"></div>
+    </div>
+
+    <script>
+        const map = L.map('map').setView([56.08, 60.73], 15); // Координаты акватории (например, оз. Синара)
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+        const ws = new WebSocket(`ws://${location.host}/ws/coach/coach_pc`);
+        const boatMarkers = {};
+        const boatTracks = {};
+        let laylinesLayer = L.layerGroup().addTo(map);
+
+        // Расчет конечной точки луча для лейнлайнов
+        function destinationPoint(lat, lon, brng, distMeters) {
+            const R = 6371e3;
+            const φ1 = lat * Math.PI / 180;
+            const λ1 = lon * Math.PI / 180;
+            const θ = brng * Math.PI / 180;
+            const φ2 = Math.asin(Math.sin(φ1) * Math.cos(distMeters / R) + Math.cos(φ1) * Math.sin(distMeters / R) * Math.cos(θ));
+            const λ2 = λ1 + Math.atan2(Math.sin(θ) * Math.sin(distMeters / R) * Math.cos(φ1), Math.cos(distMeters / R) - Math.sin(φ1) * Math.sin(φ2));
+            return [φ2 * 180 / Math.PI, λ2 * 180 / Math.PI];
+        }
+
+        // Отрисовка лейнлайнов (под углом +-45° от направления ветра вниз от верхнего знака)
+        function drawLaylines(mark1Coords, windDir) {
+            laylinesLayer.clearLayers();
+            if (!mark1Coords) return;
+            const [lat, lon] = mark1Coords;
+            const tackAngle = 45; // Угол лавировки для Оптимиста
+            
+            const portLayline = destinationPoint(lat, lon, (windDir + 180 - tackAngle) % 360, 1000);
+            const stbdLayline = destinationPoint(lat, lon, (windDir + 180 + tackAngle) % 360, 1000);
+
+            L.polyline([[lat, lon], portLayline], {color: 'red', dashArray: '5, 10'}).addTo(laylinesLayer);
+            L.polyline([[lat, lon], stbdLayline], {color: 'green', dashArray: '5, 10'}).addTo(laylinesLayer);
+        }
+
+        function requestTrack(boatId) {
+            ws.send(JSON.stringify({ type: "request_full_track", target_id: boatId }));
+            alert(`Команда на выгрузку трека отправлена на ${boatId}`);
+        }
+
+        ws.onmessage = (event) => {
+            const msg = JSON.parse(event.data);
+            if (msg.type === "state_update") {
+                const state = msg.data;
+                drawLaylines(state.marks.mark_1, state.wind_dir);
+
+                const listDiv = document.getElementById("boats-list");
+                listDiv.innerHTML = "";
+
+                for (const [id, boat] of Object.entries(state.boats)) {
+                    const pos = [boat.lat, boat.lon];
+                    
+                    // Обновление маркера и хвоста трека
+                    if (!boatMarkers[id]) {
+                        boatMarkers[id] = L.circleMarker(pos, {radius: 7, color: 'blue'}).addTo(map).bindTooltip(id, {permanent: true});
+                        boatTracks[id] = L.polyline([pos], {color: 'blue', weight: 2}).addTo(map);
+                    } else {
+                        boatMarkers[id].setLatLng(pos);
+                        boatTracks[id].addLatLng(pos);
+                    }
+
+                    // Карточка яхты в панели тренера
+                    listDiv.innerHTML += `
+                        <div class="boat-card">
+                            <b>Яхта: ${id}</b><br>
+                            SOG: ${boat.sog} узл. | COG: ${boat.cog}°<br>
+                            Крен: ${boat.heel}° | Руль: ${boat.rudder}°
+                            <button onclick="requestTrack('${id}')">Скачать трек и стоп</button>
+                        </div>
+                    `;
+                }
+            }
+        };
+    </script>
+</body>
+</html>
+Используйте код с осторожностью.
+
+Как запустить и протестировать прямо сейчас
+
+1. Сервер: Сохраните server.py и index.html в одну папку, запустите uvicorn server:app --host 0.0.0.0 --port 8000. Откройте в браузере http://localhost:8000.
+2. ESP32-S: Прошейте main.cpp через PlatformIO или Arduino IDE (потребуется библиотека ArduinoJson).
+3. Flutter: Создайте проект (flutter create parus_app), скопируйте файлы в lib/ и добавьте в pubspec.yaml пакеты geolocator (GPS), sensors_plus (акселерометр/крен) и web_socket_channel (связь с сервером).
+Какой модуль системы развернем и допишем подробнее в следующем шаге:
+• Flutter-приложение (добавим код экранов для Судьи и Тренера, чтение UDP-пакетов от ESP32 и фоновую запись трека в SQLite)
+• Веб-интерфейс реплеев (добавим таймлайн для перемотки гонки после загрузки треков, сравнение скоростей лодок и графики руля/крена)
+
+
+******************************************************************************
+
+
+
+
+Ошибка возникает потому, что в вашей текущей сессии PowerShell не активировано виртуальное окружение Python или не установлены библиотеки (fastapi и uvicorn), либо Python не добавлен в переменную PATH.
+Также в предыдущем коде index.html ссылки на карту Leaflet были сокращены, поэтому ниже я даю полные рабочие команды для PowerShell, которые развернут структуру папок в C:\PaRUS, создадут виртуальное окружение и запустят сервер.
+
+Шаг 1. Подготовка структуры папок (PowerShell)
+
+Откройте терминал в VS Code (Ctrl + ~) и выполните этот блок команд. Он создаст нужные подпапки и переместит туда ваши файлы (если они лежат в корне C:\PaRUS):
+powershell
+cd C:\PaRUS
+
+# Создаем структуру директорий проекта
+New-Item -ItemType Directory -Force -Path "server_backend", "firmware_esp32", "mobile_flutter"
+
+# Перемещаем файлы сервера в папку server_backend (если они в корне)
+if (Test-Path "server.py") { Move-Item "server.py" "server_backend\" -Force }
+if (Test-Path "index.html") { Move-Item "index.html" "server_backend\" -Force }
+Используйте код с осторожностью.
+
+Шаг 2. Исправление ссылок в index.html
+
+Чтобы карта открылась без ошибок, убедитесь, что в файле C:\PaRUS\server_backend\index.html в теге <head> прописаны полные пути к библиотеке Leaflet:
+html
+<link rel="stylesheet" href="https://unpkg.com" />
+<script src="https://unpkg.com"></script>
+Используйте код с осторожностью.
+
+Шаг 3. Установка Python-окружения и запуск сервера
+
+Выполните в PowerShell следующие команды по очереди:
+powershell
+cd C:\PaRUS\server_backend
+
+# 1. Создаем виртуальное окружение Python
+python -m venv venv
+
+# 2. Активируем его (в начале строки появится зеленое (venv))
+.\venv\Scripts\Activate.ps1
+
+# 3. Устанавливаем необходимые библиотеки
+pip install fastapi uvicorn websockets python-multipart
+
+# 4. Запускаем сервер
+python -m uvicorn server:app --host 0.0.0.0 --port 8000 --reload
+Используйте код с осторожностью.
+(Примечание: запуск через python -m uvicorn гарантированно сработает, даже если система не видит прямой вызов uvicorn).
+Если PowerShell выдаст ошибку безопасности при активации Activate.ps1 (ExecutionPolicy), выполните перед этим:
+powershell
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+Используйте код с осторожностью.
+
+Шаг 4. Тестирование работы сервера
+
+1. Откройте браузер и перейдите по адресу: http://localhost:8000. Вы должны увидеть карту (с центром на оз. Синара) и правую панель управления.
+2. Чтобы имитировать работу яхты («Оптимиста») прямо с вашего ПК без телефона, откройте второе окно PowerShell и выполните тестовый скрипт симуляции движения яхты RUS-1045:
+powershell
+cd C:\PaRUS\server_backend
+.\venv\Scripts\Activate.ps1
+
+# Создаем и запускаем симулятор яхты на 10 секунд
+@'
+import asyncio, websockets, json
+
+async def simulate_boat():
+    uri = "ws://localhost:8000/ws/racer/RUS-1045"
+    async with websockets.connect(uri) as ws:
+        lat, lon = 56.0800, 60.7300
+        for i in range(20):
+            lat += 0.0001
+            lon += 0.00015
+            msg = {
+                "type": "telemetry",
+                "payload": {"lat": lat, "lon": lon, "sog": 4.5, "cog": 45, "heel": 5, "rudder": -3}
+            }
+            await ws.send(json.dumps(msg))
+            print(f"Отправлены координаты: {lat:.4f}, {lon:.4f}")
+            await asyncio.sleep(0.5)
+
+asyncio.run(simulate_boat())
+'@ | Out-File -Encoding utf8 sim_boat.py
+
+python sim_boat.py
+Используйте код с осторожностью.
+В браузере на карте появится синий маркер RUS-1045, начнет рисоваться трек и появится карточка яхты с кнопкой «Скачать трек и стоп».
+Сервер запустился и карта открылась, или на каком-то шаге возникла ошибка (например, не установлен Python или Flutter)? Напишите, если нужно развернуть Flutter-часть через PowerShell дальше.
+
+
+
+
+
+*********************************************************
+
+
+Сформируй сообщение с полноценным отчетом с  ключевые вводные  обсуждения (например, используемое железо, протоколы вроде NMEA 0183 / NMEA 2000, Signal K, стеки для сервера и приложения в общем все что есть, включая общую идею) максимально подробно.
+
+Проект «PaRUS» — это комплексная телеметрическая и судейско-аналитическая система для парусных регат (в первую очередь для детского и юношеского класса «Оптимист»), объединяющая бортовые датчики на базе ESP32-S, Android-смартфоны на яхтах и судейских катерах, а также серверный центр управления гонкой с модулями ППГ (RRS 2025–2028) и отчетностью ВФПС.
+Ниже представлен исчерпывающий технический отчет по архитектуре, оборудованию, протоколам, стеку технологий и реализованному функционалу системы.
+
+1. Концепция и общая идея системы
+
+Задача проекта — создать бюджетный, но функционально полноценный аналог профессиональных систем уровня SAP Sailing Analytics, RaceQs и SailTrack для проведения тренировок и регат (на примере акватории оз. Синара, г. Снежинск).
+Система решает две ключевые задачи:
+1. Live-режим (в реальном времени): сбор телеметрии с каждой яхты по 4G, вывод тактической приборной панели гонщику на мачту, отображение всего флота на спутниковой карте тренера и судьи, автоматический расчет стартовой линии, ветра и лейнлайнов.
+2. Post-Race режим (разбор и судейство после гонки): хранение высокочастотных треков в памяти смартфонов яхт, удаленная выгрузка полных треков на сервер по команде тренера (Pull-модель с последующим отключением эфира для экономии заряда), синхронный 2D-реплей гонки на таймлайне, геометрический анализ инцидентов по правилам парусных гонок и формирование протоколов.
+
+2. Аппаратная архитектура (Железо)
+
+
+Узел системы	Оборудование	Роль и особенности размещения
+Бортовой концентратор датчиков	Микроконтроллер ESP32-S + аналоговые/магнитные датчики (потенциометр или датчик Холла на баллер руля, магнитный энкодер флюгера/анемометра)	Крепится на яхте, подключается по Wi-Fi к точке доступа смартфона (PaRUS_Boat). Опрашивает датчики с частотой 10 Гц и применяет фильтр сглаживания от вибрации и волны.
+Бортовой терминал яхты	Android-смартфон с 4G/LTE, GPS, акселерометром и магнитным компасом + гермобокс + PowerBank (5000 мАч)	Размещается в нижней части мачты «Оптимиста» (ниже гика). Работает как Wi-Fi роутер (Hotspot) для ESP32, агрегатор GPS (1–5 Гц) и кренометра, экран приборов для рулевого и локальный накопитель трека.
+Терминалы Судьи и Тренера	Android-смартфоны / планшеты на катерах обеспечения и ГК	Используются для «пинга» (фиксации GPS-координат) судна ГК, стартового буя и знаков дистанции, а также для управления выгрузкой треков флота.
+Сервер аналитики	Стационарный ПК (Windows) с выходом в сеть	Принимает потоки данных по WebSockets/HTTP, хранит архив треков, предоставляет единый веб-интерфейс для просмотра под любой ролью.
+
+
+3. Сетевые протоколы и стандарты данных
+
+Вместо закрытых проприетарных форматов в проекте заложены открытые морские и веб-стандарты:
+• Signal K (JSON поверх UDP, порт 8888): основной протокол обмена между платой ESP32-S и Android-смартфоном внутри локальной Wi-Fi сети яхты. Передает значения в радианах по стандартным путям (steering.rudderAngle, environment.wind.angleApparent), что обеспечивает совместимость с внешними морскими системами.
+• NMEA 0183 / NMEA 2000 (резерв и совместимость): предусмотрена архитектурная возможность приема стандартных текстовых строк NMEA по UDP/Wi-Fi от внешних морских датчиков и шлюзов (на базе наработок Open Boat Projects).
+• WebSockets (ws://.../ws/{role}/{client_id}): двусторонний канал реального времени между смартфонами (Гонщик, Тренер, Судья) и сервером на ПК для передачи живых координат (1 Гц), обновления положения знаков и отправки удаленных команд (UPLOAD_AND_STOP).
+• HTTP Multipart POST (/upload_track/{boat_id}): протокол пакетной выгрузки полного высокоточного трека (.json) из памяти телефона на сервер после финиша.
+
+4. Программный стек и структура проекта (C:\PaRUS)
+
+
+А. Прошивка ESP32-S (firmware_esp32/main.cpp)
+
+• Стек: C++ (Arduino Framework / PlatformIO), библиотеки WiFi.h, WiFiUdp.h, ArduinoJson.
+• Функционал: 12-битное АЦП-чтение датчиков, экспоненциальное сглаживание шумов, упаковка в Signal K Delta и трансляция по UDP на шлюз смартфона (192.168.43.1:8888).
+
+Б. Мобильное приложение (mobile_flutter — облачная сборка APK через GitHub Actions)
+
+• Стек: Flutter / Dart (вдохновлено контрастным интерфейсом Sailing Assistant), пакеты geolocator, sensors_plus, web_socket_channel, http, path_provider.
+• Сборка: настроена автоматическая CI/CD сборка в облаке (.github/workflows/build.yml), генерирующая готовый установочный файл app-release.apk без необходимости установки Android SDK на ПК.
+
+В. Сервер и Веб-интерфейс (server_backend)
+
+• Backend (server.py): Python 3.11 + FastAPI + Uvicorn + WebSockets. Управляет состоянием регаты, маршрутизирует команды, сохраняет треки в папку saved_tracks/ и отдает статические файлы.
+• Frontend (index.html, style.css, app.js): HTML5 / CSS3 / Vanilla JS + локальный движок карт Leaflet.
+• Картография: спутниковые снимки высокого разрешения (Esri World Imagery) + топографическая схема (OpenStreetMap) с переключателем в стиле Google Maps.
+
+5. Ролевая модель и реализованный функционал
+
+Единая экосистема поддерживает 3 роли, доступные как на смартфонах, так и в переключателе веб-интерфейса на ПК:
+
+1. Роль «Гонщик» (Яхта класса «Оптимист»)
+
+• Контрастная приборная панель (черное на белом): адаптирована для яркого солнца на воде.
+• Стартовый таймер (5-4-1-0): обратный отсчет с кнопками START и SYNC (округление до ближайшей минуты по звуковому сигналу судьи).
+• Контроль стартовой линии: непрерывный расчет перпендикуляра в метрах от яхты до отрезка «Судно ГК — Стартовый буй» с цветовой индикацией фальстарта (OCS).
+• Метрики движения: скорость относительно грунта (SOG в узлах), путевой угол (COG в градусах), скорость приближения к цели (VMG), крен корпуса (по акселерометру телефона) и угол перекладки руля (от ESP32-S).
+• Буфер памяти: запись трека в локальный файл на телефоне и его выгрузка по команде тренера.
+
+2. Роль «Тренер» (Катер обеспечения / Береговой штаб)
+
+• Мониторинг флота: отображение всех лодок на спутниковой карте со следами треков и карточками телеметрии (SOG, COG, крен, руль, точное расстояние в метрах до Знака 1).
+• Тактическая разметка: автоматическая отрисовка лейнлайнов (Laylines) под углом ±45° от верхнего знака.
+• Правило автоматического ветра: если направление ветра не задано вручную и нет данных с анемометра, система автоматически вычисляет азимут условного ветра строго со Знака 1 на Знак 2 и перестраивает лейнлайны при любом перемещении буев.
+• Пост-гоночный разбор (Replay): синхронный проигрыватель (Play / Pause / таймлайн перемотки) для одновременного сравнения траекторий и скорости нескольких «Оптимистов» на одной карте.
+
+3. Роль «Судья (ГК)» (Судейское судно + ППГ и ВФПС)
+
+• Управление дистанцией: установка координат Судна ГК, Стартового буя, Знака 1 (верхнего) и Знака 2 (нижнего) как по GPS со смартфона на воде («Пинг» точки), так и кликом на карте в браузере; отрисовка стартового створа.
+• Геометрический анализ ППГ / RRS 2025–2028 (по концепции racingrules.ai):
+	• Автоматическое определение галса каждой лодки относительно ветра (Правило 10: правый/левый галс).
+	• Отрисовка и контроль зоны 3 длин корпусов вокруг Знака 1 — окружность радиусом 6.9 метра для класса «Оптимист» (Правило 18: право на место у знака).
+	• Замер дистанции между яхтами в момент сближения.
+• Официальная отчетность ВФПС (vfps.ru): простановка судейских кодов и штрафов (OCS, DSQ, OK), автоматический подсчет очков и экспорт готового протокола гонки в формате CSV (Protocol_VFPS_PaRUS.csv), совместимого с Excel и судейской программой Sailwave.
+Какой следующий шаг по развитию или тестированию проекта PaRUS выберем:
+• Полевое тестирование на воде / в помещении — проверим подключение установленного на Android APK к серверу на вашем ПК и настроим передачу данных через 4G
+• Прошивка и калибровка платы ESP32-S — подключим плату к ПК по USB, загрузим скетч main.cpp и проверим прием углов руля на смартфоне
+• Расширение судейского движка ППГ — добавим автоматическую фиксацию момента пересечения стартовой линии (OCS по времени старта) и визуализацию протестовых ситуаций
+
+
+
+
+
+
+
+
+

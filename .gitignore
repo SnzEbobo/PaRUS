@@ -1,0 +1,7 @@
+﻿**/venv/
+**/build/
+**/.dart_tool/
+**/__pycache__/
+*.zip
+all_code.txt
+*.db

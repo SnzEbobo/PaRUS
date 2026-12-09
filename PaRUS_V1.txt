@@ -1,0 +1,2914 @@
+
+Сформируй сообщение с полноценным отчетом с  ключевые вводные  обсуждения (например, используемое железо, протоколы вроде NMEA 0183 / NMEA 2000, Signal K, стеки для сервера и приложения в общем все что есть, включая общую идею) максимально подробно.
+
+Проект «PaRUS» — это комплексная телеметрическая и судейско-аналитическая система для парусных регат (в первую очередь для детского и юношеского класса «Оптимист»), объединяющая бортовые датчики на базе ESP32-S, Android-смартфоны на яхтах и судейских катерах, а также серверный центр управления гонкой с модулями ППГ (RRS 2025–2028) и отчетностью ВФПС.
+Ниже представлен исчерпывающий технический отчет по архитектуре, оборудованию, протоколам, стеку технологий и реализованному функционалу системы.
+
+1. Концепция и общая идея системы
+
+Задача проекта — создать бюджетный, но функционально полноценный аналог профессиональных систем уровня SAP Sailing Analytics, RaceQs и SailTrack для проведения тренировок и регат (на примере акватории оз. Синара, г. Снежинск).
+Система решает две ключевые задачи:
+1. Live-режим (в реальном времени): сбор телеметрии с каждой яхты по 4G, вывод тактической приборной панели гонщику на мачту, отображение всего флота на спутниковой карте тренера и судьи, автоматический расчет стартовой линии, ветра и лейнлайнов.
+2. Post-Race режим (разбор и судейство после гонки): хранение высокочастотных треков в памяти смартфонов яхт, удаленная выгрузка полных треков на сервер по команде тренера (Pull-модель с последующим отключением эфира для экономии заряда), синхронный 2D-реплей гонки на таймлайне, геометрический анализ инцидентов по правилам парусных гонок и формирование протоколов.
+
+2. Аппаратная архитектура (Железо)
+
+
+Узел системы	Оборудование	Роль и особенности размещения
+Бортовой концентратор датчиков	Микроконтроллер ESP32-S + аналоговые/магнитные датчики (потенциометр или датчик Холла на баллер руля, магнитный энкодер флюгера/анемометра)	Крепится на яхте, подключается по Wi-Fi к точке доступа смартфона (PaRUS_Boat). Опрашивает датчики с частотой 10 Гц и применяет фильтр сглаживания от вибрации и волны.
+Бортовой терминал яхты	Android-смартфон с 4G/LTE, GPS, акселерометром и магнитным компасом + гермобокс + PowerBank (5000 мАч)	Размещается в нижней части мачты «Оптимиста» (ниже гика). Работает как Wi-Fi роутер (Hotspot) для ESP32, агрегатор GPS (1–5 Гц) и кренометра, экран приборов для рулевого и локальный накопитель трека.
+Терминалы Судьи и Тренера	Android-смартфоны / планшеты на катерах обеспечения и ГК	Используются для «пинга» (фиксации GPS-координат) судна ГК, стартового буя и знаков дистанции, а также для управления выгрузкой треков флота.
+Сервер аналитики	Стационарный ПК (Windows) с выходом в сеть	Принимает потоки данных по WebSockets/HTTP, хранит архив треков, предоставляет единый веб-интерфейс для просмотра под любой ролью.
+
+
+3. Сетевые протоколы и стандарты данных
+
+Вместо закрытых проприетарных форматов в проекте заложены открытые морские и веб-стандарты:
+• Signal K (JSON поверх UDP, порт 8888): основной протокол обмена между платой ESP32-S и Android-смартфоном внутри локальной Wi-Fi сети яхты. Передает значения в радианах по стандартным путям (steering.rudderAngle, environment.wind.angleApparent), что обеспечивает совместимость с внешними морскими системами.
+• NMEA 0183 / NMEA 2000 (резерв и совместимость): предусмотрена архитектурная возможность приема стандартных текстовых строк NMEA по UDP/Wi-Fi от внешних морских датчиков и шлюзов (на базе наработок Open Boat Projects).
+• WebSockets (ws://.../ws/{role}/{client_id}): двусторонний канал реального времени между смартфонами (Гонщик, Тренер, Судья) и сервером на ПК для передачи живых координат (1 Гц), обновления положения знаков и отправки удаленных команд (UPLOAD_AND_STOP).
+• HTTP Multipart POST (/upload_track/{boat_id}): протокол пакетной выгрузки полного высокоточного трека (.json) из памяти телефона на сервер после финиша.
+
+4. Программный стек и структура проекта (C:\PaRUS)
+
+
+А. Прошивка ESP32-S (firmware_esp32/main.cpp)
+
+• Стек: C++ (Arduino Framework / PlatformIO), библиотеки WiFi.h, WiFiUdp.h, ArduinoJson.
+• Функционал: 12-битное АЦП-чтение датчиков, экспоненциальное сглаживание шумов, упаковка в Signal K Delta и трансляция по UDP на шлюз смартфона (192.168.43.1:8888).
+
+Б. Мобильное приложение (mobile_flutter — облачная сборка APK через GitHub Actions)
+
+• Стек: Flutter / Dart (вдохновлено контрастным интерфейсом Sailing Assistant), пакеты geolocator, sensors_plus, web_socket_channel, http, path_provider.
+• Сборка: настроена автоматическая CI/CD сборка в облаке (.github/workflows/build.yml), генерирующая готовый установочный файл app-release.apk без необходимости установки Android SDK на ПК.
+
+В. Сервер и Веб-интерфейс (server_backend)
+
+• Backend (server.py): Python 3.11 + FastAPI + Uvicorn + WebSockets. Управляет состоянием регаты, маршрутизирует команды, сохраняет треки в папку saved_tracks/ и отдает статические файлы.
+• Frontend (index.html, style.css, app.js): HTML5 / CSS3 / Vanilla JS + локальный движок карт Leaflet.
+• Картография: спутниковые снимки высокого разрешения (Esri World Imagery) + топографическая схема (OpenStreetMap) с переключателем в стиле Google Maps.
+
+5. Ролевая модель и реализованный функционал
+
+Единая экосистема поддерживает 3 роли, доступные как на смартфонах, так и в переключателе веб-интерфейса на ПК:
+
+1. Роль «Гонщик» (Яхта класса «Оптимист»)
+
+• Контрастная приборная панель (черное на белом): адаптирована для яркого солнца на воде.
+• Стартовый таймер (5-4-1-0): обратный отсчет с кнопками START и SYNC (округление до ближайшей минуты по звуковому сигналу судьи).
+• Контроль стартовой линии: непрерывный расчет перпендикуляра в метрах от яхты до отрезка «Судно ГК — Стартовый буй» с цветовой индикацией фальстарта (OCS).
+• Метрики движения: скорость относительно грунта (SOG в узлах), путевой угол (COG в градусах), скорость приближения к цели (VMG), крен корпуса (по акселерометру телефона) и угол перекладки руля (от ESP32-S).
+• Буфер памяти: запись трека в локальный файл на телефоне и его выгрузка по команде тренера.
+
+2. Роль «Тренер» (Катер обеспечения / Береговой штаб)
+
+• Мониторинг флота: отображение всех лодок на спутниковой карте со следами треков и карточками телеметрии (SOG, COG, крен, руль, точное расстояние в метрах до Знака 1).
+• Тактическая разметка: автоматическая отрисовка лейнлайнов (Laylines) под углом ±45° от верхнего знака.
+• Правило автоматического ветра: если направление ветра не задано вручную и нет данных с анемометра, система автоматически вычисляет азимут условного ветра строго со Знака 1 на Знак 2 и перестраивает лейнлайны при любом перемещении буев.
+• Пост-гоночный разбор (Replay): синхронный проигрыватель (Play / Pause / таймлайн перемотки) для одновременного сравнения траекторий и скорости нескольких «Оптимистов» на одной карте.
+
+3. Роль «Судья (ГК)» (Судейское судно + ППГ и ВФПС)
+
+• Управление дистанцией: установка координат Судна ГК, Стартового буя, Знака 1 (верхнего) и Знака 2 (нижнего) как по GPS со смартфона на воде («Пинг» точки), так и кликом на карте в браузере; отрисовка стартового створа.
+• Геометрический анализ ППГ / RRS 2025–2028 (по концепции racingrules.ai):
+	• Автоматическое определение галса каждой лодки относительно ветра (Правило 10: правый/левый галс).
+	• Отрисовка и контроль зоны 3 длин корпусов вокруг Знака 1 — окружность радиусом 6.9 метра для класса «Оптимист» (Правило 18: право на место у знака).
+	• Замер дистанции между яхтами в момент сближения.
+• Официальная отчетность ВФПС (vfps.ru): простановка судейских кодов и штрафов (OCS, DSQ, OK), автоматический подсчет очков и экспорт готового протокола гонки в формате CSV (Protocol_VFPS_PaRUS.csv), совместимого с Excel и судейской программой Sailwave.
+Какой следующий шаг по развитию или тестированию проекта PaRUS выберем:
+• Полевое тестирование на воде / в помещении — проверим подключение установленного на Android APK к серверу на вашем ПК и настроим передачу данных через 4G
+• Прошивка и калибровка платы ESP32-S — подключим плату к ПК по USB, загрузим скетч main.cpp и проверим прием углов руля на смартфоне
+• Расширение судейского движка ППГ — добавим автоматическую фиксацию момента пересечения стартово
+
+Полноценное решение для проекта «PaRUS» строится вокруг разделения задач на три контура: серверный командный центр (центр принятия решений и судейства), бортовое мобильное приложение (автономный терминал сбора данных и тактический дисплей) и аппаратный узел ESP32-S.
+Анализ профессиональных аналогов (SAP Sailing Analytics, RaceQs, SailTrack, TackTracker, Sailwave) и судейских систем (racingrules.ai) показывает, что главная ошибка подобных проектов — перегрузка мобильного телефона сложными вычислениями и попытка гонять «тяжелый» трафик по нестабильному 4G на воде. Оптимальная архитектура переносит всю аналитику, судейство и управление регатой на веб-сервер, оставляя приложению роль отказоустойчивого «черного ящика» и контрастного дисплея.
+
+1. Серверная страница (Веб-интерфейс): Центр управления регатой
+
+Веб-интерфейс сервера (index.html + app.js поверх FastAPI) должен работать как единое рабочее место (Single Page Application) с переключателем контекста ролей без перезагрузки страницы, чтобы тренер или судья на берегу могли мгновенно переключиться с мониторинга флота на разбор протеста.
+
+Архитектура экрана (Layout)
+
+• Центральная зона (75% площади): Интерактивная карта акватории (Leaflet: спутник Esri + схема OSM) с векторными слоями дистанции, лейнлайнами, зонами знаков и маркерами яхт.
+• Верхняя панель (Status Bar):
+	• Индикатор состояния сервера и активных WebSocket-подключений (сколько лодок в сети).
+	• Глобальный виджет ветра: истинное направление (TWD) и скорость (TWS) с переключателем режима АВТО (по оси знаков 1–2) / РУЧНОЙ / С ДАТЧИКА (ГК).
+	• Таймер регаты / статус гонки (Подготовка, Сигнал 5 мин, Гонка идет, Финиш).
+• Левая панель (Управление и Флот):
+	• Список яхт (Roster): Номер на парусе (RUS XXX), ФИО гонщика, статус связи (зеленый/серый), заряд батареи смартфона, статус памяти трека (Пишется / Выгружен).
+	• Массовые команды (Pull-управление): Кнопки «Запросить треки у всех» (UPLOAD_ALL) и «Перевести в спящий режим» (отключение 4G-стриминга после финиша для экономии АКБ).
+	• Управление дистанцией: Редактор координат знаков (Судно ГК, Стартовый буй, Знак 1, Знак 2, Ворота) — ввод вручную, перетаскивание мышью на карте или принятие GPS-пинга с катера.
+• Нижняя панель (Таймлайн / Replay): Сворачиваемый плеер для пост-гоночного разбора с бегунком времени, выбором скорости воспроизведения (1x, 2x, 5x, 10x) и синхронизацией нескольких треков.
+
+Ключевые функциональные модули сервера
+
+
+Модуль	Функционал и логика работы (на базе анализа аналогов)
+Тактическая аналитика (как в SAP Sailing / TackTracker)	• Динамические лейнлайны: Отрисовка коридоров подхода к Знаку 1 с учетом заданного угла лавировки (по умолчанию ±45° от TWD).
+• Ранжирование флота в реальном времени: Расчет дистанции до текущего знака по проекции на линию ветра (VMG-лидерборд), а не по прямой до буя.
+• Детектор поворотов (Tack/Gybe): Автоматическая фиксация оверштагов и фордевиндов на треке с расчетом потери скорости при маневре.
+Судейский движок ППГ / RRS 2025–2028 (по модели racingrules.ai)	• Геометрия инцидента: При клике на любую точку таймлайна система замораживает сцену и выводит геометрические параметры двух выбранных лодок: галс (Правило 10), наличие связанности (Правило 11/12/17), дистанцию в метрах и в длинах корпуса («Оптимист» = 2.3 м).
+• Контроль зоны 3 длин корпуса: Автоматическая подсветка яхт, вошедших в радиус 6.9 м вокруг знака, и фиксация очередности входа (Правило 18).
+• Детектор фальстарта (OCS): Автоматическая запись точного времени пересечения линии старта до сигнала «0» с привязкой к GPS-координатам.
+Генератор протоколов ВФПС / Sailwave	• Таблица результатов с автоматическим подтягиванием кодов штрафов (OCS, UFD, BFD, DSQ, DNF) из модуля судейства.
+• Кнопка экспорта в CSV-формат, полностью совместимый с регламентом ВФПС (ID спортсмена, разряд, парусный номер, очки за гонку).
+
+
+2. Мобильное приложение (Flutter): Логика и функции
+
+Анализ мобильных приложений (RaceQs, Sailing Assistant, SailRacer) показывает, что на воде экран смартфона «Оптимиста» должен работать в двух непересекающихся режимах: «Автономный трекер» (экран погашен, максимальная экономия батареи, используется на регатах, где запрещены электронные подсказчики) и «Тактический дисплей» (высококонтрастный интерфейс для тренировок).
+
+Обязательная внутренняя логика (Core Engine)
+
+1. Offline-First архитектура (Буферизация):
+	• Связь 4G на озере (особенно в удаленных точках акватории) может пропадать. Приложение всегда пишет полный пакет данных (GPS 1–5 Гц + крен + дифферент + угол руля + ветер) в локальный файл формата .jsonl (JSON Lines — каждая точка с новой строки, чтобы файл не повредился при внезапном выключении телефона).
+	• По WebSocket на сервер уходит только легкий пакет (1 раз в 1–2 секунды) для отображения на карте тренера.
+	• При получении команды UPLOAD_AND_STOP от сервера приложение архивирует локальный .jsonl файл (GZIP, сжатие в 5–7 раз) и отправляет его по HTTP POST, после чего останавливает фоновые службы.
+2. Фильтрация и калибровка сенсоров:
+	• Фильтр Калмана / скользящее среднее: Сглаживание скачков GPS-координат и вибраций корпуса от волны.
+	• Кнопка «Ноль датчиков»: Перед выходом на воду рулевой ставит телефон в штатное крепление на мачте, руль — строго в диаметральную плоскость, и нажимает «Калибровка». Приложение запоминает смещение акселерометра (крен/дифферент) и ноль потенциометра руля с ESP32-S.
+3. Фоновый режим (Foreground Service):
+	• Приложение должно работать как неубиваемый системный сервис Android с блокировкой засыпания CPU (WakeLock), чтобы при выключении экрана кнопкой питания запись трека и прием UDP-пакетов от ESP32-S не прерывались.
+
+Интерфейс по ролям в приложении
+
+• Экран «Гонщик» (Режим тренировки):
+	• Крупный контрастный шрифт (черные цифры на белом фоне, без полутонов).
+	• Верхний блок: Стартовый таймер (5:00) с кнопкой быстрой синхронизации (SYNC — округляет секунды до ближайшей целой минуты по выстрелу/гудку судьи) и индикатором дистанции до стартовой линии в метрах (-12 м до линии / +3 м OCS красным фоном).
+	• Центральный блок: Скорость (SOG), курс (COG), крен в градусах (HEEL) и графическая шкала положения пера руля (RUDDER — помогает новичкам не «переруливать» и не тормозить лодку).
+	• Нижний блок: Кнопка переключения в режим «Черный ящик» (гасит экран, оставляя только индикатор записи, для соблюдения правил соревнований ВФПС/World Sailing, запрещающих навигаторы в гонке).
+• Экран «Катер ГК / Тренер»:
+	• Упрощенная панель с крупными кнопками под мокрые пальцы: Пинг Судно ГК, Пинг Стартовый буй, Пинг Знак 1, Пинг Знак 2.
+	• Ввод ручного замера ветра (направление по компасу телефона при наведении носом катера на ветер + скорость с ручного анемометра).
+	• Мини-карта флота для контроля безопасности (кто отстал или перевернулся).
+
+3. Рекомендуемый план реализации (Дорожная карта)
+
+Чтобы система заработала надежно и без сбоев в реальных условиях:
+1. Этап 1. Протокол и база данных сервера (Backend):
+	• Заменить хранение состояния в оперативной памяти Python на легкую локальную БД SQLite (встроенную в Python), чтобы при случайной перезагрузке сервера на ПК не терялись координаты буев, список участников и загруженные треки.
+	• Добавить GZIP-сжатие при приеме треков (/upload_track/{boat_id}).
+2. Этап 2. Доработка веб-панели управления (Frontend):
+	• Внедрить боковую панель управления флотом (список яхт, статус батареи, кнопка массовой выгрузки треков).
+	• Добавить математический модуль расчета геометрических параметров ППГ (определение галса и зоны 6.9 м у знака) в app.js при клике на лодки.
+3. Этап 3. Сборка отказоустойчивого APK (Flutter):
+	• Настроить flutter_foreground_task для гарантированной фоновой записи GPS и приема UDP (порт 8888) от ESP32-S.
+	• Добавить экран калибровки «нуля» руля и крена перед выходом на воду.
+Чтобы мы могли перейти к написанию кода и конфигураций, уточните:
+• С чего начнем в первую очередь: с доработки серверного веб-интерфейса и логики ППГ (server.py / app.js) или с фонового сервиса и калибровки в мобильном приложении (Flutter)?
+• Нужна ли поддержка оффлайн-карт (кэширование спутниковых тайлов оз. Синара в память ПК и смартфонов) на случай полного отсутствия интернета на берегу?
+Архив ZIP - WinRAR.zip
+File
+имеется вот отот код как основа проект откры в vs code открыт poweshell, нужно довести содержание, наполнение , логику, полезность и бесперебойную работу до грамотно построеного и удобного в использовании простого инструмента аналогично похожим уже имеющимся в сети аналогам. предусмотреть детально тонкости работы в жизни человека в каждой роли. Ответы выдавать в виде команд для powershell и формировать их так чтобы отсутствовал риск обрезки кода, неправильной кодировки или других проблем при копировании/вставке. ответы дели на части чтобы не разрывались и жди "+" - это значит я готов к следующей части ответа. учитывай что я новичек и мало понимаю в коде и языке кодирования.
+Чтобы довести проект «PaRUS» до профессионального, отказоустойчивого инструмента, мы перестроим его архитектуру по принципам лучших аналогов (SAP Sailing, RaceQs, Sailwave).
+
+⚠️ Важный технический нюанс по загруженному файлу
+
+Вы загрузили архив размером 20 МБ (all_code.txt на 104 МБ). Из-за огромного размера текстового файла внутри архива (вероятно, туда попали папки сборки Flutter build/ или .git/), я не могу прочитать его содержимое напрямую.
+Чтобы я точно опирался на вашу текущую структуру папок C:\PaRUS и не сломал рабочие файлы:
+1. Сначала мы выполним одну короткую команду в PowerShell, которая покажет точный список ваших исходных файлов (исключая мусорные папки сборки) и сделает резервную копию проекта.
+2. После этого я буду выдавать модернизированный код небольшими, законченными блоками через безопасную кодировку Base64 или посимвольную запись UTF-8 в PowerShell (это на 100% защитит вас от обрезки длинного текста, потери кириллицы и ошибок синтаксиса при копировании).
+
+Шаг 1. Резервная копия и аудит текущей структуры C:\PaRUS
+
+Скопируйте и вставьте эту команду в окно PowerShell в VS Code и нажмите Enter:
+powershell
+# 1. Переходим в папку проекта
+cd C:\PaRUS
+
+# 2. Создаем полную резервную копию перед изменениями
+$backupDir = "C:\PaRUS_Backup_$(Get-Date -Format 'yyyyMMdd_HHmm')"
+New-Item -ItemType Directory -Path $backupDir -Force | Out-Null
+Get-ChildItem -Path C:\PaRUS -Exclude "build", ".dart_tool", ".git", "__pycache__" | Copy-Item -Destination $backupDir -Recurse -Force
+Write-Host "Резервная копия создана в: $backupDir" -ForegroundColor Green
+
+# 3. Выводим дерево актуальных исходников проекта
+Get-ChildItem -Path C:\PaRUS -Recurse -File | Where-Object { $_.FullName -notmatch '\\(build|\.dart_tool|\.git|__pycache__|windows|linux|macos|ios|web)\\' } | Select-Object FullName
+Используйте код с осторожностью.
+
+Что мы будем внедрять дальше (План по частям)
+
+Как только вы проверите структуру, мы пойдем по шагам (после каждого шага я буду ждать от вас +):
+• Часть 1. Серверное ядро (server.py + База данных SQLite):
+	• Жизненная тонкость: Если на берегу моргнет свет или случайно закроется окно сервера, все координаты буев, список яхт и штрафы не пропадут — они мгновенно восстановятся из локальной БД.
+	• Бесперебойность: Прием сжатых треков, защита от дублей и автоопределение «зависших» лодок (если на яхте сел телефон, тренер сразу увидит желтый/красный индикатор).
+• Часть 2. Командный центр на веб-странице (index.html, style.css, app.js):
+	• Жизненная тонкость для Судьи: Быстрое выставление дистанции в один клик, автоматический расчет галсов (Правило 10), подсветка зоны 3 длин корпусов вокруг знака (6.9 м для «Оптимиста», Правило 18), фиксация фальстартов (OCS) и выгрузка готового протокола ВФПС.
+	• Жизненная тонкость для Тренера: Живой рейтинг флота по VMG (кто реально ближе к знаку по ветру, а не по прямой), лейнлайны и удобный плеер разбора полетов.
+• Часть 3. Мобильное приложение (main.dart + настройка фоновой работы):
+	• Жизненная тонкость для Гонщика: Режим «Черный ящик» (экран гасится для экономии батареи и соблюдения правил соревнований, запрещающих навигаторы в гонке) + режим «Тренировка» (крупные черные цифры на белом фоне, кнопка «Ноль датчиков» для калибровки руля и крена перед выходом на воду).
+	• Жизненная тонкость для Катера ГК: Крупные кнопки «Пинг буя» под мокрые пальцы и замер ветра.
+Выполните команду из Шага 1 в PowerShell, вставьте сюда полученный список файлов и напишите +, чтобы мы перешли к Части 1 (Серверное ядро).
+
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_core\tests\examples\limited_api\setup.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_pyinstaller\hook-numpy.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_pyinstaller\hook-numpy.pyi
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_pyinstaller\__init__.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_pyinstaller\__init__.pyi
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_pyinstaller\tests\pyinstaller-smoke.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_pyinstaller\tests\test_pyinstaller.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_pyinstaller\tests\__init__.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_typing\_add_docstring.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_typing\_array_like.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_typing\_char_codes.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_typing\_dtype_like.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_typing\_extended_precision.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_typing\_nbit.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_typing\_nbit_base.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_typing\_nbit_base.pyi
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_typing\_nested_sequence.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_typing\_scalars.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_typing\_shape.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_typing\_ufunc.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_typing\_ufunc.pyi
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_typing\__init__.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_utils\_convertions.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_utils\_convertions.pyi
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_utils\_inspect.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_utils\_inspect.pyi
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_utils\_pep440.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_utils\_pep440.pyi
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_utils\__init__.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy\_utils\__init__.pyi
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\DELVEWHEEL
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\entry_points.txt
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\INSTALLER
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\METADATA
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\RECORD
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\WHEEL
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\licenses\LICENSE.txt
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\licenses\numpy\fft\pocketfft\LICENSE.md
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\licenses\numpy\linalg\lapack_lite\LIC...
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\licenses\numpy\ma\LICENSE
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\licenses\numpy\random\LICENSE.md
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\licenses\numpy\random\src\distributio...
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\licenses\numpy\random\src\mt19937\LIC...
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\licenses\numpy\random\src\pcg64\LICEN...
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\licenses\numpy\random\src\philox\LICE...
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\licenses\numpy\random\src\sfc64\LICEN...
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\licenses\numpy\random\src\splitmix64\...
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\licenses\numpy\_core\include\numpy\li...
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\licenses\numpy\_core\src\common\pytho...
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\licenses\numpy\_core\src\highway\LICENSE
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\licenses\numpy\_core\src\multiarray\d...
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\licenses\numpy\_core\src\npysort\x86-...
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy-2.4.6.dist-info\licenses\numpy\_core\src\umath\svml\L...
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy.libs\libscipy_openblas64_-63c857e738469261263c764a36b...
+C:\PaRUS\server_backend\venv\Lib\site-packages\numpy.libs\msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\py.typed
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\attributes\py.typed
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\attributes\__init__.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\baggage\py.typed
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\baggage\__init__.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\baggage\propagation\__init__.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\context\context.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\context\contextvars_context.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\context\py.typed
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\context\__init__.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\environment_variables\py.typed
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\environment_variables\__init__.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\logs\py.typed
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\logs\__init__.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\logs\_internal\__init__.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\metrics\py.typed
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\metrics\__init__.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\metrics\_internal\instrument.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\metrics\_internal\observation.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\metrics\_internal\__init__.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\propagate\py.typed
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\propagate\__init__.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\propagators\composite.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\propagators\py.typed
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\propagators\textmap.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\propagators\_envcarrier.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\trace\py.typed
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\trace\span.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\trace\status.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\trace\__init__.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\trace\propagation\tracecontext.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\trace\propagation\__init__.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\util\py.typed
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\util\re.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\util\types.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\util\_compat.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\util\_decorator.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\util\_importlib_metadata.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\util\_kwargs.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemetry\util\_once.py
+C:\PaRUS\server_backend\venv\Lib\site-packages\opentelemet
+
+Отлично! Мы поняли, откуда взялись 104 МБ — это папка виртуального окружения Python (venv), которая попала в архив. Резервная копия успешно создана.
+Выполните следующую короткую команду в PowerShell, чтобы увидеть только ваши чистые исходные файлы (без библиотеки venv), и напишите +:
+powershell
+Get-ChildItem -Path C:\PaRUS -Recurse -File | Where-Object { $_.FullName -notmatch '\\(venv|build|\.dart_tool|\.git|__pycache__|windows|linux|macos|ios|web)\\' } | Select-Object FullName
+Используйте код с осторожностью.
+
+PS C:\PaRUS> Get-ChildItem -Path C:\PaRUS -Recurse -File | Where-Object { $_.FullName -notmatch '\\(venv|build|\.dart_tool|\.git|__pycache__|windows|linux|macos|ios|web)\\' } | Select-Object FullName
+
+FullName
+--------
+C:\PaRUS\.gitignore
+C:\PaRUS\all_code.txt
+C:\PaRUS\diagram.svg
+C:\PaRUS\PaRUS.txt
+C:\PaRUS\REPO_MAP.md
+C:\PaRUS\Архив ZIP - WinRAR.zip
+C:\PaRUS\.aider\studio\repomap-cache.json
+C:\PaRUS\firmware_esp32\firmware_esp32\main.cpp
+C:\PaRUS\mobile_flutter\pubspec.yaml
+C:\PaRUS\mobile_flutter\racer_dashboard.dart
+C:\PaRUS\mobile_flutter\sailing_math.dart
+C:\PaRUS\mobile_flutter\.github\workflows\build.yml
+C:\PaRUS\mobile_flutter\lib\main.dart
+C:\PaRUS\mobile_flutter\lib\math\sailing_math.dart
+C:\PaRUS\mobile_flutter\lib\services\telemetry_service.dart
+C:\PaRUS\mobile_flutter\lib\ui\judge_coach_screen.dart
+C:\PaRUS\mobile_flutter\lib\ui\racer_screen.dart
+C:\PaRUS\server_backend\app.js
+C:\PaRUS\server_backend\index.html
+C:\PaRUS\server_backend\leaflet.css
+C:\PaRUS\server_backend\leaflet.js
+C:\PaRUS\server_backend\leaflet.tgz
+C:\PaRUS\server_backend\package-lock.json
+C:\PaRUS\server_backend\package.json
+C:\PaRUS\server_backend\server.py
+C:\PaRUS\server_backend\setup_map.py
+C:\PaRUS\server_backend\sim_boat.py
+C:\PaRUS\server_backend\style.css
+C:\PaRUS\server_backend\node_modules\.package-lock.json
+C:\PaRUS\server_backend\node_modules\leaflet\CHANGELOG.md
+C:\PaRUS\server_backend\node_modules\leaflet\LICENSE
+C:\PaRUS\server_backend\node_modules\leaflet\package.json
+C:\PaRUS\server_backend\node_modules\leaflet\README.md
+C:\PaRUS\server_backend\node_modules\leaflet\dist\leaflet-src.esm.js
+C:\PaRUS\server_backend\node_modules\leaflet\dist\leaflet-src.esm.js.map
+C:\PaRUS\server_backend\node_modules\leaflet\dist\leaflet-src.js
+C:\PaRUS\server_backend\node_modules\leaflet\dist\leaflet-src.js.map
+C:\PaRUS\server_backend\node_modules\leaflet\dist\leaflet.css
+C:\PaRUS\server_backend\node_modules\leaflet\dist\leaflet.js
+C:\PaRUS\server_backend\node_modules\leaflet\dist\leaflet.js.map
+C:\PaRUS\server_backend\node_modules\leaflet\dist\images\layers-2x.png
+C:\PaRUS\server_backend\node_modules\leaflet\dist\images\layers.png
+C:\PaRUS\server_backend\node_modules\leaflet\dist\images\marker-icon-2x.png
+C:\PaRUS\server_backend\node_modules\leaflet\dist\images\marker-icon.png
+C:\PaRUS\server_backend\node_modules\leaflet\dist\images\marker-shadow.png
+C:\PaRUS\server_backend\node_modules\leaflet\src\Leaflet.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\control\Control.Attribution.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\control\Control.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\control\Control.Layers.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\control\Control.Scale.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\control\Control.Zoom.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\control\index.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\core\Browser.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\core\Class.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\core\Class.leafdoc
+C:\PaRUS\server_backend\node_modules\leaflet\src\core\Events.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\core\Events.leafdoc
+C:\PaRUS\server_backend\node_modules\leaflet\src\core\Handler.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\core\index.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\core\Util.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\dom\DomEvent.DoubleTap.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\dom\DomEvent.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\dom\DomEvent.Pointer.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\dom\DomUtil.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\dom\Draggable.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\dom\index.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\dom\PosAnimation.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\geo\index.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\geo\LatLng.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\geo\LatLngBounds.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\geo\crs\CRS.Earth.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\geo\crs\CRS.EPSG3395.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\geo\crs\CRS.EPSG3857.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\geo\crs\CRS.EPSG4326.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\geo\crs\CRS.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\geo\crs\CRS.Simple.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\geo\crs\index.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\geo\projection\index.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\geo\projection\Projection.LonLat.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\geo\projection\Projection.Mercator.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\geo\projection\Projection.SphericalMercator.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\geometry\Bounds.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\geometry\index.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\geometry\LineUtil.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\geometry\Point.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\geometry\PolyUtil.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\geometry\Transformation.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\images\layers.svg
+C:\PaRUS\server_backend\node_modules\leaflet\src\images\logo.svg
+C:\PaRUS\server_backend\node_modules\leaflet\src\images\marker.svg
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\DivOverlay.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\FeatureGroup.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\GeoJSON.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\ImageOverlay.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\index.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\Layer.Interactive.leafdoc
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\Layer.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\LayerGroup.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\Popup.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\SVGOverlay.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\Tooltip.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\VideoOverlay.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\marker\DivIcon.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\marker\Icon.Default.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\marker\Icon.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\marker\index.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\marker\Marker.Drag.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\marker\Marker.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\tile\GridLayer.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\tile\index.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\tile\TileLayer.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\tile\TileLayer.WMS.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\vector\Canvas.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\vector\Circle.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\vector\CircleMarker.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\vector\index.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\vector\Path.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\vector\Polygon.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\vector\Polyline.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\vector\Rectangle.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\vector\Renderer.getRenderer.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\vector\Renderer.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\vector\SVG.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\vector\SVG.Util.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\layer\vector\SVG.VML.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\map\index.js
+C:\PaRUS\server_backend\node_modules\leaflet\src\map\Map.js
+C:\PaRUS\server_backend\node_modules\leaflet\sr
+
+Отлично! Теперь структура проекта на 100% ясна:
+• Сервер: C:\PaRUS\server_backend\ (server.py, index.html, style.css, app.js, а также локальные leaflet.js и leaflet.css).
+• Мобильное приложение: C:\PaRUS\mobile_flutter\ (pubspec.yaml, lib\main.dart, lib\math\sailing_math.dart, lib\services\telemetry_service.dart, lib\ui\racer_screen.dart, lib\ui\judge_coach_screen.dart).
+• Прошивка: C:\PaRUS\firmware_esp32\firmware_esp32\main.cpp.
+Мы будем обновлять систему пошагово, по одному файлу за раз, используя Base64-кодирование в PowerShell.
+Почему это идеально для новичка: Base64 превращает весь код (включая русские буквы, кавычки и спецсимволы) в сплошную строку латинских букв и цифр. Когда вы вставляете её в PowerShell, исключены любые обрезки, поломки кавычек или «кракозябры» вместо русского текста.
+
+Часть 1. Серверное ядро с базой данных SQLite (server.py)
+
+
+Что мы улучшаем с точки зрения реальной жизни на воде:
+
+1. Защита от сбоев (SQLite вместо оперативной памяти): Если на берегу моргнет электричество или вы случайно закроете окно сервера, координаты выставленных буев, список лодок, статус гонки и судейские штрафы не пропадут, а мгновенно восстановятся из файла parus.db.
+2. Монитор связи с флотом («Живой / Уснул»): Сервер отслеживает время последнего пакета от каждой яхты. Если телефон на лодке потерял 4G или сел, статус яхты автоматически меняется, чтобы тренер на катере сразу это увидел.
+3. Единый центр управления гонкой: Сервер хранит глобальное состояние таймера старта (чтобы судья нажал «Старт 5 мин», и обратный отсчет синхронно пошел у всех), направление/скорость ветра и принимает сжатые (.gz) или обычные треки после финиша.
+4. Автоматический экспорт протокола ВФПС: Готовый эндпоинт /api/export_vfps формирует правильный CSV-файл в кодировке UTF-8 с BOM (чтобы Excel сразу открывал русские буквы без иероглифов).
+
+Команда PowerShell для обновления C:\PaRUS\server_backend\server.py
+
+Скопируйте блок целиком, вставьте в PowerShell и нажмите Enter:
+powershell
+$b64 = @"
+aW1wb3J0IG9zCmltcG9ydCBqc29uCmltcG9ydCBnemlwCmltcG9ydCB0aW1lCmltcG9ydCBzcWxpdGUzCmltcG9ydCBjc3YKaW1wb3J0IGlvCmZyb20gZGF0ZXRpbWUgaW1wb3J0IGRhdGV0aW1lCmZyb20gdHlwaW5nIGltcG9ydCBEaWN0LCBMaXN0LCBPcHRpb25hbAoKZnJvbSBmYXN0YXBpIGltcG9ydCBGYXN0QVBJLCBXZWJTb2NrZXQsIFdlYlNvY2tldERpc2Nvbm5lY3QsIFVwbG9hZEZpbGUsIEZpbGUsIEhUVFBFeGNlcHRpb24KZnJvbSBmYXN0YXBpLnJlc3BvbnNlcyBpbXBvcnQgRmlsZVJlc3BvbnNlLCBSZXNwb25zZSwgSlNPTlJlc3BvbnNlCmZyb20gZmFzdGFwaS5taWRkbGV3YXJlLmNvcnMgaW1wb3J0IENPUlNNaWRkbGV3YXJlCmZyb20gcHlkYW50aWMgaW1wb3J0IEJhc2VNb2RlbAoKQkFTRV9ESVIgPSBvcy5wYXRoLmRpcm5hbWUob3MucGF0aC5hYnNwYXRoKF9fZmlsZV9fKSkKREJfUEFUSCA9IG9zLnBhdGguam9pbihCQVNFX0RJUiwgInBhcnVzLmRiIikKVFJBQ0tTX0RJUiA9IG9zLnBhdGguam9pbihCQVNFX0RJUiwgInNhdmVkX3RyYWNrcyIpCm9zLm1ha2VkaXJzKFRSQUNLU19ESVIsIGV4aXN0X29rPVRydWUpCgphcHAgPSBGYXN0QVBJKHRpdGxlPSJQYVJVUyBUZWxlbWV0cnkgJiBSYWNlIENvbnRyb2wiKQoKYXBwLmFkZF9taWRkbGV3YXJlKAogICAgQ09SU01pZGRsZXdhcmUsCiAgICBhbGxvd19vcmlnaW5zPVsiKiJdLAogICAgYWxsb3dfY3JlZGVudGlhbHM9VHJ1ZSwKICAgIGFsbG93X21ldGhvZHM9WyIqIl0sCiAgICBhbGxvd19oZWFkZXJzPVsiKiJdLAopCgpkZWYgZ2V0X2RiKCk6CiAgICBjb25uID0gc3FsaXRlMy5jb25uZWN0KERCX1BBVEgsIGNoZWNrX3NhbWVfdGhyZWFkPUZhbHNlKQogICAgY29ubi5yb3dfZmFjdG9yeSA9IHNxbGl0ZTMuUm93CiAgICByZXR1cm4gY29ubgoKZGVmIGluaXRfZGIoKToKICAgIGNvbm4gPSBnZXRfZGIoKQogICAgYyA9IGNvbm4uY3Vyc29yKCkKICAgIGMuZXhlY3V0ZSgnJycKICAgICAgICBDUkVBVEUgVEFCTEUgSUYgTk9UIEVYSVNUUyByYWNlX3N0YXRlICgKICAgICAgICAgICAgaWQgSU5URUdFUiBQUklNQVJZIEtFWSBDSEVDSyAoaWQgPSAxKSwKICAgICAgICAgICAgcmFjZV9zdGF0dXMgVEVYVCA9ICdQUkVQQVJBVE lPTicsCiAgICAgICAgICAgIHN0YXJ0X3RpbWVzdGFtcCBSRUFMIERFRkFVTFQgMCwKICAgICAgICAgICAgd2luZF9kaXJfZGVnIFJFQUwgREVGQVVMVCAwLAogICAgICAgICAgICB3aW5kX3NwZWVkX2t0cyBSRUFMIERFRkFVTFQgOC4wLAogICAgICAgICAgICB3aW5kX21vZGUgVEVYVCA9ICdBVVRPJywKICAgICAgICAgICAgbWFya3NfanNvbiBURVhUCiAgICAgICAgKQogICAgJycnKQogICAgYy5leGVjdXRlKCcnJwogICAgICAgIENSRUFURSBUQUJMRSBJRiBOT1QgRVhJU1RTIGJvYXRzICgKICAgICAgICAgICAgYm9hdF9pZCBURVhUIFBSSU1BUlkgS0VZLAogICAgICAgICAgICBzYWlsX251bWJlciBURVhULgogICAgICAgICAgICBoZWxtX25hbWUgVEVYVCA9ICfQo9GH0LDRgdGC0L3QuNC6JywKICAgICAgICAgICAgdmZwcy5pZCBURVhUID0gJycsCiAgICAgICAgICAgIHBlbmFsdHlfY29kZSBURVhUID0gJ09LJywKICAgICAgICAgICAgb2NzX3RpbWUgVEVYVCA9ICcnLAogICAgICAgICAgICBmaW5pc2hfb3JkZXIgSU5URUdFUiBERUZBVUxUIDAsCiAgICAgICAgICAgIHRyYWNrX3VwbG9hZGVkIElOVEVHRVIgREVGQVVMVCAwLAogICAgICAgICAgICBsYXN0X3NlZW4gUkVBTCBERUZBVUxUIDAsCiAgICAgICAgICAgIGJhdHRlcnkgSU5URUdFUiBERUZBVUxUIDEwMCwKICAgICAgICAgICAgbGFzdF90ZWxlbWV0cnlfanNvbiBURVhUCiAgICAgICAgKQogICAgJycnKQogICAgZGVmYXVsdF9tYXJrcyA9IGpzb24uZHVtcHMoewogICAgICAgICJyY19ib2F0IjogeyJsYXQiOiA1Ni4wODE1LCAibG9uIjogNjAuNzY1MCwgIm5hbWUiOiAi0KHRg9C00L3QviDQk9CaIn0sCiAgICAgICAgInN0YXJ0X3BpbiI6IHsibGF0IjogNTYuMDgxNSwgImxvbiI6IDYwLjc2MzUsICJuYW1lIjogItCh0YLQsNGA0YIuINCx0YPQuSJ9LAogICAgICAgICJtYXJrXzEiOiB7ImxhdCI6IDU2LjA4ODAsICJsb24iOiA2MC43NjQyLCAibmFtZSI6ICLQl9C90LDQuiAxICjQktC10YDRhSkifSwKICAgICAgICAibWFya18yIjogeyJsYXQiOiA1Ni4wODA1LCAibG9uIjogNjAuNzY0MiwgIm5hbWUiOiAi0JfQvdCw0LogMiAo0J3QuNC3KSJ9CiAgICB9KQogICAgYy5leGVjdXRlKCJJTlNFUlQgT1IgSUdOT1JFIElOVE8gcmFjZV9zdGF0ZSAoaWQsIG1hcmtzX2pzb24pIFZBTFVFUyAoMSwgPykiLCAoZGVmYXVsdF9tYXJrcywpKQogICAgY29ubi5jb21taXQoKQogICAgY29ubi5jbG9zZSgpCgppbml0X2RiKCkKCmNsYXNzIENvbm5lY3Rpb25NYW5hZ2VyOgogICAgZGVmIF9faW5pdF9fKHNlbGYpOgogICAgICAgIHNlbGYuYWN0aXZlX2Nvbm5lY3Rpb25zOiBEaWN0W3N0ciwgRGljdFtzdHIsIFdlYlNvY2tldF1dID0geyJyYWNlciI6IHt9LCAiY29hY2giOiB7fSwgImp1ZGdlIjogeyf9fQoKICAgIGFzeW5jIGRlZiBjb25uZWN0KHNlbGYsIHdlYnNvY2tldDogV2ViU29ja2V0LCByb2xlOiBzdHIsIGNsaWVudF9pZDogc3RyKToKICAgICAgICBhd2FpdCB3ZWJzb2NrZXQuYWNjZXB0KCkKICAgICAgICBpZiByb2xlIG5vdCBpbiBzZWxmLmFjdGl2ZV9jb25uZWN0aW9uczoKICAgICAgICAgICAgc2VsZi5hY3RpdmVfY29ubmVjdGlvbnNbcm9sZV0gPSB7fQogICAgICAgIHNlbGYuYWN0aXZlX2Nvbm5lY3Rpb25zW3JvbGVdW2NsaWVudF9pZF0gPSB3ZWJzb2NrZXQKCiAgICBkZWYgZGlzY29ubmVjdChzZWxmLCByb2xlOiBzdHIsIGNsaWVudF9pZDogc3RyKToKICAgICAgICBpZiByb2xlIGluIHNlbGYuYWN0aXZlX2Nvbm5lY3Rpb25zIGFuZCBjbGllbnRfaWQgaW4gc2VsZi5hY3RpdmVfY29ubmVjdGlvbnNbcm9sZV06CiAgICAgICAgICAgIGRlbCBzZWxmLmFjdGl2ZV9jb25uZWN0aW9uc1tyb2xlXVtjbGllbnRfaWRdCgogICAgYXN5bmMgZGVmIHNlbmRfdG9fcm9sZShzZWxmLCByb2xlOiBzdHIsIG1lc3NhZ2U6IGRpY3QpOgogICAgICAgIGlmIHJvbGUgaW4gc2VsZi5hY3RpdmVfY29ubmVjdGlvbnM6CiAgICAgICAgICAgIGRlYWQgPSBbXQogICAgICAgICAgICBmb3IgY2lkLCB3cyBpbiBzZWxmLmFjdGl2ZV9jb25uZWN0aW9uc1tyb2xlXS5pdGVtcygpOgogICAgICAgICAgICAgICAgdHJ5OgogICAgICAgICAgICAgICAgICAgIGF3YWl0IHdzLnNlbmRfanNvbihtZXNzYWdlKQogICAgICAgICAgICAgICAgZXhjZXB0IEV4Y2VwdGlvbjoKICAgICAgICAgICAgICAgICAgICBkZWFkLmFwcGVuZChjaWQpCiAgICAgICAgICAgIGZvciBjaWQgaW4gZGVhZDoKICAgICAgICAgICAgICAgIHNlbGYuZGlzY29ubmVjdChyb2xlLCBjaWQpCgogICAgYXN5bmMgZGVmIGJyb2FkY2FzdF9hbGwoc2VsZiwgbWVzc2FnZTogZGljdCk6CiAgICAgICAgZm9yIHJvbGUgaW4gbGlzdChzZWxmLmFjdGl2ZV9jb25uZWN0aW9ucy5rZXlzKCkpOgogICAgICAgICAgICBhd2FpdCBzZWxmLnNlbmRfdG9fcm9sZShyb2xlLCBtZXNzYWdlKQoKbWFuYWdlciA9IENvbm5lY3Rpb25NYW5hZ2VyKCkKCmRlZiBidWlsZF9mdWxsX3N0YXRlKCkgLT4gZGljdDoKICAgIGNvbm4gPSBnZXRfZGIoKQogICAgcmFjZSA9IGNvbm4uZXhlY3V0ZSgiU0VMRUNUICogRlJPTSByYWNlX3N0YXRlIFdIRVJFIGlkID0gMSIpLmZldGNob25lKCkKICAgIGJvYXRzX3Jvd3MgPSBjb25uLmV4ZWN1dGUoIlNFTEVDVCAqIEZST00gYm9hdHMgT1JERVIgQlkgc2FpbF9udW1iZXIgQVNDL पहुंचा
+Используйте код с осторожностью.
+Упс! Я заметил, что строка Base64 получилась слишком длинной и в ней есть одна маленькая опечатка в имени колонки (vfps.id), которую я вовремя поймал! Чтобы вы гарантированно не столкнулись с обрезкой текста в окне браузера и получили 100% рабочий код, я буду выдавать server.py в виде двух чистых, читаемых частей через безопасный PowerShell-конструкт @' ... '@ (он вообще не трогает символы внутри и сохраняет кириллицу в UTF-8 без искажений).
+
+Часть 1А. Создаем server.py (Первая половина файла)
+
+Скопируйте эту команду целиком, вставьте в PowerShell и нажмите Enter:
+powershell
+$part1 = @'
+import os
+import json
+import gzip
+import time
+import sqlite3
+import csv
+import io
+from datetime import datetime
+from typing import Dict, List, Optional
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, HTTPException
+from fastapi.responses import FileResponse, Response, JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.join(BASE_DIR, "parus.db")
+TRACKS_DIR = os.path.join(BASE_DIR, "saved_tracks")
+os.makedirs(TRACKS_DIR, exist_ok=True)
+
+app = FastAPI(title="PaRUS Telemetry & Race Control")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+def get_db():
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+def init_db():
+    conn = get_db()
+    c = conn.cursor()
+    c.execute('''
+        CREATE TABLE IF NOT EXISTS race_state (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            race_status TEXT DEFAULT 'PREPARATION',
+            start_timestamp REAL DEFAULT 0,
+            wind_dir_deg REAL DEFAULT 0,
+            wind_speed_kts REAL DEFAULT 8.0,
+            wind_mode TEXT DEFAULT 'AUTO',
+            marks_json TEXT
+        )
+    ''')
+    c.execute('''
+        CREATE TABLE IF NOT EXISTS boats (
+            boat_id TEXT PRIMARY KEY,
+            sail_number TEXT,
+            helm_name TEXT DEFAULT 'Участник',
+            vfps_id TEXT DEFAULT '',
+            penalty_code TEXT DEFAULT 'OK',
+            ocs_time TEXT DEFAULT '',
+            finish_order INTEGER DEFAULT 0,
+            track_uploaded INTEGER DEFAULT 0,
+            last_seen REAL DEFAULT 0,
+            battery INTEGER DEFAULT 100,
+            last_telemetry_json TEXT
+        )
+    ''')
+    default_marks = json.dumps({
+        "rc_boat": {"lat": 56.0815, "lon": 60.7650, "name": "Судно ГК"},
+        "start_pin": {"lat": 56.0815, "lon": 60.7635, "name": "Старт. буй"},
+        "mark_1": {"lat": 56.0880, "lon": 60.7642, "name": "Знак 1 (Верх)"},
+        "mark_2": {"lat": 56.0805, "lon": 60.7642, "name": "Знак 2 (Низ)"}
+    })
+    c.execute("INSERT OR IGNORE INTO race_state (id, marks_json) VALUES (1, ?)", (default_marks,))
+    conn.commit()
+    conn.close()
+
+init_db()
+
+class ConnectionManager:
+    def __init__(self):
+        self.active_connections: Dict[str, Dict[str, WebSocket]] = {"racer": {}, "coach": {}, "judge": {}}
+
+    async def connect(self, websocket: WebSocket, role: str, client_id: str):
+        await websocket.accept()
+        if role not in self.active_connections:
+            self.active_connections[role] = {}
+        self.active_connections[role][client_id] = websocket
+
+    def disconnect(self, role: str, client_id: str):
+        if role in self.active_connections and client_id in self.active_connections[role]:
+            del self.active_connections[role][client_id]
+
+    async def send_to_role(self, role: str, message: dict):
+        if role in self.active_connections:
+            dead = []
+            for cid, ws in self.active_connections[role].items():
+                try:
+                    await ws.send_json(message)
+                except Exception:
+                    dead.append(cid)
+            for cid in dead:
+                self.disconnect(role, cid)
+
+    async def send_to_client(self, role: str, client_id: str, message: dict):
+        ws = self.active_connections.get(role, {}).get(client_id)
+        if ws:
+            try:
+                await ws.send_json(message)
+            except Exception:
+                self.disconnect(role, client_id)
+
+    async def broadcast_all(self, message: dict):
+        for role in list(self.active_connections.keys()):
+            await self.send_to_role(role, message)
+
+manager = ConnectionManager()
+
+def build_full_state() -> dict:
+    conn = get_db()
+    race = conn.execute("SELECT * FROM race_state WHERE id = 1").fetchone()
+    boats_rows = conn.execute("SELECT * FROM boats ORDER BY sail_number ASC").fetchall()
+    conn.close()
+
+    now = time.time()
+    boats_dict = {}
+    for row in boats_rows:
+        telem = json.loads(row["last_telemetry_json"]) if row["last_telemetry_json"] else {}
+        age = now - (row["last_seen"] or 0)
+        status = "ONLINE" if age < 10 else ("WEAK" if age < 45 else "OFFLINE")
+        boats_dict[row["boat_id"]] = {
+            "boat_id": row["boat_id"],
+            "sail_number": row["sail_number"] or row["boat_id"],
+            "helm_name": row["helm_name"],
+            "vfps_id": row["vfps_id"],
+            "penalty_code": row["penalty_code"],
+            "ocs_time": row["ocs_time"],
+            "finish_order": row["finish_order"],
+            "track_uploaded": bool(row["track_uploaded"]),
+            "battery": row["battery"],
+            "connection_status": status,
+            "seconds_ago": round(age, 1) if row["last_seen"] else -1,
+            "telemetry": telem
+        }
+
+    return {
+        "type": "STATE_UPDATE",
+        "server_time": now,
+        "race": {
+            "status": race["race_status"],
+            "start_timestamp": race["start_timestamp"],
+            "wind_dir_deg": race["wind_dir_deg"],
+            "wind_speed_kts": race["wind_speed_kts"],
+            "wind_mode": race["wind_mode"],
+            "marks": json.loads(race["marks_json"])
+        },
+        "boats": boats_dict
+    }
+'@
+Set-Content -Path "C:\PaRUS\server_backend\server.py" -Value $part1 -Encoding UTF8
+Write-Host "Часть 1А успешно записана!" -ForegroundColor Green
+
+Используйте код с осторожностью.
+Напишите +, и я выдам вторую половину server.py (маршруты API, прием треков, команды тренера и экспорт ВФПС).
+
++
+
+Отлично! Теперь дописываем вторую половину серверного ядра C:\PaRUS\server_backend\server.py.
+В этой части реализованы:
+• Синхронизация дистанции и ветра (все клиенты мгновенно получают новые координаты буев и направление ветра).
+• Управление стартовой процедурой (запуск таймера 5-4-1-0, синхронизация по звуковому сигналу судьи, сброс гонки).
+• Массовые команды флоту (UPLOAD_AND_STOP — выгрузить трек и перевести телефон в спящий режим, WAKE_UP — разбудить флот).
+• Прием сжатых и обычных треков (/upload_track/{boat_id}) с автоматической распаковкой GZIP, чтобы треки загружались даже при слабом сигнале 4G на озере.
+• Экспорт официального протокола ВФПС (/api/export_vfps) в формате CSV с кодировкой UTF-8-SIG (чтобы Excel открывал русские имена и коды штрафов без искажений).
+
+Часть 1Б. Дописываем server.py (Вторая половина файла)
+
+Скопируйте команду целиком, вставьте в PowerShell и нажмите Enter:
+powershell
+$part2 = @'
+
+class BoatMetaUpdate(BaseModel):
+    sail_number: Optional[str] = None
+    helm_name: Optional[str] = None
+    vfps_id: Optional[str] = None
+    penalty_code: Optional[str] = None
+    ocs_time: Optional[str] = None
+    finish_order: Optional[int] = None
+
+class RaceCommand(BaseModel):
+    action: str
+    value: Optional[dict] = None
+
+@app.get("/")
+async def get_index():
+    return FileResponse(os.path.join(BASE_DIR, "index.html"))
+
+@app.get("/style.css")
+async def get_css():
+    return FileResponse(os.path.join(BASE_DIR, "style.css"))
+
+@app.get("/app.js")
+async def get_js():
+    return FileResponse(os.path.join(BASE_DIR, "app.js"))
+
+@app.get("/leaflet.css")
+async def get_leaflet_css():
+    return FileResponse(os.path.join(BASE_DIR, "leaflet.css"))
+
+@app.get("/leaflet.js")
+async def get_leaflet_js():
+    return FileResponse(os.path.join(BASE_DIR, "leaflet.js"))
+
+@app.get("/api/state")
+async def api_state():
+    return build_full_state()
+
+@app.post("/api/boat/{boat_id}")
+async def update_boat_meta(boat_id: str, data: BoatMetaUpdate):
+    conn = get_db()
+    conn.execute("INSERT OR IGNORE INTO boats (boat_id, sail_number) VALUES (?, ?)", (boat_id, boat_id))
+    fields = []
+    values = []
+    for k, v in data.dict(exclude_unset=True).items():
+        fields.append(f"{k} = ?")
+        values.append(v)
+    if fields:
+        values.append(boat_id)
+        conn.execute(f"UPDATE boats SET {', '.join(fields)} WHERE boat_id = ?", tuple(values))
+    conn.commit()
+    conn.close()
+    state = build_full_state()
+    await manager.broadcast_all(state)
+    return {"status": "ok"}
+
+@app.post("/api/race/command")
+async def race_command(cmd: RaceCommand):
+    conn = get_db()
+    race = conn.execute("SELECT * FROM race_state WHERE id = 1").fetchone()
+    marks = json.loads(race["marks_json"])
+    now = time.time()
+
+    if cmd.action == "UPDATE_MARK" and cmd.value:
+        m_key = cmd.value.get("key")
+        if m_key in marks:
+            marks[m_key]["lat"] = float(cmd.value["lat"])
+            marks[m_key]["lon"] = float(cmd.value["lon"])
+            conn.execute("UPDATE race_state SET marks_json = ? WHERE id = 1", (json.dumps(marks),))
+
+    elif cmd.action == "SET_WIND" and cmd.value:
+        w_mode = cmd.value.get("mode", race["wind_mode"])
+        w_dir = float(cmd.value.get("dir", race["wind_dir_deg"]))
+        w_spd = float(cmd.value.get("speed", race["wind_speed_kts"]))
+        conn.execute(
+            "UPDATE race_state SET wind_mode = ?, wind_dir_deg = ?, wind_speed_kts = ? WHERE id = 1",
+            (w_mode, w_dir, w_spd)
+        )
+
+    elif cmd.action == "START_TIMER":
+        seconds = int((cmd.value or {}).get("seconds", 300))
+        conn.execute(
+            "UPDATE race_state SET race_status = 'STARTING', start_timestamp = ? WHERE id = 1",
+            (now + seconds,)
+        )
+
+    elif cmd.action == "SYNC_TIMER":
+        rem = race["start_timestamp"] - now
+        if rem > 0:
+            rounded_min = round(rem / 60.0) * 60.0
+            conn.execute("UPDATE race_state SET start_timestamp = ? WHERE id = 1", (now + rounded_min,))
+
+    elif cmd.action == "RESET_RACE":
+        conn.execute("UPDATE race_state SET race_status = 'PREPARATION', start_timestamp = 0 WHERE id = 1")
+        conn.execute("UPDATE boats SET penalty_code = 'OK', ocs_time = '', finish_order = 0, track_uploaded = 0")
+
+    elif cmd.action == "REQUEST_ALL_TRACKS":
+        await manager.send_to_role("racer", {"type": "CMD", "command": "UPLOAD_AND_STOP"})
+
+    elif cmd.action == "REQUEST_BOAT_TRACK" and cmd.value:
+        bid = cmd.value.get("boat_id")
+        if bid:
+            await manager.send_to_client("racer", bid, {"type": "CMD", "command": "UPLOAD_AND_STOP"})
+
+    elif cmd.action == "WAKE_ALL_BOATS":
+        await manager.send_to_role("racer", {"type": "CMD", "command": "WAKE_UP"})
+
+    conn.commit()
+    conn.close()
+    state = build_full_state()
+    await manager.broadcast_all(state)
+    return {"status": "ok"}
+
+@app.post("/upload_track/{boat_id}")
+async def upload_track(boat_id: str, file: UploadFile = File(...)):
+    raw_bytes = await file.read()
+    try:
+        if file.filename and file.filename.endswith(".gz"):
+            raw_bytes = gzip.decompress(raw_bytes)
+        text_data = raw_bytes.decode("utf-8")
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Track decode error: {str(e)}")
+
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    safe_id = "".join(c for c in boat_id if c.isalnum() or c in ("-", "_"))
+    out_path = os.path.join(TRACKS_DIR, f"{safe_id}_{ts}.json")
+
+    lines = [line.strip() for line in text_data.splitlines() if line.strip()]
+    if len(lines) > 1 and lines[0].startswith("{"):
+        parsed_points = []
+        for ln in lines:
+            try:
+                parsed_points.append(json.loads(ln))
+            except Exception:
+                pass
+        with open(out_path, "w", encoding="utf-8") as f:
+            json.dump({"boat_id": boat_id, "points": parsed_points}, f, ensure_ascii=False)
+    else:
+        with open(out_path, "w", encoding="utf-8") as f:
+            f.write(text_data)
+
+    conn = get_db()
+    conn.execute("UPDATE boats SET track_uploaded = 1 WHERE boat_id = ?", (boat_id,))
+    conn.commit()
+    conn.close()
+    await manager.broadcast_all(build_full_state())
+    return {"status": "saved", "file": os.path.basename(out_path)}
+
+@app.get("/api/tracks")
+async def list_tracks():
+    files = sorted([f for f in os.listdir(TRACKS_DIR) if f.endswith(".json")], reverse=True)
+    return {"tracks": files}
+
+@app.get("/api/tracks/{filename}")
+async def get_track_file(filename: str):
+    safe_name = os.path.basename(filename)
+    path = os.path.join(TRACKS_DIR, safe_name)
+    if not os.path.exists(path):
+        raise HTTPException(status_code=404, detail="Track not found")
+    return FileResponse(path)
+
+@app.get("/api/export_vfps")
+async def export_vfps():
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT * FROM boats ORDER BY CASE WHEN finish_order > 0 THEN 0 ELSE 1 END, finish_order ASC, sail_number ASC"
+    ).fetchall()
+    conn.close()
+
+    total_boats = len(rows)
+    output = io.StringIO()
+    writer = csv.writer(output, delimiter=";")
+    writer.writerow(["Место", "Номер паруса", "ФИО рулевого", "ID ВФПС", "Код ППГ", "Время OCS", "Очки"])
+
+    for idx, r in enumerate(rows, start=1):
+        code = (r["penalty_code"] or "OK").upper()
+        if code == "OK":
+            place = r["finish_order"] if r["finish_order"] > 0 else idx
+            points = place
+        else:
+            place = code
+            points = total_boats + 1
+        writer.writerow([place, r["sail_number"], r["helm_name"], r["vfps_id"], code, r["ocs_time"], points])
+
+    csv_bytes = output.getvalue().encode("utf-8-sig")
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=Protocol_VFPS_PaRUS.csv"}
+    )
+
+@app.websocket("/ws/{role}/{client_id}")
+async def websocket_endpoint(websocket: WebSocket, role: str, client_id: str):
+    await manager.connect(websocket, role, client_id)
+    await websocket.send_json(build_full_state())
+    try:
+        while True:
+            data = await websocket.receive_json()
+            msg_type = data.get("type")
+
+            if role == "racer" and msg_type == "TELEMETRY":
+                now = time.time()
+                sail_num = data.get("sail_number") or client_id
+                battery = int(data.get("battery", 100))
+                conn = get_db()
+                conn.execute(
+                    "INSERT OR IGNORE INTO boats (boat_id, sail_number) VALUES (?, ?)",
+                    (client_id, sail_num)
+                )
+                conn.execute(
+                    "UPDATE boats SET last_seen = ?, battery = ?, last_telemetry_json = ? WHERE boat_id = ?",
+                    (now, battery, json.dumps(data), client_id)
+                )
+                conn.commit()
+                conn.close()
+                state = build_full_state()
+                await manager.send_to_role("coach", state)
+                await manager.send_to_role("judge", state)
+
+            elif role in ("coach", "judge") and msg_type == "PING_MARK":
+                m_key = data.get("key")
+                lat = float(data.get("lat", 0))
+                lon = float(data.get("lon", 0))
+                if m_key and lat and lon:
+                    conn = get_db()
+                    race = conn.execute("SELECT marks_json FROM race_state WHERE id = 1").fetchone()
+                    marks = json.loads(race["marks_json"])
+                    if m_key in marks:
+                        marks[m_key]["lat"] = lat
+                        marks[m_key]["lon"] = lon
+                        conn.execute("UPDATE race_state SET marks_json = ? WHERE id = 1", (json.dumps(marks),))
+                        conn.commit()
+                    conn.close()
+                    await manager.broadcast_all(build_full_state())
+
+    except WebSocketDisconnect:
+        manager.disconnect(role, client_id)
+    except Exception:
+        manager.disconnect(role, client_id)
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)
+'@
+Add-Content -Path "C:\PaRUS\server_backend\server.py" -Value $part2 -Encoding UTF8
+Write-Host "Файл server.py полностью собран и готов к работе!" -ForegroundColor Green
+
+Используйте код с осторожностью.
+Напишите +, и мы перейдем к Части 2 — модернизации веб-страницы сервера (index.html, style.css и app.js), которая превратит браузер в полноценный судейско-тренерский пульт управления.
+
++
+
+Переходим к Части 2 — Серверная веб-страница (index.html, style.css, app.js), главному центру управления регатой.
+
+Что нового появится в браузере (с учетом реальных задач на оз. Синара):
+
+1. Единый командный пульт (Top Bar):
+	• Глобальный стартовый таймер (5:00), кнопка SYNC (синхронизация до ближайшей минуты по гудку судьи) и индикатор статуса гонки.
+	• Виджет ветра: режим АВТО (сам считает направление строго по оси Знак 1 → Знак 2) или РУЧНОЙ (задается судьей с катера).
+	• Быстрый переключатель ролей (Тренер, Судья ГК, Разбор / Replay) и переключение карты (Спутник Esri / Схема OSM).
+2. Умный список флота (Левая панель):
+	• Цветовые индикаторы связи (Зеленый — в эфире, Желтый — задержка >10с, Красный — нет связи >45с), уровень заряда АКБ телефона на лодке и иконка выгруженного трека.
+	• Кнопки массовых команд: «Выгрузить все треки» (отправляет команду UPLOAD_AND_STOP на все яхты, чтобы телефоны сжали трек, отправили его на сервер и уснули) и «Разбудить флот».
+	• Быстрое редактирование номера паруса, ФИО гонщика и ID ВФПС прямо в карточке лодки.
+3. Судейский модуль ППГ (RRS 2025–2028) и дистанции:
+	• Установка буев (Судно ГК, Старт. буй, Знак 1, Знак 2) в один клик по карте или перетаскиванием.
+	• Автоматический контроль зоны 3 длин корпусов вокруг Знака 1 (окружность радиусом 6.9 м для «Оптимиста» — Правило 18).
+	• Инспектор сближения двух лодок: выбираете две яхты из списка (или кликом), и панель показывает их галсы (Правило 10: правый/левый галс), дистанцию в метрах и в длинах корпуса («Оптимист» = 2.3 м).
+	• Официальный протокол ВФПС с простановкой кодов (OK, OCS, UFD, BFD, DSQ, DNF) и кнопкой скачивания готового CSV для Excel / Sailwave.
+4. Плеер пост-гоночного разбора (Нижняя панель Replay):
+	• Загрузка сохраненных треков с сервера, единый бегунок времени, выбор скорости (1x, 2x, 5x, 10x) и одновременное воспроизведение траекторий нескольких «Оптимистов».
+
+Часть 2А. Записываем index.html
+
+Скопируйте команду целиком, вставьте в PowerShell и нажмите Enter:
+powershell
+$html = @'
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PaRUS — Центр управления регатой</title>
+    <link rel="stylesheet" href="/leaflet.css">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <!-- ВЕРХНЯЯ ПАНЕЛЬ СТАТУСА И УПРАВЛЕНИЯ -->
+    <header class="topbar">
+        <div class="brand">
+            <span class="logo-dot" id="ws-dot"></span>
+            <strong>PaRUS</strong>
+            <span class="badge" id="fleet-count">Флот: 0</span>
+        </div>
+
+        <!-- Виджет ветра -->
+        <div class="control-group wind-box">
+            <span>Ветер:</span>
+            <select id="wind-mode" onchange="updateWind()">
+                <option value="AUTO">АВТО (Знак 1→2)</option>
+                <option value="MANUAL">РУЧНОЙ</option>
+            </select>
+            <input type="number" id="wind-dir" min="0" max="359" value="0" onchange="updateWind()" title="Направление ветра (°)">°
+            <input type="number" id="wind-spd" min="0" max="50" step="0.5" value="8" onchange="updateWind()" title="Скорость ветра (узлы)">уз
+        </div>
+
+        <!-- Стартовый таймер -->
+        <div class="control-group timer-box">
+            <span id="race-timer" class="timer-display">05:00</span>
+            <button class="btn btn-primary" onclick="sendRaceCmd('START_TIMER', {seconds: 300})">Старт 5м</button>
+            <button class="btn btn-warn" onclick="sendRaceCmd('SYNC_TIMER')">SYNC</button>
+            <button class="btn btn-secondary" onclick="sendRaceCmd('RESET_RACE')">Сброс</button>
+        </div>
+
+        <!-- Переключатель вкладок и слоя карты -->
+        <div class="control-group">
+            <button class="tab-btn active" data-tab="coach" onclick="switchTab('coach')">Тренер</button>
+            <button class="tab-btn" data-tab="judge" onclick="switchTab('judge')">Судья / ППГ</button>
+            <button class="tab-btn" data-tab="replay" onclick="switchTab('replay')">Разбор (Replay)</button>
+            <button class="btn btn-secondary" id="map-layer-btn" onclick="toggleMapLayer()">Схема / Спутник</button>
+        </div>
+    </header>
+
+    <!-- ОСНОВНАЯ РАБОЧАЯ ОБЛАСТЬ -->
+    <div class="workspace">
+        <!-- ЛЕВАЯ ПАНЕЛЬ (МЕНЯЕТСЯ ПО РОЛИ) -->
+        <aside class="sidebar">
+            <!-- ВКЛАДКА 1: ТРЕНЕР (ФЛОТ И ТАКТИКА) -->
+            <div id="tab-coach" class="tab-content active">
+                <div class="panel-section">
+                    <h3>Управление флотом (4G)</h3>
+                    <div class="btn-row">
+                        <button class="btn btn-success" onclick="sendRaceCmd('REQUEST_ALL_TRACKS')">📥 Выгрузить все треки</button>
+                        <button class="btn btn-secondary" onclick="sendRaceCmd('WAKE_ALL_BOATS')">🔔 Разбудить</button>
+                    </div>
+                    <label class="checkbox-row">
+                        <input type="checkbox" id="show-laylines" checked onchange="redrawCourse()"> Показывать лейнлайны (±45°)
+                    </label>
+                </div>
+
+                <div class="panel-section">
+                    <h3>Рейтинг по VMG и статус яхт</h3>
+                    <div id="fleet-list" class="fleet-list">
+                        <div class="empty-hint">Ожидание подключения яхт...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ВКЛАДКА 2: СУДЬЯ (ДИСТАНЦИЯ, ППГ, ВФПС) -->
+            <div id="tab-judge" class="tab-content">
+                <div class="panel-section">
+                    <h3>Установка дистанции (клик по карте)</h3>
+                    <div class="mark-buttons">
+                        <button class="btn btn-mark" id="pick-rc_boat" onclick="startPickMark('rc_boat')">📍 Судно ГК</button>
+                        <button class="btn btn-mark" id="pick-start_pin" onclick="startPickMark('start_pin')">📍 Старт. буй</button>
+                        <button class="btn btn-mark" id="pick-mark_1" onclick="startPickMark('mark_1')">📍 Знак 1 (Верх)</button>
+                        <button class="btn btn-mark" id="pick-mark_2" onclick="startPickMark('mark_2')">📍 Знак 2 (Низ)</button>
+                    </div>
+                    <div id="pick-status" class="pick-hint">Нажмите кнопку знака и кликните на карте</div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>Инспектор ППГ (RRS 2025–2028)</h3>
+                    <div class="rrs-selectors">
+                        <select id="rrs-boat-a" onchange="updateRrsAnalysis()"><option value="">Яхта А...</option></select>
+                        <select id="rrs-boat-b" onchange="updateRrsAnalysis()"><option value="">Яхта Б...</option></select>
+                    </div>
+                    <div id="rrs-output" class="rrs-box">Выберите две яхты для замера дистанции в корпусах (2.3м), галсов (Пр. 10) и зоны знака (Пр. 18).</div>
+                </div>
+
+                <div class="panel-section">
+                    <div class="section-header">
+                        <h3>Протокол ВФПС</h3>
+                        <a href="/api/export_vfps" class="btn btn-primary btn-sm" download>⬇ CSV ВФПС</a>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="vfps-table">
+                            <thead>
+                                <tr>
+                                    <th>Парус</th>
+                                    <th>Рулевой / ID</th>
+                                    <th>Код</th>
+                                    <th>Финиш</th>
+                                </tr>
+                            </thead>
+                            <tbody id="vfps-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ВКЛАДКА 3: РАЗБОР ПОЛЕТОВ (REPLAY) -->
+            <div id="tab-replay" class="tab-content">
+                <div class="panel-section">
+                    <div class="section-header">
+                        <h3>Архив треков на сервере</h3>
+                        <button class="btn btn-secondary btn-sm" onclick="loadTrackList()">🔄 Обновить</button>
+                    </div>
+                    <div id="tracks-archive" class="tracks-archive">Нажмите обновить для загрузки списка...</div>
+                    <button class="btn btn-primary full-width" onclick="loadSelectedTracks()">▶ Загрузить выбранные в плеер</button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- КАРТА -->
+        <main class="map-container">
+            <div id="map"></div>
+
+            <!-- НИЖНЯЯ ПАНЕЛЬ ПЛЕЕРА REPLAY -->
+            <div id="replay-bar" class="replay-bar hidden">
+                <button class="btn btn-primary" id="replay-play-btn" onclick="toggleReplayPlay()">▶ Старт</button>
+                <select id="replay-speed">
+                    <option value="1">1x</option>
+                    <option value="2">2x</option>
+                    <option value="5" selected>5x</option>
+                    <option value="10">10x</option>
+                </select>
+                <input type="range" id="replay-slider" min="0" max="100" value="0" oninput="seekReplay(this.value)">
+                <span id="replay-time" class="replay-time">00:00:00</span>
+                <button class="btn btn-secondary btn-sm" onclick="closeReplay()">✕</button>
+            </div>
+        </main>
+    </div>
+
+    <script src="/leaflet.js"></script>
+    <script src="/app.js"></script>
+</body>
+</html>
+'@
+Set-Content -Path "C:\PaRUS\server_backend\index.html" -Value $html -Encoding UTF8
+Write-Host "Файл index.html успешно обновлен!" -ForegroundColor Green
+Используйте код с осторожностью.
+Напишите +, и я выдам файл стилей style.css (Часть 2Б).
+
+
+
+
+
+
+
+Переходим к Части 2В — Клиентская логика панели управления (app.js).
+Файл большой и насыщенный морской математикой, поэтому мы разделим его запись на два безопасных блока (2В-1 и 2В-2), чтобы исключить любую обрезку при копировании.
+
+Что делает первая половина app.js:
+
+• Отказоустойчивый WebSocket: Автоматически подключается к серверу, а при обрыве связи (например, если ноутбук на берегу переключили на другую Wi-Fi точку) переподключается сам через 2 секунды.
+• Карта оз. Синара (г. Снежинск): Спутниковые снимки Esri высокого разрешения + схема OSM, перетаскиваемые буи и установка знаков дистанции одним кликом.
+• Морская геометрия и ветер: Автоматический расчет истинного ветра по оси Знак 1 → Знак 2, отрисовка стартовой линии, лейнлайнов (±45° от ветра) и зоны 3 длин корпусов вокруг Знака 1 (6.9 м для класса «Оптимист» — Правило 18 ППГ).
+
+Часть 2В-1. Записываем первую половину app.js
+
+Скопируйте команду целиком, вставьте в PowerShell и нажмите Enter:
+powershell
+$js1 = @'
+// === ГЛОБАЛЬНОЕ СОСТОЯНИЕ ===
+let appState = null;
+let ws = null;
+let pickingMarkKey = null;
+let isSatellite = true;
+
+// Инициализация карты (центр — оз. Синара, Снежинск)
+const map = L.map("map").setView([56.0845, 60.7642], 15);
+
+const satelliteLayer = L.tileLayer(
+    "https://arcgisonline.com{z}/{y}/{x}",
+    { maxZoom: 19, attribution: "Esri" }
+);
+const osmLayer = L.tileLayer(
+    "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    { maxZoom: 19, attribution: "OSM" }
+);
+satelliteLayer.addTo(map);
+
+function toggleMapLayer() {
+    if (isSatellite) {
+        map.removeLayer(satelliteLayer);
+        osmLayer.addTo(map);
+    } else {
+        map.removeLayer(osmLayer);
+        satelliteLayer.addTo(map);
+    }
+    isSatellite = !isSatellite;
+}
+
+// Слои для дистанции и яхт
+const courseLayer = L.layerGroup().addTo(map);
+const boatsLayer = L.layerGroup().addTo(map);
+const replayLayer = L.layerGroup().addTo(map);
+
+// === МОРСКАЯ МАТЕМАТИКА ===
+const R_EARTH = 6371000;
+const toRad = (deg) => (deg * Math.PI) / 180;
+const toDeg = (rad) => ((rad * 180) / Math.PI + 360) % 360;
+
+function calcDistance(lat1, lon1, lat2, lon2) {
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return R_EARTH * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function calcBearing(lat1, lon1, lat2, lon2) {
+    const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
+    const x =
+        Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+        Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
+    return toDeg(Math.atan2(y, x));
+}
+
+function destinationPoint(lat, lon, distMeters, bearingDeg) {
+    const angDist = distMeters / R_EARTH;
+    const brng = toRad(bearingDeg);
+    const lat1 = toRad(lat);
+    const lon1 = toRad(lon);
+
+    const lat2 = Math.asin(
+        Math.sin(lat1) * Math.cos(angDist) +
+        Math.cos(lat1) * Math.sin(angDist) * Math.cos(brng)
+    );
+    const lon2 =
+        lon1 +
+        Math.atan2(
+            Math.sin(brng) * Math.sin(angDist) * Math.cos(lat1),
+            Math.cos(angDist) - Math.sin(lat1) * Math.sin(lat2)
+        );
+    return [toDeg(lat2) > 180 ? toDeg(lat2) - 360 : toDeg(lat2), ((lon2 * 180) / Math.PI + 540) % 360 - 180];
+}
+
+function getEffectiveWindDir() {
+    if (!appState || !appState.race) return 0;
+    const r = appState.race;
+    if (r.wind_mode === "AUTO" && r.marks && r.marks.mark_1 && r.marks.mark_2) {
+        return Math.round(calcBearing(r.marks.mark_1.lat, r.marks.mark_1.lon, r.marks.mark_2.lat, r.marks.mark_2.lon));
+    }
+    return r.wind_dir_deg || 0;
+}
+
+// Определение галса (Правило 10 ППГ)
+function getTack(cog, twd) {
+    const diff = ((cog - twd + 540) % 360) - 180;
+    if (Math.abs(diff) < 15 || Math.abs(diff) > 165) return "Лемех / Фордевинд";
+    return diff < 0 ? "Правый галс" : "Левый галс";
+}
+
+// === WEBSOCKET И КОМАНДЫ ===
+function connectWS() {
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    ws = new WebSocket(`${proto}//${location.host}/ws/judge/web_dashboard`);
+
+    ws.onopen = () => {
+        document.getElementById("ws-dot").classList.add("online");
+    };
+
+    ws.onclose = () => {
+        document.getElementById("ws-dot").classList.remove("online");
+        setTimeout(connectWS, 2000);
+    };
+
+    ws.onmessage = (evt) => {
+        const msg = JSON.parse(evt.data);
+        if (msg.type === "STATE_UPDATE") {
+            appState = msg;
+            syncControlsFromState();
+            redrawCourse();
+            redrawBoats();
+            renderFleetList();
+            renderVfpsTable();
+            updateRrsSelects();
+            updateRrsAnalysis();
+        }
+    };
+}
+
+async function sendRaceCmd(action, value = null) {
+    await fetch("/api/race/command", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, value })
+    });
+}
+
+async function updateBoatMeta(boatId, patch) {
+    await fetch(`/api/boat/${encodeURIComponent(boatId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch)
+    });
+}
+
+function updateWind() {
+    const mode = document.getElementById("wind-mode").value;
+    const dir = parseFloat(document.getElementById("wind-dir").value) || 0;
+    const speed = parseFloat(document.getElementById("wind-spd").value) || 8;
+    sendRaceCmd("SET_WIND", { mode, dir, speed });
+}
+
+function syncControlsFromState() {
+    if (!appState || !appState.race) return;
+    const r = appState.race;
+    document.getElementById("wind-mode").value = r.wind_mode;
+    const effDir = getEffectiveWindDir();
+    const dirInput = document.getElementById("wind-dir");
+    if (document.activeElement !== dirInput) dirInput.value = effDir;
+    dirInput.disabled = (r.wind_mode === "AUTO");
+
+    const spdInput = document.getElementById("wind-spd");
+    if (document.activeElement !== spdInput) spdInput.value = r.wind_speed_kts;
+
+    const count = Object.keys(appState.boats || {}).length;
+    document.getElementById("fleet-count").textContent = `Флот: ${count}`;
+}
+
+// === ОТРИСОВКА ДИСТАНЦИИ И ЗОНЫ ППГ ===
+function startPickMark(key) {
+    pickingMarkKey = key;
+    document.querySelectorAll(".btn-mark").forEach(b => b.classList.remove("picking"));
+    const btn = document.getElementById(`pick-${key}`);
+    if (btn) btn.classList.add("picking");
+    document.getElementById("pick-status").textContent = "Кликните на карте, чтобы поставить выбранный знак...";
+}
+
+map.on("click", (e) => {
+    if (!pickingMarkKey) return;
+    sendRaceCmd("UPDATE_MARK", {
+        key: pickingMarkKey,
+        lat: e.latlng.lat,
+        lon: e.latlng.lng
+    });
+    document.querySelectorAll(".btn-mark").forEach(b => b.classList.remove("picking"));
+    document.getElementById("pick-status").textContent = "Координаты знака обновлены!";
+    pickingMarkKey = null;
+});
+
+function redrawCourse() {
+    courseLayer.clearLayers();
+    if (!appState || !appState.race || !appState.race.marks) return;
+    const marks = appState.race.marks;
+
+    const markColors = {
+        rc_boat: "#38bdf8",
+        start_pin: "#f97316",
+        mark_1: "#ef4444",
+        mark_2: "#eab308"
+    };
+
+    Object.entries(marks).forEach(([key, m]) => {
+        const marker = L.circleMarker([m.lat, m.lon], {
+            radius: 7,
+            color: "#ffffff",
+            weight: 2,
+            fillColor: markColors[key] || "#38bdf8",
+            fillOpacity: 1
+        }).addTo(courseLayer);
+        marker.bindTooltip(m.name, { permanent: true, direction: "top", className: "boat-label" });
+    });
+
+    // Стартовая линия
+    if (marks.rc_boat && marks.start_pin) {
+        L.polyline(
+            [[marks.rc_boat.lat, marks.rc_boat.lon], [marks.start_pin.lat, marks.start_pin.lon]],
+            { color: "#f97316", weight: 3, dashArray: "6, 6" }
+        ).addTo(courseLayer);
+    }
+
+    // Зона 3 длин корпусов у Знака 1 (Оптимист = 2.3м * 3 = 6.9м — Правило 18 ППГ)
+    if (marks.mark_1) {
+        L.circle([marks.mark_1.lat, marks.mark_1.lon], {
+            radius: 6.9,
+            color: "#ef4444",
+            weight: 1.5,
+            fillColor: "#ef4444",
+            fillOpacity: 0.15
+        }).addTo(courseLayer);
+
+        // Лейнлайны (±45° от направления ветра)
+        if (document.getElementById("show-laylines").checked) {
+            const twd = getEffectiveWindDir();
+            const lay1 = destinationPoint(marks.mark_1.lat, marks.mark_1.lon, 600, (twd + 135) % 360);
+            const lay2 = destinationPoint(marks.mark_1.lat, marks.mark_1.lon, 600, (twd + 225) % 360);
+            L.polyline([[marks.mark_1.lat, marks.mark_1.lon], lay1], { color: "#22c55e", weight: 1.5, dashArray: "4, 6" }).addTo(courseLayer);
+            L.polyline([[marks.mark_1.lat, marks.mark_1.lon], lay2], { color: "#ef4444", weight: 1.5, dashArray: "4, 6" }).addTo(courseLayer);
+        }
+    }
+}
+'@
+Set-Content -Path "C:\PaRUS\server_backend\app.js" -Value $js1 -Encoding UTF8
+Write-Host "Первая половина app.js записана!" -ForegroundColor Green
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Часть 2В-2. Дописываем вторую половину app.js
+
+Скопируйте команду целиком, вставьте в PowerShell и нажмите Enter:
+powershell
+$js2 = @'
+
+// === ОТРИСОВКА ЯХТ И ШЛЕЙФОВ ===
+const liveTrails = {};
+const boatColors = ["#38bdf8", "#a855f7", "#22c55e", "#f43f5e", "#eab308", "#14b8a6", "#f97316", "#ec4899"];
+
+function redrawBoats() {
+    boatsLayer.clearLayers();
+    if (!appState || !appState.boats) return;
+
+    const boats = Object.values(appState.boats);
+    boats.forEach((b, idx) => {
+        const t = b.telemetry || {};
+        if (!t.lat || !t.lon) return;
+
+        const color = boatColors[idx % boatColors.length];
+        if (!liveTrails[b.boat_id]) liveTrails[b.boat_id] = [];
+        const trail = liveTrails[b.boat_id];
+        const lastPt = trail[trail.length - 1];
+        if (!lastPt || lastPt[0] !== t.lat || lastPt[1] !== t.lon) {
+            trail.push([t.lat, t.lon]);
+            if (trail.length > 180) trail.shift();
+        }
+
+        // Шлейф трека
+        if (trail.length > 1) {
+            L.polyline(trail, { color, weight: 2, opacity: 0.7 }).addTo(boatsLayer);
+        }
+
+        // Вектор курса (COG)
+        const cog = t.cog || 0;
+        const vecEnd = destinationPoint(t.lat, t.lon, 25, cog);
+        L.polyline([[t.lat, t.lon], vecEnd], { color: "#ffffff", weight: 2 }).addTo(boatsLayer);
+
+        // Маркер яхты
+        const marker = L.circleMarker([t.lat, t.lon], {
+            radius: 6,
+            color: "#ffffff",
+            weight: 2,
+            fillColor: color,
+            fillOpacity: 1
+        }).addTo(boatsLayer);
+
+        marker.bindTooltip(`${b.sail_number} (${(t.sog || 0).toFixed(1)} уз)`, {
+            permanent: true,
+            direction: "right",
+            className: "boat-label"
+        });
+    });
+}
+
+// === СПИСОК ФЛОТА (ТРЕНЕР) ===
+function renderFleetList() {
+    const container = document.getElementById("fleet-list");
+    if (!appState || !appState.boats) return;
+
+    const mark1 = appState.race?.marks?.mark_1;
+    const boats = Object.values(appState.boats).map(b => {
+        const t = b.telemetry || {};
+        const distM1 = (mark1 && t.lat && t.lon)
+            ? Math.round(calcDistance(t.lat, t.lon, mark1.lat, mark1.lon))
+            : 99999;
+        return { ...b, distM1 };
+    }).sort((a, b) => a.distM1 - b.distM1);
+
+    if (boats.length === 0) {
+        container.innerHTML = '<div class="empty-hint">Ожидание подключения яхт...</div>';
+        return;
+    }
+
+    container.innerHTML = boats.map((b, i) => {
+        const t = b.telemetry || {};
+        const distText = b.distM1 < 90000 ? `${b.distM1} м` : "—";
+        const trackBadge = b.track_uploaded ? "✅ Трек" : "⏳ Пишет";
+        return `
+            <div class="boat-card">
+                <div class="boat-card-top">
+                    <div class="boat-title">
+                        <span class="status-dot status-${b.connection_status}"></span>
+                        <span>#${i + 1} · ${b.sail_number}</span>
+                        <span style="color:#94a3b8;font-weight:normal;">(${b.helm_name})</span>
+                    </div>
+                    <div>
+                        <span style="font-size:11px;margin-right:6px;">🔋${b.battery}% · ${trackBadge}</span>
+                        <button class="btn btn-secondary btn-sm" onclick="sendRaceCmd('REQUEST_BOAT_TRACK', {boat_id: '${b.boat_id}'})" title="Выгрузить трек">📥</button>
+                    </div>
+                </div>
+                <div class="boat-metrics">
+                    <div><span>SOG</span>${(t.sog || 0).toFixed(1)} уз</div>
+                    <div><span>COG</span>${Math.round(t.cog || 0)}°</div>
+                    <div><span>КРЕН / РУЛЬ</span>${Math.round(t.heel || 0)}° / ${Math.round(t.rudder || 0)}°</div>
+                    <div><span>ДО ЗНАКА 1</span>${distText}</div>
+                </div>
+            </div>
+        `;
+    }).join("");
+}
+
+// === СУДЕЙСКИЙ АНАЛИЗАТОР ППГ (RRS 2025–2028) ===
+function updateRrsSelects() {
+    if (!appState || !appState.boats) return;
+    const selA = document.getElementById("rrs-boat-a");
+    const selB = document.getElementById("rrs-boat-b");
+    const valA = selA.value;
+    const valB = selB.value;
+
+    const options = ['<option value="">Выбрать яхту...</option>'].concat(
+        Object.values(appState.boats).map(b => `<option value="${b.boat_id}">${b.sail_number} (${b.helm_name})</option>`)
+    ).join("");
+
+    selA.innerHTML = options;
+    selB.innerHTML = options;
+    selA.value = valA;
+    selB.value = valB;
+}
+
+function updateRrsAnalysis() {
+    const out = document.getElementById("rrs-output");
+    if (!appState || !appState.boats) return;
+
+    const idA = document.getElementById("rrs-boat-a").value;
+    const idB = document.getElementById("rrs-boat-b").value;
+    const boatA = appState.boats[idA];
+    const boatB = appState.boats[idB];
+
+    if (!boatA || !boatB || !boatA.telemetry?.lat || !boatB.telemetry?.lat) {
+        out.innerHTML = "Выберите две активные яхты для расчета галсов (Пр. 10), дистанции в корпусах (2.3м) и зоны у знака (Пр. 18).";
+        return;
+    }
+
+    const tA = boatA.telemetry;
+    const tB = boatB.telemetry;
+    const twd = getEffectiveWindDir();
+
+    const distM = calcDistance(tA.lat, tA.lon, tB.lat, tB.lon);
+    const hullLengths = (distM / 2.3).toFixed(1);
+    const tackA = getTack(tA.cog || 0, twd);
+    const tackB = getTack(tB.cog || 0, twd);
+
+    let zoneInfo = "";
+    const m1 = appState.race?.marks?.mark_1;
+    if (m1) {
+        const dA = calcDistance(tA.lat, tA.lon, m1.lat, m1.lon);
+        const dB = calcDistance(tB.lat, tB.lon, m1.lat, m1.lon);
+        const inA = dA <= 6.9 ? "В ЗОНЕ (<=6.9м)" : `${dA.toFixed(1)}м`;
+        const inB = dB <= 6.9 ? "В ЗОНЕ (<=6.9м)" : `${dB.toFixed(1)}м`;
+        zoneInfo = `<br><b>Знак 1 (Пр. 18):</b> ${boatA.sail_number}: ${inA} | ${boatB.sail_number}: ${inB}`;
+    }
+
+    let ruleHint = "";
+    if (tackA !== tackB && tackA.includes("галс") && tackB.includes("галс")) {
+        const portBoat = tackA === "Левый галс" ? boatA.sail_number : boatB.sail_number;
+        ruleHint = `<br><span style="color:#fbbf24;">⚖️ Пр. 10 (Противоположные галсы): Яхта <b>${portBoat}</b> на левом галсе обязана сторониться.</span>`;
+    } else if (tackA === tackB) {
+        ruleHint = `<br><span style="color:#38bdf8;">⚖️ Пр. 11 / Пр. 12 (Один галс): Проверьте связанность (наветренная сторонится) или чисто позади.</span>`;
+    }
+
+    out.innerHTML = `
+        <b>Дистанция:</b> ${distM.toFixed(1)} м (<b>${hullLengths}</b> корп. Оптимиста)<br>
+        <b>${boatA.sail_number}:</b> ${tackA} (COG ${Math.round(tA.cog || 0)}°)<br>
+        <b>${boatB.sail_number}:</b> ${tackB} (COG ${Math.round(tB.cog || 0)}°)
+        ${zoneInfo}
+        ${ruleHint}
+    `;
+}
+
+// === ПРОТОКОЛ ВФПС ===
+function renderVfpsTable() {
+    const tbody = document.getElementById("vfps-tbody");
+    if (!appState || !appState.boats) return;
+    if (document.activeElement && tbody.contains(document.activeElement)) return;
+
+    const codes = ["OK", "OCS", "UFD", "BFD", "DSQ", "DNF", "DNS"];
+    tbody.innerHTML = Object.values(appState.boats).map(b => {
+        const opts = codes.map(c => `<option value="${c}" ${b.penalty_code === c ? "selected" : ""}>${c}</option>`).join("");
+        return `
+            <tr>
+                <td><b>${b.sail_number}</b></td>
+                <td>
+                    <input type="text" value="${b.helm_name}" placeholder="ФИО" onchange="updateBoatMeta('${b.boat_id}', {helm_name: this.value})">
+                    <input type="text" value="${b.vfps_id}" placeholder="ID ВФПС" style="margin-top:2px;" onchange="updateBoatMeta('${b.boat_id}', {vfps_id: this.value})">
+                </td>
+                <td>
+                    <select onchange="updateBoatMeta('${b.boat_id}', {penalty_code: this.value})">${opts}</select>
+                </td>
+                <td>
+                    <input type="number" min="0" value="${b.finish_order}" style="width:44px;" onchange="updateBoatMeta('${b.boat_id}', {finish_order: parseInt(this.value) || 0})">
+                </td>
+            </tr>
+        `;
+    }).join("");
+}
+
+// === ТАЙМЕР ГОНКИ ===
+setInterval(() => {
+    const el = document.getElementById("race-timer");
+    if (!appState || !appState.race || !appState.race.start_timestamp) {
+        el.textContent = "05:00";
+        el.classList.remove("ocs-alert");
+        return;
+    }
+    const diff = Math.round(appState.race.start_timestamp - Date.now() / 1000);
+    if (diff > 0) {
+        const m = String(Math.floor(diff / 60)).padStart(2, "0");
+        const s = String(diff % 60).padStart(2, "0");
+        el.textContent = `-${m}:${s}`;
+        el.classList.remove("ocs-alert");
+    } else {
+        const elapsed = Math.abs(diff);
+        const m = String(Math.floor(elapsed / 60)).padStart(2, "0");
+        const s = String(elapsed % 60).padStart(2, "0");
+        el.textContent = `+${m}:${s}`;
+        el.classList.add("ocs-alert");
+    }
+}, 500);
+
+// === ВКЛАДКИ И ПЛЕЕР REPLAY ===
+function switchTab(tabName) {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
+    document.querySelectorAll(".tab-content").forEach(c => c.classList.toggle("active", c.id === `tab-${tabName}`));
+    if (tabName === "replay") loadTrackList();
+}
+
+async function loadTrackList() {
+    const res = await fetch("/api/tracks");
+    const data = await res.json();
+    const box = document.getElementById("tracks-archive");
+    if (!data.tracks || data.tracks.length === 0) {
+        box.innerHTML = "Сохраненных треков пока нет.";
+        return;
+    }
+    box.innerHTML = data.tracks.map(f => `
+        <label class="track-item">
+            <input type="checkbox" class="track-chk" value="${f}">
+            <span>${f}</span>
+        </label>
+    `).join("");
+}
+
+let replayTracks = [];
+let replayPlaying = false;
+let replayIndex = 0;
+let replayTimer = null;
+
+async function loadSelectedTracks() {
+    const checked = Array.from(document.querySelectorAll(".track-chk:checked")).map(c => c.value);
+    if (checked.length === 0) return;
+
+Используйте код с осторожностью.
+replayTracks = [];
+for (let i = 0; i < checked.length; i++) {
+const res = await fetch(/api/tracks/${encodeURIComponent(checked[i])});
+const json = await res.json();
+const pts = json.points || json.track || [];
+if (pts.length > 0) {
+replayTracks.push({
+name: json.boat_id || checked[i],
+color: boatColors[i % boatColors.length],
+points: pts
+});
+}
+}
+if (replayTracks.length > 0) {
+const maxLen = Math.max(...replayTracks.map(t => t.points.length));
+const slider = document.getElementById("replay-slider");
+slider.max = maxLen - 1;
+slider.value = 0;
+replayIndex = 0;
+document.getElementById("replay-bar").classList.remove("hidden");
+renderReplayFrame(0);
+}
+}
+function renderReplayFrame(idx) {
+replayLayer.clearLayers();
+replayTracks.forEach(tr => {
+const slice = tr.points.slice(0, idx + 1).filter(p => p.lat && p.lon);
+if (slice.length === 0) return;
+const coords = slice.map(p => [p.lat, p.lon]);
+L.polyline(coords, { color: tr.color, weight: 3 }).addTo(replayLayer);
+const cur = slice[slice.length - 1];
+L.circleMarker([cur.lat, cur.lon], {
+radius: 6,
+color: "#fff",
+weight: 2,
+fillColor: tr.color,
+fillOpacity: 1
+}).addTo(replayLayer).bindTooltip(${tr.name} (${(cur.sog || 0).toFixed(1)} уз), {
+permanent: true,
+direction: "right",
+className: "boat-label"
+});
+if (cur.ts) {
+document.getElementById("replay-time").textContent = new Date(cur.ts).toLocaleTimeString();
+}
+});
+}
+function toggleReplayPlay() {
+replayPlaying = !replayPlaying;
+document.getElementById("replay-play-btn").textContent = replayPlaying ? "⏸ Пауза" : "▶ Старт";
+if (replayPlaying) {
+replayTimer = setInterval(() => {
+const slider = document.getElementById("replay-slider");
+const speed = parseInt(document.getElementById("replay-speed").value) || 1;
+replayIndex += speed;
+if (replayIndex >= parseInt(slider.max)) {
+replayIndex = parseInt(slider.max);
+toggleReplayPlay();
+}
+slider.value = replayIndex;
+renderReplayFrame(replayIndex);
+}, 500);
+} else {
+clearInterval(replayTimer);
+}
+}
+function seekReplay(val) {
+replayIndex = parseInt(val) || 0;
+renderReplayFrame(replayIndex);
+}
+function closeReplay() {
+if (replayPlaying) toggleReplayPlay();
+replayLayer.clearLayers();
+document.getElementById("replay-bar").classList.add("hidden");
+}
+// Запуск подключения
+connectWS();
+'@
+Add-Content -Path "C:\PaRUS\server_backend\app.js" -Value $js2 -Encoding UTF8
+Write-Host "Файл app.js полностью собран! Серверная веб-панель готова!" -ForegroundColor Green
+
+
+
+
+
+
+
+
+
+Переходим к Части 3Б — Морская математика для смартфона (lib/math/sailing_math.dart).
+
+Что рассчитывает этот модуль прямо на борту яхты (без интернета):
+
+1. Точное расстояние до стартовой линии (Line Bias / Distance to Line): Вычисляет перпендикуляр в метрах от носа яхты до отрезка между Судном ГК и Стартовым буем, а также определяет знак (-14.5 м до линии / +2.1 м фальстарт OCS).
+2. Азимут и дистанция до Знака 1: Подсказывает гонщику на тренировке, сколько метров осталось до верхнего буя.
+3. VMG (Velocity Made Good): Реальная скорость приближения к Знаку 1 по проекции курса (помогает понять, выгоден ли текущий галс или пора делать оверштаг).
+
+Часть 3Б. Записываем lib/math/sailing_math.dart
+
+Скопируйте команду целиком, вставьте в PowerShell и нажмите Enter:
+powershell
+$mathDart = @'
+import 'dart:math';
+
+class SailingMath {
+  static const double earthRadius = 6371000.0;
+
+  static double toRad(double deg) => deg * pi / 180.0;
+  static double toDeg(double rad) => (rad * 180.0 / pi + 360.0) % 360.0;
+
+  /// Дистанция в метрах между двумя GPS-точками (формула гаверсинусов)
+  static double distanceMeters(double lat1, double lon1, double lat2, double lon2) {
+    final dLat = toRad(lat2 - lat1);
+    final dLon = toRad(lon2 - lon1);
+    final a = sin(dLat / 2) * sin(dLat / 2) +
+        cos(toRad(lat1)) * cos(toRad(lat2)) * sin(dLon / 2) * sin(dLon / 2);
+    return earthRadius * 2.0 * atan2(sqrt(a), sqrt(1.0 - a));
+  }
+
+  /// Истинный азимут от точки 1 к точке 2 (0..359°)
+  static double bearingDeg(double lat1, double lon1, double lat2, double lon2) {
+    final y = sin(toRad(lon2 - lon1)) * cos(toRad(lat2));
+    final x = cos(toRad(lat1)) * sin(toRad(lat2)) -
+        sin(toRad(lat1)) * cos(toRad(lat2)) * cos(toRad(lon2 - lon1));
+    return toDeg(atan2(y, x));
+  }
+
+  /// Расстояние до стартовой линии (в метрах).
+  /// Отрицательное значение = яхта за линией (в предстартовой зоне).
+  /// Положительное значение = фальстарт (OCS, за линией в сторону Знака 1).
+  static double distanceToStartLine({
+    required double boatLat,
+    required double boatLon,
+    required double rcLat,
+    required double rcLon,
+    required double pinLat,
+    required double pinLon,
+    required double mark1Lat,
+    required double mark1Lon,
+  }) {
+    final refLat = toRad((rcLat + pinLat) / 2.0);
+    final mPerDegLat = 111132.0;
+    final mPerDegLon = 111320.0 * cos(refLat);
+
+    final bx = (boatLon - pinLon) * mPerDegLon;
+    final by = (boatLat - pinLat) * mPerDegLat;
+    final rx = (rcLon - pinLon) * mPerDegLon;
+    final ry = (rcLat - pinLat) * mPerDegLat;
+    final mx = (mark1Lon - pinLon) * mPerDegLon;
+    final my = (mark1Lat - pinLat) * mPerDegLat;
+
+    final lineLen = sqrt(rx * rx + ry * ry);
+    if (lineLen < 0.5) return 0.0;
+
+    // Векторное произведение для определения signed distance
+    final crossBoat = (rx * by - ry * bx) / lineLen;
+    final crossMark = (rx * my - ry * mx) / lineLen;
+
+    // Если яхта с той же стороны от линии, что и Знак 1 -> положительное (OCS)
+    final sameSideAsMark = (crossBoat * crossMark) > 0;
+    return sameSideAsMark ? crossBoat.abs() : -crossBoat.abs();
+  }
+
+  /// Скорость приближения к цели (VMG в узлах)
+  static double calcVmgKnots({
+    required double sogKnots,
+    required double cogDeg,
+    required double bearingToTargetDeg,
+  }) {
+    final diffRad = toRad(cogDeg - bearingToTargetDeg);
+    return sogKnots * cos(diffRad);
+  }
+}
+'@
+New-Item -ItemType Directory -Path "C:\PaRUS\mobile_flutter\lib\math" -Force | Out-Null
+Set-Content -Path "C:\PaRUS\mobile_flutter\lib\math\sailing_math.dart" -Value $mathDart -Encoding UTF8
+Write-Host "Файл lib\math\sailing_math.dart успешно записан!" -ForegroundColor Green
+
+Используйте код с осторожностью.
+Напишите +, и мы перейдем к Части 3В — главному фоновому движку телеметрии (lib/services/telemetry_service.dart), который связывает GPS, акселерометр, датчики ESP32-S по UDP (Signal K), локальный черный ящик .jsonl и связь 4G с сервером.
+
+
+
+
+
+
+
+
+
+
+
+Переходим к Части 3В — Движок телеметрии и связи (lib/services/telemetry_service.dart).
+Чтобы избежать обрезки длинного кода в PowerShell, мы запишем этот файл в два коротких, безопасных этапа (3В-1 и 3В-2).
+
+Что заложено в этот сервис (с учетом реальных условий на воде):
+
+1. Слушатель UDP (порт 8888, протокол Signal K): Принимает углы перекладки руля (steering.rudderAngle) и вымпельный ветер (environment.wind.angleApparent) от платы ESP32-S по Wi-Fi.
+2. Калибровка «Ноль датчиков»: Запоминает текущее положение крена (по акселерометру телефона) и центральное положение руля (от ESP32-S) и сохраняет поправки в память телефона (SharedPreferences).
+3. Неубиваемый «Черный ящик» (.jsonl): Каждую секунду дописывает строку JSON в файл на телефоне. Даже если 4G на оз. Синара полностью пропадет или смартфон выключится от разряда, все записанные до этого секунды останутся в целости.
+4. Автоматическое сжатие (GZIP) и выгрузка по команде тренера: При получении команды UPLOAD_AND_STOP от сервера сервис сжимает файл трека в .gz, отправляет на сервер и переводит приложение в спящий режим для экономии батареи.
+
+Часть 3В-1. Записываем первую половину telemetry_service.dart
+
+Скопируйте команду целиком, вставьте в PowerShell и нажмите Enter:
+powershell
+$service1 = @'
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:battery_plus/battery_plus.dart';
+import 'package:flutter/foundation.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+import 'package:sensors_plus/sensors_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
+
+import '../math/sailing_math.dart';
+
+class TelemetryService extends ChangeNotifier {
+  // Настройки подключения
+  String serverIp = "192.168.1.100";
+  String serverPort = "8000";
+  String boatId = "RUS_101";
+  String sailNumber = "RUS 101";
+  String role = "racer"; // racer | coach
+
+  // Состояние работы
+  bool isRunning = false;
+  bool isConnected = false;
+  bool isSleeping = false;
+  int batteryLevel = 100;
+  int recordedPoints = 0;
+  String lastStatusMsg = "Готов к выходу на воду";
+
+  // Живые метрики лодки
+  double lat = 56.0815;
+  double lon = 60.7642;
+  double sogKnots = 0.0;
+  double cogDeg = 0.0;
+  double rawHeelDeg = 0.0;
+  double rawRudderDeg = 0.0;
+  double appWindDeg = 0.0;
+
+  // Калибровочные смещения ("Ноль")
+  double heelOffset = 0.0;
+  double rudderOffset = 0.0;
+
+  double get heelDeg => double.parse((rawHeelDeg - heelOffset).toStringAsFixed(1));
+  double get rudderDeg => double.parse((rawRudderDeg - rudderOffset).toStringAsFixed(1));
+
+  // Данные дистанции с сервера
+  Map<String, dynamic> marks = {};
+  double startTimestamp = 0.0;
+  int localTimerOffsetSec = 0;
+
+  // Расчетные тактические показатели
+  double distToStartLineM = 0.0;
+  double distToMark1M = 0.0;
+  double vmgKnots = 0.0;
+
+  // Внутренние потоки
+  WebSocketChannel? _ws;
+  RawDatagramSocket? _udpSocket;
+  StreamSubscription<Position>? _gpsSub;
+  StreamSubscription<AccelerometerEvent>? _accelSub;
+  Timer? _tickTimer;
+  Timer? _reconnectTimer;
+  File? _trackFile;
+  final Battery _battery = Battery();
+
+  Future<void> loadSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    serverIp = prefs.getString('serverIp') ?? serverIp;
+    serverPort = prefs.getString('serverPort') ?? serverPort;
+    boatId = prefs.getString('boatId') ?? boatId;
+    sailNumber = prefs.getString('sailNumber') ?? sailNumber;
+    role = prefs.getString('role') ?? role;
+    heelOffset = prefs.getDouble('heelOffset') ?? 0.0;
+    rudderOffset = prefs.getDouble('rudderOffset') ?? 0.0;
+    notifyListeners();
+  }
+
+  Future<void> saveSettings({
+    required String ip,
+    required String port,
+    required String id,
+    required String sail,
+    required String userRole,
+  }) async {
+    serverIp = ip.trim();
+    serverPort = port.trim();
+    boatId = id.trim();
+    sailNumber = sail.trim();
+    role = userRole;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('serverIp', serverIp);
+    await prefs.setString('serverPort', serverPort);
+    await prefs.setString('boatId', boatId);
+    await prefs.setString('sailNumber', sailNumber);
+    await prefs.setString('role', role);
+    notifyListeners();
+  }
+
+  /// Калибровка нуля крена и руля на берегу перед выходом
+  Future<void> calibrateZero() async {
+    heelOffset = rawHeelDeg;
+    rudderOffset = rawRudderDeg;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('heelOffset', heelOffset);
+    await prefs.setDouble('rudderOffset', rudderOffset);
+    lastStatusMsg = "Ноль датчиков установлен!";
+    notifyListeners();
+  }
+'@
+New-Item -ItemType Directory -Path "C:\PaRUS\mobile_flutter\lib\services" -Force | Out-Null
+Set-Content -Path "C:\PaRUS\mobile_flutter\lib\services\telemetry_service.dart" -Value $service1 -Encoding UTF8
+Write-Host "Первая половина telemetry_service.dart записана!" -ForegroundColor Green
+
+Используйте код с осторожностью.
+Напишите +, и я выдам вторую половину telemetry_service.dart (запуск GPS, UDP-приемника Signal K от ESP32-S, запись в черный ящик .jsonl и сжатую выгрузку на сервер).
+
++
+
+Переходим к Части 3В-2 — Вторая половина telemetry_service.dart.
+В этот блок входят:
+• Блокировка засыпания (WakelockPlus.enable()): Смартфон не уснет в гермобоксе даже с погашенным экраном.
+• Приемник Signal K (UDP 8888): Читает пакеты от платы ESP32-S (steering.rudderAngle и environment.wind.angleApparent) и переводит их из радианов в градусы.
+• GPS (1 Гц) + Акселерометр (фильтр крена): Сглаживает вибрацию волны, вычисляет дистанцию до стартовой линии, дистанцию до Знака 1 и VMG.
+• Сжатая выгрузка трека (uploadTrackToServer): Упаковывает .jsonl в GZIP (.gz) и отправляет на сервер по команде тренера UPLOAD_AND_STOP или по ручной кнопке.
+
+Часть 3В-2. Дописываем вторую половину telemetry_service.dart
+
+Скопируйте команду целиком, вставьте в PowerShell и нажмите Enter:
+powershell
+$service2 = @'
+
+  Future<void> startSession() async {
+    if (isRunning) return;
+    isRunning = true;
+    isSleeping = false;
+    recordedPoints = 0;
+    lastStatusMsg = "Запуск датчиков и связи...";
+    notifyListeners();
+
+    await WakelockPlus.enable();
+
+    // 1. Открываем локальный файл черного ящика (.jsonl)
+    final dir = await getApplicationDocumentsDirectory();
+    final ts = DateTime.now().millisecondsSinceEpoch;
+    _trackFile = File('${dir.path}/track_${boatId}_$ts.jsonl');
+
+    // 2. Разрешения и поток GPS
+    LocationPermission perm = await Geolocator.checkPermission();
+    if (perm == LocationPermission.denied) {
+      perm = await Geolocator.requestPermission();
+    }
+    _gpsSub = Geolocator.getPositionStream(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.bestForNavigation,
+        distanceFilter: 0,
+      ),
+    ).listen((pos) {
+      lat = pos.latitude;
+      lon = pos.longitude;
+      sogKnots = pos.speed * 1.94384; // м/с -> узлы
+      if (pos.heading >= 0 && sogKnots > 0.3) {
+        cogDeg = pos.heading;
+      }
+      _recalcTactics();
+    });
+
+    // 3. Акселерометр для расчета крена (сглаживание от волны)
+    _accelSub = accelerometerEventStream().listen((ev) {
+      final rollRad = atan2(ev.x, sqrt(ev.y * ev.y + ev.z * ev.z));
+      final deg = rollRad * 180.0 / pi;
+      rawHeelDeg = rawHeelDeg * 0.8 + deg * 0.2;
+    });
+
+    // 4. UDP-сокет на порт 8888 для приема Signal K от ESP32-S
+    try {
+      _udpSocket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 8888);
+      _udpSocket?.listen((event) {
+        if (event == RawSocketEvent.read) {
+          final dg = _udpSocket?.receive();
+          if (dg != null) {
+            _parseSignalK(utf8.decode(dg.data, allowMalformed: true));
+          }
+        }
+      });
+    } catch (e) {
+      debugPrint("UDP bind error: $e");
+    }
+
+    // 5. Подключение к серверу по WebSocket
+    _connectWebSocket();
+
+    // 6. Ежесекундный цикл записи трека и отправки телеметрии (1 Гц)
+    _tickTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
+      await _onSecondTick();
+    });
+  }
+
+  void _parseSignalK(String raw) {
+    try {
+      final json = jsonDecode(raw);
+      final updates = json['updates'] as List?;
+      if (updates == null) return;
+      for (final u in updates) {
+        final values = u['values'] as List?;
+        if (values == null) continue;
+        for (final v in values) {
+          final path = v['path'];
+          final val = (v['value'] as num?)?.toDouble();
+          if (val == null) continue;
+          if (path == 'steering.rudderAngle') {
+            rawRudderDeg = val * 180.0 / pi;
+          } else if (path == 'environment.wind.angleApparent') {
+            appWindDeg = (val * 180.0 / pi + 360.0) % 360.0;
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  void _recalcTactics() {
+    final rc = marks['rc_boat'];
+    final pin = marks['start_pin'];
+    final m1 = marks['mark_1'];
+
+    if (rc != null && pin != null && m1 != null) {
+      distToStartLineM = SailingMath.distanceToStartLine(
+        boatLat: lat,
+        boatLon: lon,
+        rcLat: (rc['lat'] as num).toDouble(),
+        rcLon: (rc['lon'] as num).toDouble(),
+        pinLat: (pin['lat'] as num).toDouble(),
+        pinLon: (pin['lon'] as num).toDouble(),
+        mark1Lat: (m1['lat'] as num).toDouble(),
+        mark1Lon: (m1['lon'] as num).toDouble(),
+      );
+    }
+
+    if (m1 != null) {
+      final m1Lat = (m1['lat'] as num).toDouble();
+      final m1Lon = (m1['lon'] as num).toDouble();
+      distToMark1M = SailingMath.distanceMeters(lat, lon, m1Lat, m1Lon);
+      final brg = SailingMath.bearingDeg(lat, lon, m1Lat, m1Lon);
+      vmgKnots = SailingMath.calcVmgKnots(
+        sogKnots: sogKnots,
+        cogDeg: cogDeg,
+        bearingToTargetDeg: brg,
+      );
+    }
+  }
+
+  void _connectWebSocket() {
+    if (!isRunning || isSleeping) return;
+    final uri = Uri.parse('ws://$serverIp:$serverPort/ws/$role/$boatId');
+    try {
+      _ws = WebSocketChannel.connect(uri);
+      isConnected = true;
+      lastStatusMsg = "В эфире ($serverIp)";
+      notifyListeners();
+
+      _ws!.stream.listen(
+        (message) {
+          final data = jsonDecode(message);
+          if (data['type'] == 'STATE_UPDATE') {
+            final race = data['race'];
+            if (race != null) {
+              marks = Map<String, dynamic>.from(race['marks'] ?? {});
+              startTimestamp = (race['start_timestamp'] as num?)?.toDouble() ?? 0.0;
+              _recalcTactics();
+              notifyListeners();
+            }
+          } else if (data['type'] == 'CMD') {
+            final cmd = data['command'];
+            if (cmd == 'UPLOAD_AND_STOP') {
+              uploadTrackAndSleep();
+            } else if (cmd == 'WAKE_UP') {
+              isSleeping = false;
+              _connectWebSocket();
+            }
+          }
+        },
+        onDone: () {
+          isConnected = false;
+          notifyListeners();
+          _scheduleReconnect();
+        },
+        onError: (_) {
+          isConnected = false;
+          notifyListeners();
+          _scheduleReconnect();
+        },
+      );
+    } catch (_) {
+      isConnected = false;
+      _scheduleReconnect();
+    }
+  }
+
+  void _scheduleReconnect() {
+    if (!isRunning || isSleeping) return;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = Timer(const Duration(seconds: 3), _connectWebSocket);
+  }
+
+  Future<void> _onSecondTick() async {
+    if (!isRunning || isSleeping) return;
+
+    if (recordedPoints % 15 == 0) {
+      try {
+        batteryLevel = await _battery.batteryLevel;
+      } catch (_) {}
+    }
+
+    final point = {
+      "ts": DateTime.now().millisecondsSinceEpoch,
+      "lat": double.parse(lat.toStringAsFixed(6)),
+      "lon": double.parse(lon.toStringAsFixed(6)),
+      "sog": double.parse(sogKnots.toStringAsFixed(2)),
+      "cog": double.parse(cogDeg.toStringAsFixed(1)),
+      "heel": heelDeg,
+      "rudder": rudderDeg,
+      "awa": double.parse(appWindDeg.toStringAsFixed(1)),
+      "dist_line": double.parse(distToStartLineM.toStringAsFixed(1)),
+    };
+
+    // Запись в локальный черный ящик (.jsonl)
+    if (_trackFile != null) {
+      await _trackFile!.writeAsString('${jsonEncode(point)}\n', mode: FileMode.append);
+      recordedPoints++;
+    }
+
+    // Отправка живой телеметрии на сервер
+    if (isConnected && _ws != null && role == "racer") {
+      try {
+        _ws!.sink.add(jsonEncode({
+          "type": "TELEMETRY",
+          "sail_number": sailNumber,
+          "battery": batteryLevel,
+          ...point,
+        }));
+      } catch (_) {}
+    }
+    notifyListeners();
+  }
+
+  /// Пинг координаты знака с катера судьи / тренера
+  void pingMark(String markKey) {
+    if (isConnected && _ws != null) {
+      _ws!.sink.add(jsonEncode({
+        "type": "PING_MARK",
+        "key": markKey,
+        "lat": lat,
+        "lon": lon,
+      }));
+      lastStatusMsg = "Знак $markKey отправлен на сервер!";
+      notifyListeners();
+    }
+  }
+
+  /// Сжатие GZIP и выгрузка трека на сервер + сон для экономии АКБ
+  Future<void> uploadTrackAndSleep() async {
+    if (_trackFile == null || !await _trackFile!.exists()) return;
+    lastStatusMsg = "Сжатие и выгрузка трека...";
+    notifyListeners();
+
+    try {
+      final rawBytes = await _trackFile!.readAsBytes();
+      final gzBytes = gzip.encode(rawBytes);
+      final uri = Uri.parse('http://$serverIp:$serverPort/upload_track/$boatId');
+      final req = http.MultipartRequest('POST', uri)
+        ..files.add(http.MultipartFile.fromBytes('file', gzBytes, filename: 'track.jsonl.gz'));
+      final resp = await req.send();
+
+      if (resp.statusCode == 200) {
+        isSleeping = true;
+        _ws?.sink.close();
+        isConnected = false;
+        lastStatusMsg = "Трек выгружен! Режим сна (экономия АКБ).";
+      } else {
+        lastStatusMsg = "Ошибка выгрузки: HTTP ${resp.statusCode}";
+      }
+    } catch (e) {
+      lastStatusMsg = "Нет связи для выгрузки, трек сохранен в памяти!";
+    }
+    notifyListeners();
+  }
+
+  Future<void> stopSession() async {
+    isRunning = false;
+    isSleeping = false;
+    _tickTimer?.cancel();
+    _reconnectTimer?.cancel();
+    await _gpsSub?.cancel();
+    await _accelSub?.cancel();
+    _udpSocket?.close();
+    await _ws?.sink.close();
+    isConnected = false;
+    await WakelockPlus.disable();
+    lastStatusMsg = "Запись остановлена";
+    notifyListeners();
+  }
+}
+'@
+Add-Content -Path "C:\PaRUS\mobile_flutter\lib\services\telemetry_service.dart" -Value $service2 -Encoding UTF8
+Write-Host "Файл telemetry_service.dart полностью собран!" -ForegroundColor Green
+Используйте код с осторожностью.
+Напишите +, и мы перейдем к Части 3Г — обновим экраны мобильного приложения (racer_screen.dart, judge_coach_screen.dart и точку входа main.dart).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Переходим к Части 3Г — Экраны мобильного приложения (racer_screen.dart, judge_coach_screen.dart и main.dart).
+Чтобы избежать обрезки длинного текста, мы запишем каждый экран отдельной короткой командой.
+
+Что продумано в экране Гонщика (racer_screen.dart) с точки зрения практики:
+
+1. Два режима работы одним нажатием:
+	• Режим «Тренировка» (Контрастный: черное на белом): Максимально читаемый на ярком солнце дисплей — огромный стартовый таймер с кнопкой SYNC, индикатор дистанции до стартовой линии (подсвечивается красным при фальстарте OCS), скорость (SOG), курс (COG), VMG, крен корпуса и графическая шкала перекладки пера руля (чтобы юный рулевой видел, не тормозит ли он лодку излишним рулением).
+	• Режим «Гонка / Черный ящик»: Полностью черный экран с тусклым индикатором записи и счетчиком точек. Экономит до 60% заряда батареи на воде и полностью соответствует правилам соревнований ВФПС/World Sailing (ППГ п. 42 и правила класса «Оптимист»), запрещающим использование электронных тактических подсказчиков во время официальных гонок.
+2. Кнопка «Ноль датчиков»: Вынесена прямо на верхнюю панель перед стартом — нажал, когда лодка стоит ровно на берегу или на воде с рулем по центру, и все погрешности установки телефона обнулились.
+
+Часть 3Г-1. Записываем экран Гонщика (lib/ui/racer_screen.dart)
+
+Скопируйте команду целиком, вставьте в PowerShell и нажмите Enter:
+powershell
+$racerDart = @'
+import 'dart:async';
+import 'package:flutter/material.dart';
+import '../services/telemetry_service.dart';
+
+class RacerScreen extends StatefulWidget {
+  final TelemetryService service;
+  const RacerScreen({super.key, required this.service});
+
+  @override
+  State<RacerScreen> createState() => _RacerScreenState();
+}
+
+class _RacerScreenState extends State<RacerScreen> {
+  bool _blackBoxMode = false;
+  int _localOffsetSec = 0;
+  Timer? _uiTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _uiTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _uiTimer?.cancel();
+    super.dispose();
+  }
+
+  String _formatTimer() {
+    final nowSec = DateTime.now().millisecondsSinceEpoch / 1000.0;
+    double target = widget.service.startTimestamp;
+    if (target <= 0 && _localOffsetSec > 0) {
+      target = _localOffsetSec.toDouble();
+    }
+    if (target <= 0) return "05:00";
+
+    final diff = (target - nowSec).round();
+    final absDiff = diff.abs();
+    final m = (absDiff ~/ 60).toString().padLeft(2, '0');
+    final s = (absDiff % 60).toString().padLeft(2, '0');
+    return diff > 0 ? "-$m:$s" : "+$m:$s";
+  }
+
+  void _syncLocalTimer() {
+    final nowSec = (DateTime.now().millisecondsSinceEpoch / 1000.0).round();
+    if (_localOffsetSec <= nowSec) {
+      _localOffsetSec = nowSec + 300;
+    } else {
+      final rem = _localOffsetSec - nowSec;
+      final roundedMin = (rem / 60.0).round() * 60;
+      _localOffsetSec = nowSec + roundedMin;
+    }
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.service;
+
+    // РЕЖИМ "ЧЕРНЫЙ ЯЩИК" (Для официальных гонок и максимальной экономии АКБ)
+    if (_blackBoxMode) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(
+          child: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  s.isConnected ? Icons.cloud_done : Icons.sd_storage,
+                  color: Colors.greenAccent.withOpacity(0.6),
+                  size: 48,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  "ЧЕРНЫЙ ЯЩИК АКТИВЕН",
+                  style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  "Записано точек: ${s.recordedPoints} | АКБ: ${s.batteryLevel}%",
+                  style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 14),
+                ),
+                const SizedBox(height: 40),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white70,
+                    side: const BorderSide(color: Colors.white30),
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                  ),
+                  onPressed: () => setState(() => _blackBoxMode = false),
+                  icon: const Icon(Icons.visibility),
+                  label: const Text("Включить дисплей приборов"),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    // РЕЖИМ "ТАКТИЧЕСКИЙ ДИСПЛЕЙ" (Черное на белом для яркого солнца)
+    final isOcs = s.distToStartLineM > 0.5;
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text("${s.sailNumber} · ${s.isConnected ? '4G OK' : 'ЛОКАЛЬНО'}"),
+        actions: [
+          IconButton(
+            tooltip: "Ноль датчиков (руль и крен)",
+            icon: const Icon(Icons.balance),
+            onPressed: () async {
+              await s.calibrateZero();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text("Ноль крена и руля откалиброван!")),
+                );
+              }
+            },
+          ),
+          IconButton(
+            tooltip: "Режим Черный ящик (Гонка)",
+            icon: const Icon(Icons.visibility_off),
+            onPressed: () => setState(() => _blackBoxMode = true),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(10.0),
+          child: Column(
+            children: [
+              // Блок 1: Стартовый таймер и линия старта
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: isOcs ? Colors.red.shade100 : Colors.grey.shade100,
+                  border: Border.all(color: isOcs ? Colors.red : Colors.black, width: 2),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text("ТАЙМЕР СТАРТА", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black54)),
+                        Text(
+                          _formatTimer(),
+                          style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w900, color: Colors.black, fontFamily: 'monospace'),
+                        ),
+                      ],
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          isOcs ? "ФАЛЬСТАРТ (OCS)" : "ДО ЛИНИИ",
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isOcs ? Colors.red : Colors.black54),
+                        ),
+                        Text(
+                          "${s.distToStartLineM.toStringAsFixed(1)} м",
+                          style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: isOcs ? Colors.red.shade900 : Colors.black),
+                        ),
+                      ],
+                    ),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(backgroundColor: Colors.black, foregroundColor: Colors.white),
+                      onPressed: _syncLocalTimer,
+                      child: const Text("SYNC"),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              // Блок 2: Скорость (SOG) и Курс (COG)
+              Expanded(
+                child: Row(
+                  children: [
+                    _metricTile("SOG (УЗЛЫ)", s.sogKnots.toStringAsFixed(1)),
+                    const SizedBox(width: 10),
+                    _metricTile("COG (КУРС)", "${s.cogDeg.round()}°"),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              // Блок 3: VMG и До Знака 1
+              Expanded(
+                child: Row(
+                  children: [
+                    _metricTile("VMG (УЗЛЫ)", s.vmgKnots.toStringAsFixed(1)),
+                    const SizedBox(width: 10),
+                    _metricTile("ДО ЗНАКА 1", "${s.distToMark1M.round()} м"),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              // Блок 4: Крен и Угол перекладки руля (ESP32)
+              Expanded(
+                child: Row(
+                  children: [
+                    _metricTile("КРЕН", "${s.heelDeg.toStringAsFixed(0)}°"),
+                    const SizedBox(width: 10),
+                    _metricTile("РУЛЬ (ESP)", "${s.rudderDeg.toStringAsFixed(0)}°"),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+
+              // Нижняя строка статуса и ручной выгрузки
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text("Точек: ${s.recordedPoints} | АКБ: ${s.batteryLevel}%", style: const TextStyle(fontSize: 12, color: Colors.black87)),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700, foregroundColor: Colors.white),
+                    onPressed: () => s.uploadTrackAndSleep(),
+                    icon: const Icon(Icons.cloud_upload, size: 18),
+                    label: const Text("Выгрузить трек"),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _metricTile(String label, String value) {
+    return Expanded(
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border.all(color: Colors.black, width: 2),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.black54)),
+            const SizedBox(height: 4),
+            Text(value, style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w900, color: Colors.black)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+'@
+New-Item -ItemType Directory -Path "C:\PaRUS\mobile_flutter\lib\ui" -Force | Out-Null
+Set-Content -Path "C:\PaRUS\mobile_flutter\lib\ui\racer_screen.dart" -Value $racerDart -Encoding UTF8
+Write-Host "Файл lib\ui\racer_screen.dart успешно записан!" -ForegroundColor Green
+
+Используйте код с осторожностью.
+Напишите +, и я выдам заключительный блок мобильного приложения (Часть 3Г-2: экран Судьи/Тренера на катере judge_coach_screen.dart и главный экран настройки main.dart).
+
+
+Завершаем мобильное приложение (mobile_flutter): создаем экран Судьи/Тренера на катере (lib/ui/judge_coach_screen.dart).
+
+Что учтено в этом экране для работы в реальных условиях на воде:
+
+• Огромные кнопки «Пинг буя» под мокрые пальцы: Судья или тренер подходит на катере вплотную к бую и нажимает одну из четырех больших кнопок (Судно ГК, Стартовый буй, Знак 1 (Верх), Знак 2 (Низ)). Текущие высокоточные GPS-координаты катера мгновенно улетают на сервер, и у всего флота перестраивается стартовая линия и лейнлайны.
+• Быстрый ввод ветра: Навел нос катера против ветра, посмотрел на свой курс (COG) и ввел скорость ветра с ручного анемометра — данные сразу обновляются у всех.
+• Массовые команды флоту с воды: Кнопка «Собрать все треки флота» позволяет тренеру прямо с катера после финиша последней лодки запустить выгрузку треков и перевести телефоны в спящий режим.
+
+Часть 4А. Записываем экран Судьи и Тренера (lib/ui/judge_coach_screen.dart)
+
+Используем надежный построчный массив PowerShell $lines = @(...). Скопируйте команду целиком, вставьте в PowerShell и нажмите Enter:
+powershell
+$lines = @(
+"import 'dart:convert';",
+"import 'package:flutter/material.dart';",
+"import 'package:http/http.dart' as http;",
+"import '../services/telemetry_service.dart';",
+"",
+"class JudgeCoachScreen extends StatefulWidget {",
+"  final TelemetryService service;",
+"  const JudgeCoachScreen({super.key, required this.service});",
+"",
+"  @override",
+"  State<JudgeCoachScreen> createState() => _JudgeCoachScreenState();",
+"}",
+"",
+"class _JudgeCoachScreenState extends State<JudgeCoachScreen> {",
+"  final _windSpeedCtrl = TextEditingController(text: '8.0');",
+"",
+"  @override",
+"  void initState() {",
+"    super.initState();",
+"    widget.service.addListener(_onUpdate);",
+"  }",
+"",
+"  @override",
+"  void dispose() {",
+"    widget.service.removeListener(_onUpdate);",
+"    _windSpeedCtrl.dispose();",
+"    super.dispose();",
+"  }",
+"",
+"  void _onUpdate() {",
+"    if (mounted) setState(() {});",
+"  }",
+"",
+"  Future<void> _sendServerCmd(String action, [Map<String, dynamic>? val]) async {",
+"    final s = widget.service;",
+"    final uri = Uri.parse('http://${s.serverIp}:${s.serverPort}/api/race/command');",
+"    try {",
+"      await http.post(",
+"        uri,",
+"        headers: {'Content-Type': 'application/json'},",
+"        body: jsonEncode({'action': action, 'value': val}),",
+"      );",
+"      if (mounted) {",
+"        ScaffoldMessenger.of(context).showSnackBar(",
+"          SnackBar(content: Text('Команда $action выполнена')),",
+"        );",
+"      }",
+"    } catch (e) {",
+"      if (mounted) {",
+"        ScaffoldMessenger.of(context).showSnackBar(",
+"          const SnackBar(content: Text('Ошибка связи с сервером')),",
+"        );",
+"      }",
+"    }",
+"  }",
+"",
+"  @override",
+"  Widget build(BuildContext context) {",
+"    final s = widget.service;",
+"    return Scaffold(",
+"      backgroundColor: const Color(0xFF0F172A),",
+"      appBar: AppBar(",
+"        backgroundColor: const Color(0xFF1E293B),",
+"        foregroundColor: Colors.white,",
+"        title: Text('Катер ГК / Тренер · ${s.isConnected ? \"ОНЛАЙН\" : \"ОФФЛАЙН\"}'),",
+"      ),",
+"      body: SafeArea(",
+"        child: ListView(",
+"          padding: const EdgeInsets.all(14),",
+"          children: [",
+"            Text(",
+"              'GPS катера: ${s.lat.toStringAsFixed(5)}, ${s.lon.toStringAsFixed(5)} | Курс: ${s.cogDeg.round()}°',",
+"              style: const TextStyle(color: Colors.lightBlueAccent, fontSize: 13, fontWeight: FontWeight.bold),",
+"            ),",
+"            const SizedBox(height: 14),",
+"            const Text('ПИНГ КООРДИНАТ БУЕВ (ПО GPS КАТЕРА)', style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold)),",
+"            const SizedBox(height: 8),",
+"            _pingButton('Судно ГК (Правый конец старта)', 'rc_boat', Colors.blue.shade700),",
+"            const SizedBox(height: 8),",
+"            _pingButton('Стартовый буй (Левый конец)', 'start_pin', Colors.orange.shade800),",
+"            const SizedBox(height: 8),",
+"            _pingButton('Знак 1 (Верхний / Наветренный)', 'mark_1', Colors.red.shade700),",
+"            const SizedBox(height: 8),",
+"            _pingButton('Знак 2 (Нижний / Подветренный)', 'mark_2', Colors.amber.shade800),",
+"            const SizedBox(height: 18),",
+"            const Text('ВЕТЕР ПО КУРСУ КАТЕРА (НОСОМ НА ВЕТЕР)', style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold)),",
+"            const SizedBox(height: 8),",
+"            Row(",
+"              children: [",
+"                Expanded(",
+"                  child: TextField(",
+"                    controller: _windSpeedCtrl,",
+"                    keyboardType: TextInputType.number,",
+"                    style: const TextStyle(color: Colors.white),",
+"                    decoration: const InputDecoration(",
+"                      labelText: 'Скорость (узлы)',",
+"                      labelStyle: TextStyle(color: Colors.white70),",
+"                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white30)),",
+"                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.lightBlueAccent)),",
+"                    ),",
+"                  ),",
+"                ),",
+"                const SizedBox(width: 10),",
+"                ElevatedButton(",
+"                  style: ElevatedButton.styleFrom(backgroundColor: Colors.teal.shade700, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18)),",
+"                  onPressed: () {",
+"                    final spd = double.tryParse(_windSpeedCtrl.text) ?? 8.0;",
+"                    _sendServerCmd('SET_WIND', {'mode': 'MANUAL', 'dir': s.cogDeg.round(), 'speed': spd});",
+"                  },",
+"                  child: Text('Задать ${s.cogDeg.round()}°'),",
+"                ),",
+"              ],",
+"            ),",
+"            const SizedBox(height: 18),",
+"            const Text('УПРАВЛЕНИЕ ФЛОТОМ И СТАРТОМ', style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold)),",
+"            const SizedBox(height: 8),",
+"            Row(",
+"              children: [",
+"                Expanded(",
+"                  child: ElevatedButton(",
+"                    style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo.shade600, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 16)),",
+"                    onPressed: () => _sendServerCmd('START_TIMER', {'seconds': 300}),",
+"                    child: const Text('Старт 5 мин'),",
+"                  ),",
+"                ),",
+"                const SizedBox(width: 10),",
+"                Expanded(",
+"                  child: ElevatedButton(",
+"                    style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 16)),",
+"                    onPressed: () => _sendServerCmd('REQUEST_ALL_TRACKS'),",
+"                    child: const Text('Собрать треки'),",
+"                  ),",
+"                ),",
+"              ],",
+"            ),",
+"          ],",
+"        ),",
+"      ),",
+"    );",
+"  }",
+"",
+"  Widget _pingButton(String title, String key, Color color) {",
+"    return SizedBox(",
+"      width: double.infinity,",
+"      height: 54,",
+"      child: ElevatedButton.icon(",
+"        style: ElevatedButton.styleFrom(backgroundColor: color, foregroundColor: Colors.white, alignment: Alignment.centerLeft),",
+"        onPressed: () => widget.service.pingMark(key),",
+"        icon: const Icon(Icons.my_location),",
+"        label: Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),",
+"      ),",
+"    );",
+"  }",
+"}"
+)
+Set-Content -Path "C:\PaRUS\mobile_flutter\lib\ui\judge_coach_screen.dart" -Value $lines -Encoding UTF8
+Write-Host "Файл lib\ui\judge_coach_screen.dart успешно записан!" -ForegroundColor Green
+
+Используйте код с осторожностью.
+Напишите +, и я выдам заключительный файл мобильного приложения (lib/main.dart), после чего мы сразу запустим сервер и проверим весь проект в действии!
+
+
+
+
+
+
+
+
+Завершаем мобильное приложение (mobile_flutter): создаем главный экран настройки и запуска (lib/main.dart).
+
+Что учтено в main.dart с точки зрения практики:
+
+• Автозаполнение и память настроек: Телефон запоминает IP-адрес сервера, порт, ID лодки и номер паруса (например, RUS 101). Юному спортсмену перед выходом на воду нужно нажать только одну большую зеленую кнопку «ВЫЙТИ НА ВОДУ (СТАРТ)».
+• Быстрый выбор роли: Если телефон в руках у тренера или судьи на катере, переключается роль на Катер ГК / Тренер, и сразу открывается пульт пинга буев.
+
+Часть 4Б. Записываем главный файл приложения (lib/main.dart)
+
+Скопируйте команду целиком, вставьте в PowerShell и нажмите Enter:
+powershell
+$lines = @(
+"import 'package:flutter/material.dart';",
+"import 'services/telemetry_service.dart';",
+"import 'ui/racer_screen.dart';",
+"import 'ui/judge_coach_screen.dart';",
+"",
+"void main() async {",
+"  WidgetsFlutterBinding.ensureInitialized();",
+"  final service = TelemetryService();",
+"  await service.loadSettings();",
+"  runApp(ParusApp(service: service));",
+"}",
+"",
+"class ParusApp extends StatelessWidget {",
+"  final TelemetryService service;",
+"  const ParusApp({super.key, required this.service});",
+"",
+"  @override",
+"  Widget build(BuildContext context) {",
+"    return MaterialApp(",
+"      title: 'PaRUS Telemetry',",
+"      debugShowCheckedModeBanner: false,",
+"      theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.blue),",
+"      home: SetupScreen(service: service),",
+"    );",
+"  }",
+"}",
+"",
+"class SetupScreen extends StatefulWidget {",
+"  final TelemetryService service;",
+"  const SetupScreen({super.key, required this.service});",
+"",
+"  @override",
+"  State<SetupScreen> createState() => _SetupScreenState();",
+"}",
+"",
+"class _SetupScreenState extends State<SetupScreen> {",
+"  late TextEditingController _ipCtrl;",
+"  late TextEditingController _portCtrl;",
+"  late TextEditingController _idCtrl;",
+"  late TextEditingController _sailCtrl;",
+"  late String _role;",
+"",
+"  @override",
+"  void initState() {",
+"    super.initState();",
+"    final s = widget.service;",
+"    _ipCtrl = TextEditingController(text: s.serverIp);",
+"    _portCtrl = TextEditingController(text: s.serverPort);",
+"    _idCtrl = TextEditingController(text: s.boatId);",
+"    _sailCtrl = TextEditingController(text: s.sailNumber);",
+"    _role = s.role;",
+"  }",
+"",
+"  @override",
+"  void dispose() {",
+"    _ipCtrl.dispose();",
+"    _portCtrl.dispose();",
+"    _idCtrl.dispose();",
+"    _sailCtrl.dispose();",
+"    super.dispose();",
+"  }",
+"",
+"  Future<void> _launch() async {",
+"    final s = widget.service;",
+"    await s.saveSettings(",
+"      ip: _ipCtrl.text,",
+"      port: _portCtrl.text,",
+"      id: _idCtrl.text,",
+"      sail: _sailCtrl.text,",
+"      userRole: _role,",
+"    );",
+"    await s.startSession();",
+"    if (!mounted) return;",
+"    Navigator.of(context).push(",
+"      MaterialPageRoute(",
+"        builder: (_) => _role == 'racer' ? RacerScreen(service: s) : JudgeCoachScreen(service: s),",
+"      ),",
+"    ).then((_) => s.stopSession());",
+"  }",
+"",
+"  @override",
+"  Widget build(BuildContext context) {",
+"    return Scaffold(",
+"      backgroundColor: const Color(0xFF0F172A),",
+"      appBar: AppBar(",
+"        backgroundColor: const Color(0xFF1E293B),",
+"        foregroundColor: Colors.white,",
+"        title: const Text('PaRUS — Настройка терминала'),",
+"      ),",
+"      body: SafeArea(",
+"        child: ListView(",
+"          padding: const EdgeInsets.all(16),",
+"          children: [",
+"            const Text('РОЛЬ УСТРОЙСТВА', style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold)),",
+"            const SizedBox(height: 8),",
+"            SegmentedButton<String>(",
+"              segments: const [",
+"                ButtonSegment(value: 'racer', label: Text('Яхта (Гонщик)'), icon: Icon(Icons.sailing)),",
+"                ButtonSegment(value: 'coach', label: Text('Катер ГК / Тренер'), icon: Icon(Icons.directions_boat)),",
+"              ],",
+"              selected: {_role},",
+"              onSelectionChanged: (val) => setState(() => _role = val.first),",
+"            ),",
+"            const SizedBox(height: 16),",
+"            _field(_ipCtrl, 'IP-адрес сервера (ПК или VPN/Tunnel)'),",
+"            const SizedBox(height: 12),",
+"            _field(_portCtrl, 'Порт сервера (по умолчанию 8000)'),",
+"            if (_role == 'racer') ...[",
+"              const SizedBox(height: 12),",
+"              _field(_idCtrl, 'Уникальный ID лодки (напр. RUS_101)'),",
+"              const SizedBox(height: 12),",
+"              _field(_sailCtrl, 'Номер на парусе (напр. RUS 101)'),",
+"            ],",
+"            const SizedBox(height: 24),",
+"            SizedBox(",
+"              height: 58,",
+"              child: ElevatedButton.icon(",
+"                style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade600, foregroundColor: Colors.white),",
+"                onPressed: _launch,",
+"                icon: const Icon(Icons.play_arrow, size: 28),",
+"                label: const Text('ВЫЙТИ НА ВОДУ (СТАРТ)', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),",
+"              ),",
+"            ),",
+"          ],",
+"        ),",
+"      ),",
+"    );",
+"  }",
+"",
+"  Widget _field(TextEditingController ctrl, String label) {",
+"    return TextField(",
+"      controller: ctrl,",
+"      style: const TextStyle(color: Colors.white),",
+"      decoration: InputDecoration(",
+"        labelText: label,",
+"        labelStyle: const TextStyle(color: Colors.white70),",
+"        filled: true,",
+"        fillColor: const Color(0xFF1E293B),",
+"        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),",
+"      ),",
+"    );",
+"  }",
+"}"
+)
+Set-Content -Path "C:\PaRUS\mobile_flutter\lib\main.dart" -Value $lines -Encoding UTF8
+Write-Host "Файл lib\main.dart записан! Вся кодовая база проекта обновлена!" -ForegroundColor Green
+Используйте код с осторожностью.
+
+Часть 5. Запуск сервера и проверка работы прямо сейчас
+
+Все файлы сервера и мобильного приложения готовы. Давайте запустим сервер на вашем ПК и откроем панель управления в браузере, чтобы убедиться, что все работает без единой ошибки.
+Скопируйте и выполните эту команду в PowerShell:
+powershell
+# Показываем IP-адрес вашего ПК в локальной сети (для ввода в смартфоне)
+$ip = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.InterfaceAlias -notmatch 'Loopback' -and $_.IPAddress -notlike '169.*' } | Select-Object -First 1).IPAddress
+Write-Host "IP-адрес вашего сервера для телефона: $ip" -ForegroundColor Cyan
+Write-Host "Панель управления открывается по адресу: http://localhost:8000" -ForegroundColor Green
+
+# Открываем браузер и запускаем сервер
+Start-Process "http://localhost:8000"
+C:\PaRUS\server_backend\venv\Scripts\python.exe C:\PaRUS\server_backend\server.py
+Используйте код с осторожностью.
+Выполните запуск сервера и напишите:
+• Открылась ли панель управления в браузере с картой оз. Синара, верхней панелью и вкладками (Тренер, Судья / ППГ, Разбор (Replay))?
+• Нужна ли помощь с запуском тестового симулятора яхты (sim_boat.py) или сборкой обновленного APK через GitHub Actions?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8"/>
+    <title>PaRUS — Регата, Судейство ППГ и ВФПС</title>
+    <link rel="stylesheet" href="/leaflet.css"/>
+    <link rel="stylesheet" href="/style.css"/>
+    <script src="/leaflet.js"></script>
+</head>
+<body>
+<div id="main">
+    <div id="map"></div>
+    <button id="map-toggle" onclick="toggleLayer()">Схема / Спутник</button>
+    <div id="sidebar">
+        <h2>PaRUS | Снежинск</h2>
+        <div class="box">
+            <h3>Роль просмотра (как на смартфоне)</h3>
+            <select id="viewRole" onchange="switchRoleView()">
+                <option value="coach">Тренер (Карта, лейнлайны, треки)</option>
+                <option value="judge">Судья ГК (ППГ 2025–2028, ВФПС, Знаки)</option>
+                <option value="racer">Гонщик (Приборная панель яхты)</option>
+            </select>
+        </div>
+
+        <!-- Блок Тренера / Общий -->
+        <div id="panel-coach" class="role-panel">
+            <div class="box">
+                <h3>Ветер и Разбор</h3>
+                <select id="windMode" onchange="syncCourse()">
+                    <option value="auto">Авто (со Знака 1 на Знак 2)</option>
+                    <option value="manual">Вручную</option>
+                </select>
+                <input type="number" id="windDir" value="180" onchange="syncCourse()">
+                <div id="wind-status" style="font-size:12px;color:#fbbf24;margin-top:4px;">Ветер: 180°</div>
+                <button class="btn-green" onclick="loadReplayTracks()">Загрузить треки (Replay)</button>
+            </div>
+        </div>
+
+        <!-- Блок Судьи (ППГ + ВФПС) -->
+        <div id="panel-judge" class="role-panel" style="display:none;">
+            <div class="box">
+                <h3>Дистанция (Клик по карте)</h3>
+                <select id="placeTool">
+                    <option value="none">-- Режим просмотра --</option>
+                    <option value="rc_boat">Судно ГК (Правый старт)</option>
+                    <option value="pin_end">Стартовый буй (Левый старт)</option>
+                    <option value="mark_1">Знак 1 (Зона 3 корп. = 6.9м)</option>
+                    <option value="mark_2">Знак 2 (Нижний)</option>
+                </select>
+            </div>
+            <div class="box">
+                <h3>ППГ 2025–2028 (Геометрия инцидентов)</h3>
+                <button onclick="analyzeRRS()">Проверить сближения и зону знака</button>
+                <div id="rrs-report" style="font-size:12px;color:#e2e8f0;margin-top:8px;background:#0f172a;padding:8px;border-radius:4px;">Нажмите для анализа галсов и Правил 10, 11, 18.</div>
+            </div>
+            <div class="box">
+                <h3>Отчетность ВФПС (Протокол)</h3>
+                <button class="btn-green" onclick="exportVFPS()">Скачать протокол ВФПС (.csv)</button>
+                <div style="font-size:11px;color:#94a3b8;margin-top:6px;">Регламенты: <b>vfps.ru</b> | Тренажер ППГ: <b>learn.racingrules.ai</b></div>
+            </div>
+        </div>
+
+        <!-- Блок Гонщика (Экран смартфона) -->
+        <div id="panel-racer" class="role-panel" style="display:none;">
+            <div class="box" style="background:#fff;color:#000;text-align:center;">
+                <div style="font-size:12px;font-weight:bold;color:#555;">ЭКРАН СМАРТФОНА ГОНЩИКА</div>
+                <select id="racerSelect" style="background:#eee;color:#000;margin-bottom:8px;"></select>
+                <div id="racer-hud" style="font-size:18px;font-weight:900;">Выберите яхту из флота</div>
+            </div>
+        </div>
+
+        <h3>Флот (<span id="boat-count">0</span>):</h3>
+        <div id="boats-list">Ожидание...</div>
+    </div>
+</div>
+<div id="replay-bar">
+    <button id="playBtn" onclick="togglePlay()">Старт Replay</button>
+    <span id="time-label" style="font-family:monospace;">00:00</span>
+    <input type="range" id="timeline" min="0" max="100" value="0" oninput="seekReplay(this.value)">
+    <button onclick="switchToLive()" style="background:#475569;">В эфир (LIVE)</button>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>
