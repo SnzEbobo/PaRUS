@@ -3,17 +3,20 @@
 
 _27 files indexed · 0 summarized. Summaries, outlines (with line numbers) and metadata only — NOT file contents. To work on a file's actual code, `/read` or `/add` it by the path shown._
 
+## .github/workflows/build.yml
+- name: Build PaRUS APK
+
 ## .gitignore
-- # Aider Studio (auto-added)
+- **/venv/
 
 ## all_code.txt
 - (large file, 101763 KB — not indexed)
 
+## app-release.apk
+- (large file, 42075 KB — not indexed)
+
 ## firmware_esp32/firmware_esp32/main.cpp
 - #include <WiFi.h>
-
-## mobile_flutter/.github/workflows/build.yml
-- name: Build PaRUS APK
 
 ## mobile_flutter/lib/main.dart
 - import 'package:flutter/material.dart';
@@ -33,12 +36,6 @@ _27 files indexed · 0 summarized. Summaries, outlines (with line numbers) and m
 ## mobile_flutter/pubspec.yaml
 - name: parus_app
 
-## mobile_flutter/racer_dashboard.dart
-- import 'package:flutter/material.dart';
-
-## mobile_flutter/sailing_math.dart
-- import 'dart:math';
-
 ## PaRUS_V1.txt
 - Сформируй сообщение с полноценным отчетом с  ключевые вводные  обсуждения (например, используемое…
 
@@ -46,16 +43,16 @@ _27 files indexed · 0 summarized. Summaries, outlines (with line numbers) and m
 - 1. Общая архитектура системы
 
 ## server_backend/app.js
-- const map = L.map("map").setView([56.0850, 60.7500], 15);  ·L1
-- const sat = L.tileLayer("https://server." + "https://arcgisonline.com{z}/{y}/{x}").addTo(map);  ·L2
-- const osm = L.tileLayer("https://{s}.tile." + "openstreetmap.org/{z}/{x}/{y}.png");  ·L3
-- function toggleLayer() { isSat ? (map.removeLayer(sat), osm.addTo(map)) : (map.removeLayer(osm), sat.addTo(map)); isSat = !isSat; }  ·L5
-- const ws = new WebSocket("ws://" + location.host + "/ws/coach/coach_pc");  ·L7
-- const markLayers = L.layerGroup().addTo(map), laylinesLayer = L.layerGroup().addTo(map);  ·L11
-- const boatMarkers = {}, boatTracks = {}, colors = ["#38bdf8", "#f43f5e", "#a855f7", "#22c55e", "#eab308"];  ·L12
-- function switchRoleView() {  ·L14
-- const r = document.getElementById("viewRole").value;  ·L15
-- const t = document.getElementById("placeTool");  ·L22
+- const map = L.map("map").setView([56.0845, 60.7642], 15);  ·L6
+- const osmLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {  ·L8
+- const satLayer = L.tileLayer("https://arcgisonline.com{z}/{y}/{x}", {  ·L13
+- function toggleMapLayer() {  ·L18
+- const courseLayer = L.layerGroup().addTo(map);  ·L29
+- const boatsLayer = L.layerGroup().addTo(map);  ·L30
+- const replayLayer = L.layerGroup().addTo(map);  ·L31
+- const R_EARTH = 6371000;  ·L33
+- const toRad = (d) => (d * Math.PI) / 180;  ·L34
+- const toDeg = (r) => ((r * 180) / Math.PI + 360) % 360;  ·L35
 
 ## server_backend/index.html
 - <!DOCTYPE html>
@@ -95,4 +92,7 @@ _27 files indexed · 0 summarized. Summaries, outlines (with line numbers) and m
 - async def run():  ·L5
 
 ## server_backend/style.css
-- body { margin: 0; font-family: sans-serif; display: flex; flex-direction: column; height: 100vh; …
+- *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI…
+
+## server_backend/update_ui.py
+- import os

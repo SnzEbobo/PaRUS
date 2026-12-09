@@ -1,160 +1,489 @@
-const map = L.map("map").setView([56.0850, 60.7500], 15);
-const sat = L.tileLayer("https://server." + "https://arcgisonline.com{z}/{y}/{x}").addTo(map);
-const osm = L.tileLayer("https://{s}.tile." + "openstreetmap.org/{z}/{x}/{y}.png");
-let isSat = true;
-function toggleLayer() { isSat ? (map.removeLayer(sat), osm.addTo(map)) : (map.removeLayer(osm), sat.addTo(map)); isSat = !isSat; }
+let appState = null;
+let ws = null;
+let pickingMarkKey = null;
+let isSatellite = false;
 
-const ws = new WebSocket("ws://" + location.host + "/ws/coach/coach_pc");
-let mode = "live", replayData = {}, replayStep = 0, maxSteps = 0, playTimer = null, currentBoats = {};
-let marks = { rc_boat: [56.0820, 60.7515], pin_end: [56.0820, 60.7485], mark_1: [56.0880, 60.7500], mark_2: [56.0825, 60.7500] };
-let penalties = {}; // Штрафы ВФПС: OCS, DSQ, DNF
-const markLayers = L.layerGroup().addTo(map), laylinesLayer = L.layerGroup().addTo(map);
-const boatMarkers = {}, boatTracks = {}, colors = ["#38bdf8", "#f43f5e", "#a855f7", "#22c55e", "#eab308"];
+const map = L.map("map").setView([56.0915, 60.7302], 15);
 
-function switchRoleView() {
-    const r = document.getElementById("viewRole").value;
-    document.querySelectorAll(".role-panel").forEach(el => el.style.display = "none");
-    document.getElementById("panel-" + r).style.display = "block";
-    renderBoats(currentBoats);
+const osmLayer = L.tileLayer("https://core-renderer-tiles.maps.yandex.net/tiles?l=map&x={x}&y={y}&z={z}&scale=1&lang=ru_RU", {
+    maxZoom: 19,
+    attribution: "OpenStreetMap"
+}).addTo(map);
+
+const satLayer = L.tileLayer("https://arcgisonline.com{z}/{y}/{x}", {
+    maxZoom: 19,
+    attribution: "Esri"
+});
+
+function toggleMapLayer() {
+    if (isSatellite) {
+        map.removeLayer(satLayer);
+        osmLayer.addTo(map);
+    } else {
+        map.removeLayer(osmLayer);
+        satLayer.addTo(map);
+    }
+    isSatellite = !isSatellite;
+}
+
+const courseLayer = L.layerGroup().addTo(map);
+const boatsLayer = L.layerGroup().addTo(map);
+const replayLayer = L.layerGroup().addTo(map);
+
+const R_EARTH = 6371000;
+const toRad = (d) => (d * Math.PI) / 180;
+const toDeg = (r) => ((r * 180) / Math.PI + 360) % 360;
+
+function calcDistance(lat1, lon1, lat2, lon2) {
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return R_EARTH * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function calcBearing(lat1, lon1, lat2, lon2) {
+    const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
+    const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) - Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
+    return toDeg(Math.atan2(y, x));
+}
+
+function destinationPoint(lat, lon, distMeters, bearingDeg) {
+    const ad = distMeters / R_EARTH;
+    const brng = toRad(bearingDeg);
+    const l1 = toRad(lat);
+    const n1 = toRad(lon);
+    const l2 = Math.asin(Math.sin(l1) * Math.cos(ad) + Math.cos(l1) * Math.sin(ad) * Math.cos(brng));
+    const n2 = n1 + Math.atan2(Math.sin(brng) * Math.sin(ad) * Math.cos(l1), Math.cos(ad) - Math.sin(l1) * Math.sin(l2));
+    return [toDeg(l2) > 180 ? toDeg(l2) - 360 : toDeg(l2), ((n2 * 180) / Math.PI + 540) % 360 - 180];
+}
+
+function getEffectiveWindDir() {
+    if (!appState || !appState.race) return 0;
+    const r = appState.race;
+    if (r.wind_mode === "AUTO" && r.marks && r.marks.mark_1 && r.marks.mark_2) {
+        return Math.round(calcBearing(r.marks.mark_1.lat, r.marks.mark_1.lon, r.marks.mark_2.lat, r.marks.mark_2.lon));
+    }
+    return r.wind_dir_deg || 0;
+}
+
+function getTack(cog, twd) {
+    const diff = ((cog - twd + 540) % 360) - 180;
+    if (Math.abs(diff) < 15 || Math.abs(diff) > 165) return "Лемех / Фордевинд";
+    return diff < 0 ? "Правый галс" : "Левый галс";
+}function connectWS() {
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    ws = new WebSocket(proto + "//" + location.host + "/ws/judge/web_dashboard");
+
+    ws.onopen = () => document.getElementById("ws-dot").classList.add("online");
+    ws.onclose = () => {
+        document.getElementById("ws-dot").classList.remove("online");
+        setTimeout(connectWS, 2000);
+    };
+
+    ws.onmessage = (evt) => {
+        const msg = JSON.parse(evt.data);
+        if (msg.type === "STATE_UPDATE") {
+            appState = msg;
+            syncControls();
+            redrawCourse();
+            redrawBoats();
+            renderFleet();
+            renderVfps();
+            updateRrsSelects();
+            updateRrsAnalysis();
+        }
+    };
+}
+
+async function sendRaceCmd(action, value = null) {
+    await fetch("/api/race/command", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, value })
+    });
+}
+
+async function updateBoatMeta(boatId, patch) {
+    await fetch("/api/boat/" + encodeURIComponent(boatId), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch)
+    });
+}
+
+function updateWind() {
+    sendRaceCmd("SET_WIND", {
+        mode: document.getElementById("wind-mode").value,
+        dir: parseFloat(document.getElementById("wind-dir").value) || 0,
+        speed: parseFloat(document.getElementById("wind-spd").value) || 8
+    });
+}
+
+function syncControls() {
+    if (!appState || !appState.race) return;
+    const r = appState.race;
+    document.getElementById("wind-mode").value = r.wind_mode;
+    const di = document.getElementById("wind-dir");
+    if (document.activeElement !== di) di.value = getEffectiveWindDir();
+    di.disabled = (r.wind_mode === "AUTO");
+    const si = document.getElementById("wind-spd");
+    if (document.activeElement !== si) si.value = r.wind_speed_kts;
+    document.getElementById("fleet-count").textContent = "Флот: " + Object.keys(appState.boats || {}).length;
+}
+
+function startPickMark(key) {
+    pickingMarkKey = key;
+    document.querySelectorAll(".btn-mark").forEach((b) => b.classList.remove("picking"));
+    const btn = document.getElementById("pick-" + key);
+    if (btn) btn.classList.add("picking");
+    document.getElementById("pick-status").textContent = "Кликните на карте для установки знака...";
 }
 
 map.on("click", (e) => {
-    const t = document.getElementById("placeTool");
-    if (t && t.value !== "none") { marks[t.value] = [e.latlng.lat, e.latlng.lng]; syncCourse(); }
+    if (!pickingMarkKey) return;
+    sendRaceCmd("UPDATE_MARK", { key: pickingMarkKey, lat: e.latlng.lat, lon: e.latlng.lng });
+    document.querySelectorAll(".btn-mark").forEach((b) => b.classList.remove("picking"));
+    document.getElementById("pick-status").textContent = "Координаты знака обновлены!";
+    pickingMarkKey = null;
 });
 
-function calcBearing(p1, p2) {
-    const f1 = p1[0]*Math.PI/180, f2 = p2[0]*Math.PI/180, dl = (p2[1]-p1[1])*Math.PI/180;
-    return Math.round((Math.atan2(Math.sin(dl)*Math.cos(f2), Math.cos(f1)*Math.sin(f2)-Math.sin(f1)*Math.cos(f2)*Math.cos(dl))*180/Math.PI+360)%360);
-}
-function calcDist(p1, p2) {
-    const R = 6371e3, f1 = p1[0]*Math.PI/180, f2 = p2[0]*Math.PI/180, df = (p2[0]-p1[0])*Math.PI/180, dl = (p2[1]-p1[1])*Math.PI/180;
-    const a = Math.sin(df/2)**2 + Math.cos(f1)*Math.cos(f2)*Math.sin(dl/2)**2;
-    return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)));
-}
-function destPt(lat, lon, brng, dist) {
-    const R = 6371e3, p1 = lat*Math.PI/180, l1 = lon*Math.PI/180, t = brng*Math.PI/180;
-    const p2 = Math.asin(Math.sin(p1)*Math.cos(dist/R) + Math.cos(p1)*Math.sin(dist/R)*Math.cos(t));
-    const l2 = l1 + Math.atan2(Math.sin(t)*Math.sin(dist/R)*Math.cos(p1), Math.cos(dist/R)-Math.sin(p1)*Math.sin(p2));
-    return [p2*180/Math.PI, l2*180/Math.PI];
-}
+function redrawCourse() {
+    courseLayer.clearLayers();
+    if (!appState || !appState.race || !appState.race.marks) return;
+    const marks = appState.race.marks;
+    const cols = { rc_boat: "#38bdf8", start_pin: "#f97316", mark_1: "#ef4444", mark_2: "#eab308" };
 
-function syncCourse() {
-    const wm = document.getElementById("windMode").value;
-    let wd = parseInt(document.getElementById("windDir").value) || 180;
-    if (wm === "auto" && marks.mark_1 && marks.mark_2) { wd = calcBearing(marks.mark_1, marks.mark_2); document.getElementById("windDir").value = wd; }
-    document.getElementById("wind-status").innerText = "Ветер: " + wd + "° (" + (wm === "auto" ? "Авто: Знак 1 -> 2" : "Вручную") + ")";
-    markLayers.clearLayers(); laylinesLayer.clearLayers();
-    const names = { rc_boat: "Судно ГК", pin_end: "Старт. буй", mark_1: "Знак 1", mark_2: "Знак 2" };
-    const cols = { rc_boat: "#fff", pin_end: "#f97316", mark_1: "#facc15", mark_2: "#38bdf8" };
-    for (const [k, c] of Object.entries(marks)) {
-        if (c) L.circleMarker(c, { radius: 8, color: "#000", fillColor: cols[k], fillOpacity: 1 }).addTo(markLayers).bindTooltip(names[k], { permanent: true });
+    Object.entries(marks).forEach(([k, m]) => {
+        L.circleMarker([m.lat, m.lon], {
+            radius: 7,
+            color: "#ffffff",
+            weight: 2,
+            fillColor: cols[k] || "#38bdf8",
+            fillOpacity: 1
+        }).addTo(courseLayer).bindTooltip(m.name, { permanent: true, direction: "top", className: "boat-label" });
+    });
+
+    if (marks.rc_boat && marks.start_pin) {
+        L.polyline(
+            [[marks.rc_boat.lat, marks.rc_boat.lon], [marks.start_pin.lat, marks.start_pin.lon]],
+            { color: "#f97316", weight: 3, dashArray: "6, 6" }
+        ).addTo(courseLayer);
     }
-    if (marks.rc_boat && marks.pin_end) L.polyline([marks.rc_boat, marks.pin_end], { color: "#fff", weight: 3, dashArray: "4,6" }).addTo(markLayers);
+
     if (marks.mark_1) {
-        // Зона 3 длин корпусов для Оптимиста (6.9 м) по Правилу 18 ППГ
-        L.circle(marks.mark_1, { radius: 7, color: "#facc15", fillOpacity: 0.15, weight: 1 }).addTo(markLayers);
-        L.polyline([marks.mark_1, destPt(marks.mark_1[0], marks.mark_1[1], (wd-45+360)%360, 700)], { color: "#ef4444", weight: 2, dashArray: "6,6" }).addTo(laylinesLayer);
-        L.polyline([marks.mark_1, destPt(marks.mark_1[0], marks.mark_1[1], (wd+45)%360, 700)], { color: "#22c55e", weight: 2, dashArray: "6,6" }).addTo(laylinesLayer);
-    }
-    if (ws.readyState === 1) ws.send(JSON.stringify({ type: "update_course", marks: marks, wind_mode: wm, wind_dir: wd }));
-}
-syncCourse();
+        L.circle([marks.mark_1.lat, marks.mark_1.lon], {
+            radius: 6.9,
+            color: "#ef4444",
+            weight: 1.5,
+            fillColor: "#ef4444",
+            fillOpacity: 0.15
+        }).addTo(courseLayer);
 
-// Геометрический анализ ППГ 2025-2028 (аналог racingrules.ai)
-function analyzeRRS() {
-    const ids = Object.keys(currentBoats);
-    const wd = parseInt(document.getElementById("windDir").value) || 180;
-    if (ids.length < 1) return alert("Нет лодок на воде для анализа!");
-    let lines = [];
-    ids.forEach(id => {
-        const b = currentBoats[id];
-        const relWind = (b.cog - wd + 360) % 360;
-        const tack = (relWind > 180) ? "Правый галс (Правило 10: дорога)" : "Левый галс (Правило 10: уступает)";
-        const dm1 = marks.mark_1 ? calcDist([b.lat, b.lon], marks.mark_1) : 999;
-        const zone = dm1 <= 7 ? " [В ЗОНЕ ЗНАКА 3 корп. - Правило 18!]" : "";
-        lines.push(`<b>${id}</b>: ${tack}${zone}`);
-    });
-    if (ids.length >= 2) {
-        const d12 = calcDist([currentBoats[ids[0]].lat, currentBoats[ids[0]].lon], [currentBoats[ids[1]].lat, currentBoats[ids[1]].lon]);
-        lines.push(`<br>Дистанция между ${ids[0]} и ${ids[1]}: <b>${d12} м</b>`);
-    }
-    document.getElementById("rrs-report").innerHTML = lines.join("<br>");
-}
-
-// Экспорт официального протокола ВФПС (CSV для Excel / Sailwave)
-function exportVFPS() {
-    const ids = Object.keys(currentBoats);
-    if (!ids.length) return alert("Нет данных для протокола!");
-    const sorted = ids.sort((a, b) => calcDist([currentBoats[a].lat, currentBoats[a].lon], marks.mark_1) - calcDist([currentBoats[b].lat, currentBoats[b].lon], marks.mark_1));
-    let csv = "\uFEFFМесто;Парус;Класс;Дистанция_до_Знака1_м;Статус_ВФПС;Очки\n";
-    sorted.forEach((id, i) => {
-        const st = penalties[id] || "OK";
-        const pts = st === "OK" ? (i + 1) : (ids.length + 1);
-        const dist = calcDist([currentBoats[id].lat, currentBoats[id].lon], marks.mark_1);
-        csv += `${i + 1};${id};Оптимист;${dist};${st};${pts}\n`;
-    });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-    a.download = "Protocol_VFPS_PaRUS.csv";
-    a.click();
-}
-
-function setPenalty(id, code) { penalties[id] = code; renderBoats(currentBoats); }
-function requestTrack(id) { ws.send(JSON.stringify({ type: "request_full_track", target_id: id })); alert("Запрос отправлен: " + id); }
-
-function renderBoats(boatsObj) {
-    currentBoats = boatsObj;
-    const role = document.getElementById("viewRole").value;
-    const list = document.getElementById("boats-list"), ids = Object.keys(boatsObj);
-    document.getElementById("boat-count").innerText = ids.length;
-    list.innerHTML = ids.length ? "" : "Ожидание...";
-
-    const rSel = document.getElementById("racerSelect");
-    if (rSel && rSel.options.length !== ids.length) {
-        rSel.innerHTML = ids.map(id => `<option value="${id}">${id}</option>`).join("");
-    }
-    if (role === "racer" && rSel && boatsObj[rSel.value]) {
-        const rb = boatsObj[rSel.value];
-        const dm1 = marks.mark_1 ? calcDist([rb.lat, rb.lon], marks.mark_1) : 0;
-        document.getElementById("racer-hud").innerHTML = `SOG: ${rb.sog} узл. | COG: ${rb.cog}°<br>До знака: ${dm1} м | Крен: ${rb.heel}°`;
-    }
-
-    ids.forEach((id, idx) => {
-        const b = boatsObj[id], pos = [b.lat, b.lon], col = colors[idx % colors.length], dm1 = marks.mark_1 ? calcDist(pos, marks.mark_1) : "-";
-        if (!boatMarkers[id]) {
-            boatMarkers[id] = L.circleMarker(pos, { radius: 7, color: "#fff", fillColor: col, fillOpacity: 1 }).addTo(map).bindTooltip(id, { permanent: true });
-            boatTracks[id] = L.polyline([pos], { color: col, weight: 3 }).addTo(map);
-        } else { boatMarkers[id].setLatLng(pos); if (mode === "live") boatTracks[id].addLatLng(pos); }
-
-        let extraBtn = "";
-        if (role === "judge") {
-            extraBtn = `<div style="margin-top:6px;">Штраф ВФПС: <b>${penalties[id] || "НЕТ"}</b> | <a href="#" style="color:#f87171" onclick="setPenalty('${id}','OCS')">OCS</a> · <a href="#" style="color:#f87171" onclick="setPenalty('${id}','DSQ')">DSQ</a> · <a href="#" style="color:#4ade80" onclick="setPenalty('${id}','OK')">Сброс</a></div>`;
-        } else if (mode === "live") {
-            extraBtn = `<button class="btn-red" onclick="requestTrack('${id}')">Скачать трек</button>`;
+        if (document.getElementById("show-laylines").checked) {
+            const twd = getEffectiveWindDir();
+            L.polyline([[marks.mark_1.lat, marks.mark_1.lon], destinationPoint(marks.mark_1.lat, marks.mark_1.lon, 600, (twd - 45 + 360) % 360)], { color: "#22c55e", weight: 1.5, dashArray: "4, 6" }).addTo(courseLayer);
+            L.polyline([[marks.mark_1.lat, marks.mark_1.lon], destinationPoint(marks.mark_1.lat, marks.mark_1.lon, 600, (twd + 45) % 360)], { color: "#ef4444", weight: 1.5, dashArray: "4, 6" }).addTo(courseLayer);
         }
-        list.innerHTML += `<div class="boat-card" style="border-left-color:${col}"><b>${id}</b><br>SOG: ${b.sog} узл. | COG: ${b.cog}°<br>До Знака 1: <b>${dm1} м</b> | Крен: ${b.heel}°${extraBtn}</div>`;
+    }
+}
+
+const liveTrails = {};
+const boatCols = ["#38bdf8", "#a855f7", "#22c55e", "#f43f5e", "#eab308", "#14b8a6", "#f97316", "#ec4899"];
+
+function redrawBoats() {
+    boatsLayer.clearLayers();
+    if (!appState || !appState.boats) return;
+    Object.values(appState.boats).forEach((b, i) => {
+        const t = b.telemetry || {};
+        if (!t.lat || !t.lon) return;
+        const c = boatCols[i % boatCols.length];
+        if (!liveTrails[b.boat_id]) liveTrails[b.boat_id] = new Array();
+        const tr = liveTrails[b.boat_id];
+        const lp = tr[tr.length - 1];
+        if (!lp || lp[0] !== t.lat || lp[1] !== t.lon) {
+            tr.push([t.lat, t.lon]);
+            if (tr.length > 180) tr.shift();
+        }
+        if (tr.length > 1) L.polyline(tr, { color: c, weight: 2, opacity: 0.7 }).addTo(boatsLayer);
+        L.polyline([[t.lat, t.lon], destinationPoint(t.lat, t.lon, 25, t.cog || 0)], { color: "#ffffff", weight: 2 }).addTo(boatsLayer);
+        L.circleMarker([t.lat, t.lon], { radius: 6, color: "#ffffff", weight: 2, fillColor: c, fillOpacity: 1 })
+            .addTo(boatsLayer)
+            .bindTooltip(b.sail_number + " (" + (t.sog || 0).toFixed(1) + " уз)", { permanent: true, direction: "right", className: "boat-label" });
+    });
+}function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+}
+
+function renderFleet() {
+    const box = document.getElementById("fleet-list");
+    if (!appState || !appState.boats) return;
+    const m1 = appState.race && appState.race.marks ? appState.race.marks.mark_1 : null;
+    const boats = Object.values(appState.boats).map((b) => {
+        const t = b.telemetry || {};
+        const d = m1 && t.lat && t.lon ? Math.round(calcDistance(t.lat, t.lon, m1.lat, m1.lon)) : 99999;
+        return Object.assign({}, b, { d: d });
+    }).sort((a, b) => a.d - b.d);
+
+    box.innerHTML = "";
+    if (!boats.length) {
+        box.appendChild(el("div", "empty-hint", "Ожидание подключения яхт..."));
+        return;
+    }
+
+    boats.forEach((b, i) => {
+        const t = b.telemetry || {};
+        const dt = b.d < 90000 ? b.d + " м" : "—";
+        const tb = b.track_uploaded ? "Трек OK" : "Пишет";
+
+        const card = el("div", "boat-card");
+        const top = el("div", "boat-card-top");
+        const title = el("div", "boat-title");
+        title.appendChild(el("span", "status-dot status-" + b.connection_status));
+        title.appendChild(el("span", "", "#" + (i + 1) + " " + b.sail_number + " (" + b.helm_name + ")"));
+
+        const right = el("div");
+        const info = el("span", "", b.battery + "% | " + tb + " ");
+        info.style.fontSize = "11px";
+        const btn = el("button", "btn btn-secondary btn-sm", "Трек");
+        btn.onclick = () => sendRaceCmd("REQUEST_BOAT_TRACK", { boat_id: b.boat_id });
+
+        right.appendChild(info);
+        right.appendChild(btn);
+
+        top.appendChild(title);
+        top.appendChild(right);
+
+        const metrics = el("div", "boat-metrics");
+        const cells = new Array(
+            new Array("SOG", ((t.sog || 0)*1.852).toFixed(1) + " км/ч"),
+            new Array("COG", Math.round(t.cog || 0) + "°"),
+            new Array("КРЕН/РУЛЬ", Math.round(t.heel || 0) + "°/" + Math.round(t.rudder || 0) + "°"),
+            new Array("ЗНАК 1", dt)
+        );
+        cells.forEach((pair) => {
+            const cell = el("div");
+            cell.appendChild(el("span", "", pair[0]));
+            cell.appendChild(document.createTextNode(pair[1]));
+            metrics.appendChild(cell);
+        });
+
+        card.appendChild(top);
+        card.appendChild(metrics);
+        box.appendChild(card);
     });
 }
-ws.onmessage = (e) => { if (mode === "live") { const m = JSON.parse(e.data); if (m.type === "state_update") renderBoats(m.data.boats); } };
 
-async function loadReplayTracks() {
-    const res = await fetch("/api/tracks"); replayData = await res.json();
-    const ids = Object.keys(replayData); if (!ids.length) return alert("Нет треков!");
-    mode = "replay"; clearMapBoats(); maxSteps = Math.max(...ids.map(i => replayData[i].length));
-    document.getElementById("timeline").max = maxSteps - 1; replayStep = 0;
-    ids.forEach((id, idx) => { boatTracks[id] = L.polyline(replayData[id].map(p => [p.lat, p.lon]), { color: colors[idx % colors.length], weight: 3, opacity: 0.6 }).addTo(map); });
-    seekReplay(0);
+function updateRrsSelects() {
+    if (!appState || !appState.boats) return;
+    new Array(document.getElementById("rrs-boat-a"), document.getElementById("rrs-boat-b")).forEach((sel) => {
+        const cur = sel.value;
+        sel.innerHTML = "";
+        const def = el("option", "", "Выбрать яхту...");
+        def.value = "";
+        sel.appendChild(def);
+        Object.values(appState.boats).forEach((x) => {
+            const opt = el("option", "", x.sail_number + " (" + x.helm_name + ")");
+            opt.value = x.boat_id;
+            sel.appendChild(opt);
+        });
+        sel.value = cur;
+    });
 }
-function seekReplay(s) {
-    replayStep = parseInt(s); document.getElementById("timeline").value = replayStep;
-    document.getElementById("time-label").innerText = `Кадр ${replayStep + 1}/${maxSteps}`;
-    const snap = {}; for (const [id, tr] of Object.entries(replayData)) { if (tr[replayStep]) snap[id] = tr[replayStep]; }
-    renderBoats(snap);
+
+function updateRrsAnalysis() {
+    const out = document.getElementById("rrs-output");
+    if (!appState || !appState.boats) return;
+    const a = appState.boats[document.getElementById("rrs-boat-a").value];
+    const b = appState.boats[document.getElementById("rrs-boat-b").value];
+    if (!a || !b || !a.telemetry || !a.telemetry.lat || !b.telemetry || !b.telemetry.lat) {
+        out.textContent = "Выберите две активные яхты для расчета галсов (Пр. 10), дистанции в корпусах (2.3м) и зоны у знака (Пр. 18).";
+        return;
+    }
+    const tA = a.telemetry;
+    const tB = b.telemetry;
+    const twd = getEffectiveWindDir();
+    const dm = calcDistance(tA.lat, tA.lon, tB.lat, tB.lon);
+    const hl = (dm / 2.3).toFixed(1);
+    const ta = getTack(tA.cog || 0, twd);
+    const tb = getTack(tB.cog || 0, twd);
+    let text = "Дистанция: " + dm.toFixed(1) + " м (" + hl + " корп.) | " + a.sail_number + ": " + ta + " | " + b.sail_number + ": " + tb;
+    const m1 = appState.race && appState.race.marks ? appState.race.marks.mark_1 : null;
+    if (m1) {
+        const dA = calcDistance(tA.lat, tA.lon, m1.lat, m1.lon);
+        const dB = calcDistance(tB.lat, tB.lon, m1.lat, m1.lon);
+        text += " | Знак 1 (Пр. 18): " + a.sail_number + "=" + (dA <= 6.9 ? "В ЗОНЕ" : dA.toFixed(1) + "м") + ", " + b.sail_number + "=" + (dB <= 6.9 ? "В ЗОНЕ" : dB.toFixed(1) + "м");
+    }
+    out.textContent = text;
 }
-function togglePlay() {
-    if (playTimer) { clearInterval(playTimer); playTimer = null; document.getElementById("playBtn").innerText = "Старт Replay"; }
-    else { document.getElementById("playBtn").innerText = "Пауза"; playTimer = setInterval(() => { replayStep < maxSteps - 1 ? seekReplay(replayStep + 1) : togglePlay(); }, 300); }
+
+function renderVfps() {
+    const tb = document.getElementById("vfps-tbody");
+    if (!appState || !appState.boats || (document.activeElement && tb.contains(document.activeElement))) return;
+    const cs = new Array("OK", "OCS", "UFD", "BFD", "DSQ", "DNF", "DNS");
+    tb.innerHTML = "";
+    Object.values(appState.boats).forEach((b) => {
+        const tr = el("tr");
+        const tdSail = el("td");
+        tdSail.appendChild(el("strong", "", b.sail_number));
+
+        const tdInfo = el("td");
+        const inName = el("input");
+        inName.value = b.helm_name;
+        inName.onchange = () => updateBoatMeta(b.boat_id, { helm_name: inName.value });
+        const inId = el("input");
+        inId.value = b.vfps_id;
+        inId.placeholder = "ID ВФПС";
+        inId.style.marginTop = "2px";
+        inId.onchange = () => updateBoatMeta(b.boat_id, { vfps_id: inId.value });
+        tdInfo.appendChild(inName);
+        tdInfo.appendChild(inId);
+
+        const tdCode = el("td");
+        const sel = el("select");
+        cs.forEach((c) => {
+            const opt = el("option", "", c);
+            opt.value = c;
+            if (b.penalty_code === c) opt.selected = true;
+            sel.appendChild(opt);
+        });
+        sel.onchange = () => updateBoatMeta(b.boat_id, { penalty_code: sel.value });
+        tdCode.appendChild(sel);
+
+        const tdPlace = el("td");
+        const inPl = el("input");
+        inPl.type = "number";
+        inPl.min = "0";
+        inPl.value = b.finish_order;
+        inPl.style.width = "44px";
+        inPl.onchange = () => updateBoatMeta(b.boat_id, { finish_order: parseInt(inPl.value) || 0 });
+        tdPlace.appendChild(inPl);
+
+        tr.appendChild(tdSail);
+        tr.appendChild(tdInfo);
+        tr.appendChild(tdCode);
+        tr.appendChild(tdPlace);
+        tb.appendChild(tr);
+    });
 }
-function clearMapBoats() { Object.values(boatMarkers).forEach(m => map.removeLayer(m)); Object.values(boatTracks).forEach(t => map.removeLayer(t)); for (let k in boatMarkers) delete boatMarkers[k]; for (let k in boatTracks) delete boatTracks[k]; }
-function switchToLive() { if (playTimer) togglePlay(); mode = "live"; clearMapBoats(); document.getElementById("boats-list").innerHTML = "Ожидание..."; }
+
+setInterval(() => {
+    const elTimer = document.getElementById("race-timer");
+    if (!appState || !appState.race || !appState.race.start_timestamp) {
+        elTimer.textContent = "05:00";
+        elTimer.classList.remove("ocs-alert");
+        return;
+    }
+    const d = Math.round(appState.race.start_timestamp - Date.now() / 1000);
+    const a = Math.abs(d);
+    const m = String(Math.floor(a / 60)).padStart(2, "0");
+    const s = String(a % 60).padStart(2, "0");
+    elTimer.textContent = (d > 0 ? "-" : "+") + m + ":" + s;
+    elTimer.classList.toggle("ocs-alert", d <= 0);
+}, 500);
+
+function switchTab(t) {
+    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === t));
+    document.querySelectorAll(".tab-content").forEach((c) => c.classList.toggle("active", c.id === "tab-" + t));
+    if (t === "replay") loadTrackList();
+}
+
+async function loadTrackList() {
+    const r = await fetch("/api/tracks");
+    const d = await r.json();
+    const box = document.getElementById("tracks-archive");
+    box.innerHTML = "";
+    if (!d.tracks || !d.tracks.length) {
+        box.textContent = "Треков пока нет.";
+        return;
+    }
+    d.tracks.forEach((f) => {
+        const lbl = el("label", "track-item");
+        const chk = el("input", "track-chk");
+        chk.type = "checkbox";
+        chk.value = f;
+        lbl.appendChild(chk);
+        lbl.appendChild(el("span", "", f));
+        box.appendChild(lbl);
+    });
+}
+
+let rTracks = new Array();
+let rPlay = false;
+let rIdx = 0;
+let rTmr = null;
+
+async function loadSelectedTracks() {
+    const ch = Array.from(document.querySelectorAll(".track-chk:checked")).map((c) => c.value);
+    if (!ch.length) return;
+    rTracks = new Array();
+    for (let i = 0; i < ch.length; i++) {
+        const res = await fetch("/api/tracks/" + encodeURIComponent(ch[i]));
+        const js = await res.json();
+        const pts = js.points || js.track || new Array();
+        if (pts.length) rTracks.push({ name: js.boat_id || ch[i], color: boatCols[i % boatCols.length], points: pts });
+    }
+    if (rTracks.length) {
+        const mx = Math.max(...rTracks.map((t) => t.points.length));
+        const sl = document.getElementById("replay-slider");
+        sl.max = mx - 1;
+        sl.value = 0;
+        rIdx = 0;
+        document.getElementById("replay-bar").classList.remove("hidden");
+        renderReplayFrame(0);
+    }
+}
+
+function renderReplayFrame(idx) {
+    replayLayer.clearLayers();
+    rTracks.forEach((tr) => {
+        const sl = tr.points.slice(0, idx + 1).filter((p) => p.lat && p.lon);
+        if (!sl.length) return;
+        L.polyline(sl.map((p) => [p.lat, p.lon]), { color: tr.color, weight: 3 }).addTo(replayLayer);
+        const c = sl[sl.length - 1];
+        L.circleMarker([c.lat, c.lon], { radius: 6, color: "#fff", weight: 2, fillColor: tr.color, fillOpacity: 1 })
+            .addTo(replayLayer)
+            .bindTooltip(tr.name + " (" + (c.sog || 0).toFixed(1) + " уз)", { permanent: true, direction: "right", className: "boat-label" });
+        if (c.ts) document.getElementById("replay-time").textContent = new Date(c.ts).toLocaleTimeString();
+    });
+}
+
+function toggleReplayPlay() {
+    rPlay = !rPlay;
+    document.getElementById("replay-play-btn").textContent = rPlay ? "Пауза" : "Старт";
+    if (rPlay) {
+        rTmr = setInterval(() => {
+            const sl = document.getElementById("replay-slider");
+            const sp = parseInt(document.getElementById("replay-speed").value) || 1;
+            rIdx += sp;
+            if (rIdx >= parseInt(sl.max)) {
+                rIdx = parseInt(sl.max);toggleReplayPlay();
+}
+sl.value = rIdx;
+renderReplayFrame(rIdx);
+}, 500);
+} else {
+clearInterval(rTmr);
+}
+}
+function seekReplay(v) {
+rIdx = parseInt(v) || 0;
+renderReplayFrame(rIdx);
+}
+function closeReplay() {
+if (rPlay) toggleReplayPlay();
+replayLayer.clearLayers();
+document.getElementById("replay-bar").classList.add("hidden");
+}
+
+let autoCentered=false; const _rb=redrawBoats; redrawBoats=function(){ _rb(); if(!autoCentered&&appState&&appState.boats){ const p=Object.values(appState.boats).map(b=>b.telemetry).filter(x=>x&&x.lat&&x.lon).map(x=>[x.lat,x.lon]); if(p.length){ map.fitBounds(p,{padding:[70,70],maxZoom:16}); autoCentered=true; } } }; const _rc=redrawCourse; redrawCourse=function(){ _rc(); if(!appState||!appState.race||!appState.race.marks)return; const m=appState.race.marks,twd=getEffectiveWindDir(); if(m.rc_boat&&m.start_pin){ [50,100,150].forEach(d=>{ const p1=destinationPoint(m.rc_boat.lat,m.rc_boat.lon,d,(twd+180)%360),p2=destinationPoint(m.start_pin.lat,m.start_pin.lon,d,(twd+180)%360); L.polyline([p1,p2],{color:'#94a3b8',weight:1,dashArray:'3,8'}).addTo(courseLayer); }); } };
+connectWS();
+const CLASS_SPECS = {Optimist:{l:2.3,b:1.13,opt:43},Cadet:{l:3.22,b:1.27,opt:42},ILCA:{l:4.23,b:1.37,opt:40},SB20:{l:6.15,b:2.15,opt:38}}; const boatStats = {}; function getBoatHullCoords(lat,lon,hdg,cls){ const sp=CLASS_SPECS[cls]||CLASS_SPECS.Optimist; const hl=sp.l/2, hb=sp.b/2; const pts=[[hl,0],[hl*0.2,hb],[-hl,hb*0.85],[-hl,-hb*0.85],[hl*0.2,-hb]]; const r=toRad(hdg); return pts.map(([x,y])=>{ const dx=x*Math.sin(r)+y*Math.cos(r), dy=x*Math.cos(r)-y*Math.sin(r); return [lat+dy/111132.0, lon+dx/(111320.0*Math.cos(toRad(lat)))]; }); } function updateManeuvers(id,cog,twd){ if(!boatStats[id]) boatStats[id]={prevCog:cog,tacks:0,gybes:0}; const st=boatStats[id], d=((cog-st.prevCog+540)%360)-180; if(Math.abs(d)>=50){ const a1=((st.prevCog-twd+540)%360)-180, a2=((cog-twd+540)%360)-180; if((a1<0&&a2>0)||(a1>0&&a2<0)) st.tacks++; } if(Math.abs(d)>=60){ const b1=((st.prevCog-(twd+180)+540)%360)-180, b2=((cog-(twd+180)+540)%360)-180; if((b1<0&&b2>0)||(b1>0&&b2<0)) st.gybes++; } st.prevCog=cog; return st; } redrawBoats = function(){ boatsLayer.clearLayers(); if(!appState||!appState.boats)return; const twd=getEffectiveWindDir(); Object.values(appState.boats).forEach((b,i)=>{ const t=b.telemetry||{}; if(!t.lat||!t.lon)return; const c=boatCols[i%boatCols.length], cls=t.boat_class||'Optimist', kmh=((t.sog||0)*1.852).toFixed(1); const st=updateManeuvers(b.boat_id,t.cog||0,twd); if(!liveTrails[b.boat_id]) liveTrails[b.boat_id]=[]; const tr=liveTrails[b.boat_id], lp=tr[tr.length-1]; if(!lp||lp[0]!==t.lat||lp[1]!==t.lon){ tr.push([t.lat,t.lon]); if(tr.length>180)tr.shift(); } if(tr.length>1) L.polyline(tr,{color:c,weight:2,opacity:0.7}).addTo(boatsLayer); L.polygon(getBoatHullCoords(t.lat,t.lon,t.cog||0,cls),{color:'#ffffff',weight:1.5,fillColor:c,fillOpacity:0.95}).addTo(boatsLayer).bindTooltip(b.sail_number+' · '+kmh+' км/ч (О:'+st.tacks+' Ф:'+st.gybes+')',{permanent:true,direction:'right',className:'boat-label'}); }); };
+
+let courseSeq = ['mark_1','mark_2','finish']; const boatLeg = {}; async function cfgCourse(body){ await fetch('/api/course/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); } function initCourseBuilder(){ const sec=document.querySelector('#tab-judge .panel-section'); if(!sec||document.getElementById('cb-box'))return; const d=el('div',''); d.id='cb-box'; d.style.marginTop='8px'; const r1=el('div','btn-row'); const bAdd=el('button','btn btn-success btn-sm','+ нак'); bAdd.onclick=()=>cfgCourse({add_mark:true}); const bDel=el('button','btn btn-secondary btn-sm','- нак'); bDel.onclick=()=>{ const ks=Object.keys(appState?.race?.marks||{}).filter(k=>k.startsWith('mark_')); if(ks.length>1) cfgCourse({del_mark:ks[ks.length-1]}); }; const bFin=el('button','btn btn-primary btn-sm','иниш буй'); bFin.onclick=()=>cfgCourse({}); r1.append(bAdd,bDel,bFin); const lbl=el('label','checkbox-row'); const chk=el('input'); chk.type='checkbox'; chk.onchange=()=>cfgCourse({split_rc:chk.checked}); lbl.append(chk,document.createTextNode(' аздельное финишное судно ')); const inp=el('input'); inp.style.cssText='width:100%;margin-top:6px;background:#1e293b;color:#fff;border:1px solid #475569;padding:4px;border-radius:4px;font-size:12px'; inp.value=courseSeq.join(','); inp.onchange=()=>{ courseSeq=inp.value.split(',').map(s=>s.trim()).filter(Boolean); }; d.append(r1,lbl,inp); sec.appendChild(d); }
+
+redrawCourse = function(){ initCourseBuilder(); courseLayer.clearLayers(); if(!appState||!appState.race||!appState.race.marks)return; const marks=appState.race.marks, btns=document.querySelector('.mark-buttons'); if(btns){ btns.innerHTML=''; Object.entries(marks).forEach(([k,m])=>{ const b=el('button','btn btn-mark',m.name); b.id='pick-'+k; b.onclick=()=>startPickMark(k); btns.appendChild(b); }); } Object.entries(marks).forEach(([k,m])=>{ const col = k==='start_pin'?'#ef4444':(k==='finish_pin'?'#3b82f6':(k.includes('rc')?'#38bdf8':'#eab308')); L.circleMarker([m.lat,m.lon],{radius:7,color:'#fff',weight:2,fillColor:col,fillOpacity:1}).addTo(courseLayer).bindTooltip(m.name,{permanent:true,direction:'top',className:'boat-label'}); }); if(marks.rc_boat&&marks.start_pin) L.polyline([[marks.rc_boat.lat,marks.rc_boat.lon],[marks.start_pin.lat,marks.start_pin.lon]],{color:'#ef4444',weight:3,dashArray:'6,6'}).addTo(courseLayer); const frc=marks.finish_rc||marks.rc_boat; if(frc&&marks.finish_pin) L.polyline([[frc.lat,frc.lon],[marks.finish_pin.lat,marks.finish_pin.lon]],{color:'#3b82f6',weight:3,dashArray:'6,6'}).addTo(courseLayer); if(marks.mark_1){ L.circle([marks.mark_1.lat,marks.mark_1.lon],{radius:6.9,color:'#ef4444',weight:1.5,fillOpacity:0.15}).addTo(courseLayer); if(document.getElementById('show-laylines').checked){ const twd=getEffectiveWindDir(); L.polyline([[marks.mark_1.lat,marks.mark_1.lon],destinationPoint(marks.mark_1.lat,marks.mark_1.lon,600,(twd-45+360)%360)],{color:'#22c55e',weight:1.5,dashArray:'4,6'}).addTo(courseLayer); L.polyline([[marks.mark_1.lat,marks.mark_1.lon],destinationPoint(marks.mark_1.lat,marks.mark_1.lon,600,(twd+45)%360)],{color:'#ef4444',weight:1.5,dashArray:'4,6'}).addTo(courseLayer); } } };
+
+renderFleet = function(){ const box=document.getElementById('fleet-list'); if(!appState||!appState.boats)return; const marks=appState.race?.marks||{}; const boats=Object.values(appState.boats).map(b=>{ const t=b.telemetry||{}; if(boatLeg[b.boat_id]===undefined) boatLeg[b.boat_id]=0; const targetKey=courseSeq[boatLeg[b.boat_id]]||'mark_1'; const tm=marks[targetKey]||marks.mark_1; const d=(tm&&t.lat&&t.lon)?Math.round(calcDistance(t.lat,t.lon,tm.lat,tm.lon)):99999; if(d<=10 && boatLeg[b.boat_id]<courseSeq.length-1) boatLeg[b.boat_id]++; return Object.assign({},b,{d:d,leg:boatLeg[b.boat_id],targetName:tm?tm.name:targetKey}); }).sort((a,b)=>(b.leg-a.leg)||(a.d-b.d)); box.innerHTML=''; boats.forEach((b,i)=>{ const t=b.telemetry||{}, st=boatStats[b.boat_id]||{tacks:0,gybes:0}, kmh=((t.sog||0)*1.852).toFixed(1); const chainTxt = i===0 ? ('До '+b.targetName+': '+b.d+' м') : ('До #'+i+': '+Math.round(calcDistance(t.lat||0,t.lon||0,boats[i-1].telemetry?.lat||0,boats[i-1].telemetry?.lon||0))+' м'); const card=el('div','boat-card'); const top=el('div','boat-card-top'); top.append(el('div','boat-title','#'+(i+1)+' '+b.sail_number), el('span','','О:'+st.tacks+' Ф:'+st.gybes+' | '+b.battery+'%')); const m=el('div','boat-metrics'); [['СКОРОСТЬ',kmh+' км/ч'],['КУРС',Math.round(t.cog||0)+'°'],['КРЕН/РУЛЬ',Math.round(t.heel||0)+'°/'+Math.round(t.rudder||0)+'°'],['ДИСТАНЦИЯ',chainTxt]].forEach(([l,v])=>{ const c=el('div'); c.append(el('span','',l),document.createTextNode(v)); m.appendChild(c); }); card.append(top,m); box.appendChild(card); }); };
