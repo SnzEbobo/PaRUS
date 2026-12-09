@@ -1,89 +1,119 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:web_socket_channel/web_socket_channel.dart';
+import 'dart:math';
+import 'package:battery_plus/battery_plus.dart';
+import 'package:flutter/foundation.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'package:sensors_plus/sensors_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
+import '../math/sailing_math.dart';
 
-class TelemetryService {
-  final String serverIp;
-  final String boatId;
-  WebSocketChannel? _ws;
-  RawDatagramSocket? _udp;
-  final List<Map<String, dynamic>> _trackPoints = [];
-  bool isBroadcasting = true;
+class TelemetryService extends ChangeNotifier {
+  String serverIp = '10.223.4.136';
+  String serverPort = '8000';
+  String boatId = 'RUS_101';
+  String sailNumber = 'RUS 101';
+  String role = 'racer';
+  String boatClass = 'Optimist Carter';
 
-  double rudderDeg = 0.0;
-  double windApparentDeg = 0.0;
-  Map<String, dynamic> courseMarks = {};
-  Function()? onCourseUpdated;
+  bool isRunning = false;
+  bool isConnected = false;
+  bool isSleeping = false;
+  int batteryLevel = 100;
+  int recordedPoints = 0;
+  String lastStatusMsg = 'отов к выходу';
 
-  TelemetryService({required this.serverIp, required this.boatId});
+  double lat = 56.0915;
+  double lon = 60.7302;
+  double sogKnots = 0.0;
+  double cogDeg = 0.0;
+  double rawHeelDeg = 0.0;
+  double rawRudderDeg = 0.0;
+  double appWindDeg = 0.0;
+  double heelOffset = 0.0;
+  double rudderOffset = 0.0;
 
-  Future<void> connect(String role) async {
-    _ws = WebSocketChannel.connect(Uri.parse('ws://$serverIp/ws/$role/$boatId'));
-    _ws!.stream.listen((data) async {
-      final msg = jsonDecode(data);
-      if (msg['type'] == 'state_update') {
-        courseMarks = msg['data']['marks'] ?? {};
-        onCourseUpdated?.call();
-      } else if (msg['command'] == 'UPLOAD_AND_STOP') {
-        await uploadTrackAndStop();
-      }
-    });
+  double get heelDeg => double.parse((rawHeelDeg - heelOffset).toStringAsFixed(1));
+  double get rudderDeg => double.parse((rawRudderDeg - rudderOffset).toStringAsFixed(1));
+  double get sogKmh => sogKnots * 1.852;
 
-    if (role == 'racer') {
-      _udp = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 8888);
-      _udp!.listen((event) {
-        if (event == RawSocketEvent.read) {
-          final dg = _udp!.receive();
-          if (dg != null) _parseSignalK(utf8.decode(dg.data));
-        }
-      });
-    }
+  Map<String, dynamic> marks = {};
+  Map<String, dynamic> allBoats = {};
+  double startTimestamp = 0.0;
+  double windDirDeg = 180.0;
+
+  double distToStartLineM = 0.0;
+  double distToMark1M = 0.0;
+  double vmgKnots = 0.0;
+  int tackCount = 0;
+  int gybeCount = 0;
+  double? _prevCog;
+
+  String get polarAdvice {
+    final diff = ((cogDeg - windDirDeg + 540) % 360) - 180;
+    final absWindAngle = diff.abs();
+    final targetAngle = boatClass.contains('Optimist') ? 45.0 : (boatClass.contains('SB20') ? 38.0 : 42.0);
+    if (absWindAngle > 130) return '';
+    final delta = absWindAngle - targetAngle;
+    if (delta.abs() <= 4) return 'ТЬ';
+    return delta > 0 ? 'СТСЬ (+${delta.round()}°)' : 'ТЬСЯ (${delta.round()}°)';
   }
 
-  void _parseSignalK(String rawJson) {
-    try {
-      final doc = jsonDecode(rawJson);
-      for (var upd in doc['updates']) {
-        for (var val in upd['values']) {
-          if (val['path'] == 'steering.rudderAngle') rudderDeg = (val['value'] as num) * 180 / 3.14159;
-          if (val['path'] == 'environment.wind.angleApparent') windApparentDeg = (val['value'] as num) * 180 / 3.14159;
-        }
-      }
-    } catch (_) {}
+  WebSocketChannel? _channel;
+  RawDatagramSocket? _udpSocket;
+  StreamSubscription<Position>? _gpsSub;
+  StreamSubscription<AccelerometerEvent>? _accelSub;
+  Timer? _tickTimer;
+  Timer? _reconnectTimer;
+  File? _trackFile;
+  final Battery _battery = Battery();
+
+  Future<void> loadSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    serverIp = prefs.getString('serverIp') ?? serverIp;
+    serverPort = prefs.getString('serverPort') ?? serverPort;
+    boatId = prefs.getString('boatId') ?? boatId;
+    sailNumber = prefs.getString('sailNumber') ?? sailNumber;
+    role = prefs.getString('role') ?? role;
+    boatClass = prefs.getString('boatClass') ?? boatClass;
+    heelOffset = prefs.getDouble('heelOffset') ?? 0.0;
+    rudderOffset = prefs.getDouble('rudderOffset') ?? 0.0;
+    notifyListeners();
   }
 
-  void recordAndSendPoint(Map<String, dynamic> point) {
-    _trackPoints.add(point);
-    if (isBroadcasting && _ws != null) {
-      _ws!.sink.add(jsonEncode({'type': 'telemetry', 'payload': point}));
-    }
+  Future<void> saveSettings({required String ip, required String port, required String id, required String sail, required String userRole}) async {
+    serverIp = ip.trim();
+    serverPort = port.trim();
+    boatId = id.trim();
+    sailNumber = sail.trim();
+    role = userRole;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('serverIp', serverIp);
+    await prefs.setString('serverPort', serverPort);
+    await prefs.setString('boatId', boatId);
+    await prefs.setString('sailNumber', sailNumber);
+    await prefs.setString('role', role);
+    notifyListeners();
   }
 
-  Future<void> uploadTrackAndStop() async {
-    isBroadcasting = false;
-    final dir = await getApplicationDocumentsDirectory();
-    final file = File('${dir.path}/$boatId.json');
-    await file.writeAsString(jsonEncode(_trackPoints));
-
-    final req = http.MultipartRequest('POST', Uri.parse('http://$serverIp/upload_track/$boatId'));
-    req.files.add(await http.MultipartFile.fromPath('file', file.path));
-    await req.send();
-    _ws?.sink.close();
+  Future<void> setBoatClass(String cls) async {
+    boatClass = cls;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('boatClass', cls);
+    notifyListeners();
   }
 
-  void sendCourseUpdate(Map<String, dynamic> marks, String windMode, int windDir) {
-    _ws?.sink.add(jsonEncode({'type': 'update_course', 'marks': marks, 'wind_mode': windMode, 'wind_dir': windDir}));
+  Future<void> calibrateZero() async {
+    heelOffset = rawHeelDeg;
+    rudderOffset = rawRudderDeg;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('heelOffset', heelOffset);
+    await prefs.setDouble('rudderOffset', rudderOffset);
+    lastStatusMsg = 'оль датчиков установлен!';
+    notifyListeners();
   }
-
-  void requestBoatTrack(String targetBoatId) {
-    _ws?.sink.add(jsonEncode({'type': 'request_full_track', 'target_id': targetBoatId}));
-  }
-
-  void dispose() {
-    _udp?.close();
-    _ws?.sink.close();
-  }
-}
