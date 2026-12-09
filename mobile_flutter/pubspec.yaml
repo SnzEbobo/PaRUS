@@ -12,5 +12,7 @@ dependencies:
   shared_preferences: any
   wakelock_plus: any
   battery_plus: any
+  flutter_map: any
+  latlong2: any
 flutter:
   uses-material-design: true

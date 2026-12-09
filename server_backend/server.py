@@ -225,19 +225,53 @@ async def cfg_course(cfg: dict):
 if __name__ == '__main__':
     import uvicorn; uvicorn.run(app, host='0.0.0.0', port=8000)
 
+
 BOAT_CLASSES = {
-    'Optimist': {'length': 2.30, 'beam': 1.13, 'opt_beat_deg': 43, 'target_kmh_8kt': 6.3},
-    'Cadet': {'length': 3.22, 'beam': 1.27, 'opt_beat_deg': 42, 'target_kmh_8kt': 7.8},
-    'ILCA': {'length': 4.23, 'beam': 1.37, 'opt_beat_deg': 40, 'target_kmh_8kt': 9.4},
-    'SB20': {'length': 6.15, 'beam': 2.15, 'opt_beat_deg': 38, 'target_kmh_8kt': 11.5}
+    "Optimist Carter": {"loa": 2.31, "beam": 1.13, "sail": 3.3, "optimal_twa": 45, "target_kmh": 7.4},
+    "Cadet": {"loa": 3.22, "beam": 1.27, "sail": 5.2, "optimal_twa": 43, "target_kmh": 8.9},
+    "Luch": {"loa": 4.00, "beam": 1.37, "sail": 7.06, "optimal_twa": 42, "target_kmh": 10.2},
+    "420": {"loa": 4.20, "beam": 1.64, "sail": 10.2, "optimal_twa": 41, "target_kmh": 11.1},
+    "ILCA 7": {"loa": 4.23, "beam": 1.39, "sail": 7.06, "optimal_twa": 42, "target_kmh": 10.6},
+    "29er": {"loa": 4.40, "beam": 1.70, "sail": 12.5, "optimal_twa": 40, "target_kmh": 13.0},
+    "Finn": {"loa": 4.50, "beam": 1.49, "sail": 10.6, "optimal_twa": 42, "target_kmh": 11.0},
+    "470": {"loa": 4.70, "beam": 1.72, "sail": 12.7, "optimal_twa": 40, "target_kmh": 11.8},
+    "Micro": {"loa": 5.50, "beam": 2.45, "sail": 18.5, "optimal_twa": 41, "target_kmh": 11.5},
+    "SB20": {"loa": 6.15, "beam": 2.15, "sail": 27.0, "optimal_twa": 38, "target_kmh": 13.5},
+    "MX700": {"loa": 6.93, "beam": 2.28, "sail": 21.0, "optimal_twa": 38, "target_kmh": 14.2},
+    "Open 800": {"loa": 8.00, "beam": 2.50, "sail": 37.0, "optimal_twa": 39, "target_kmh": 15.0}
 }
-BOAT_MANEUVERS = {}
-
-@app.get('/api/classes')
+@app.get("/api/classes")
 async def get_classes(): return BOAT_CLASSES
+@app.post("/api/import_polar")
+async def import_polar(p: dict):
+    BOAT_CLASSES[p.get("name", "Custom")] = {"loa": float(p.get("loa", 2.31)), "beam": float(p.get("beam", 1.13)), "sail": float(p.get("sail", 3.3)), "optimal_twa": float(p.get("optimal_twa", 45)), "target_kmh": float(p.get("target_kmh", 7.4))}
+    return {"status": "ok", "classes": BOAT_CLASSES}
 
-@app.post('/api/import_polar')
-async def import_polar(payload: dict):
-    name = payload.get('name', 'Custom')
-    BOAT_CLASSES[name] = {'length': float(payload.get('length', 2.3)), 'beam': float(payload.get('beam', 1.13)), 'opt_beat_deg': float(payload.get('opt_beat_deg', 43)), 'target_kmh_8kt': float(payload.get('target_kmh_8kt', 6.5))}
-    return {'status': 'ok', 'classes': BOAT_CLASSES}
+@app.get("/api/course/routes")
+async def get_routes():
+    conn = get_db()
+    r = conn.execute("SELECT routes_json FROM race_state WHERE id = 1").fetchone()
+    conn.close()
+    return json.loads(r["routes_json"]) if (r and r["routes_json"]) else {"ALL": ["mark_1", "mark_2", "finish"]}
+
+@app.post("/api/course/routes")
+async def save_routes(payload: dict):
+    conn = get_db()
+    try: conn.execute("ALTER TABLE race_state ADD COLUMN routes_json TEXT")
+    except Exception: pass
+    conn.execute("UPDATE race_state SET routes_json = ? WHERE id = 1", (json.dumps(payload),))
+    conn.commit(); conn.close()
+    await manager.broadcast_all(build_full_state())
+    return {"status": "ok"}
+
+RACE_SERIES = {"number": 1, "start_stats": {}}
+@app.post("/api/race/new_series")
+async def new_series():
+    RACE_SERIES["number"] += 1
+    RACE_SERIES["start_stats"] = {}
+    conn = get_db()
+    conn.execute("UPDATE race_state SET race_status = \"PREPARATION\", start_timestamp = 0 WHERE id = 1")
+    conn.execute("UPDATE boats SET penalty_code = \"OK\", ocs_time = \"\", finish_order = 0")
+    conn.commit(); conn.close()
+    await manager.broadcast_all(build_full_state())
+    return {"status": "ok", "series": RACE_SERIES["number"]}
