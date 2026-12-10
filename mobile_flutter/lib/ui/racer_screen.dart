@@ -49,3 +49,4 @@ add("cog","\u041a\u0423\u0420\u0421",s.cogDeg.round().toString()+" / "+s.compass
 
 
 
+
