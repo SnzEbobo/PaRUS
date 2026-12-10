@@ -1,4 +1,4 @@
-name: Build PaRUS APK
+﻿name: Build PaRUS APK
 on:
   push:
     branches: [ main ]
@@ -11,13 +11,16 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
-      - name: Build
+      - name: Build Android APK
         working-directory: mobile_flutter
         run: |
           cp -r lib /tmp/lib_bak
-          flutter create --platforms=android .
+          flutter create --platforms=android --org com.example --project-name parus .
           rm -rf lib test && cp -r /tmp/lib_bak lib
-          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.WAKE_LOCK"/><application android:usesCleartextTraffic="true"|' android/app/src/main/AndroidManifest.xml
+          mkdir -p android/app/src/main/kotlin/com/example/parus
+          cp -f native_android/MainActivity.kt android/app/src/main/kotlin/com/example/parus/MainActivity.kt
+          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.WAKE_LOCK"/><uses-permission android:name="android.permission.RECORD_AUDIO"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE"/><application android:usesCleartextTraffic="true"|' android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="parus"/android:label="PaRUS"/' android/app/src/main/AndroidManifest.xml
           flutter pub get
           flutter build apk --release
       - uses: actions/upload-artifact@v4

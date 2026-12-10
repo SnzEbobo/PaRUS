@@ -1,2 +1,485 @@
-﻿import 'dart:async'; import 'dart:convert'; import 'package:flutter/material.dart'; import 'package:flutter_map/flutter_map.dart'; import 'package:http/http.dart' as http; import 'package:latlong2/latlong.dart'; import '../services/telemetry_service.dart'; class JudgeCoachScreen extends StatefulWidget { final TelemetryService service; const JudgeCoachScreen({super.key, required this.service}); @override State<JudgeCoachScreen> createState() => _JudgeCoachScreenState(); } class _JudgeCoachScreenState extends State<JudgeCoachScreen> { final _w = TextEditingController(text: '8.0'); final _seq = TextEditingController(text: 'mark_1,mark_2,finish'); final _mc = MapController(); String _selMark = 'rc_boat'; String _routeCls = 'ALL'; bool _centered = false; Timer? _tm; @override void initState() { super.initState(); _tm = Timer.periodic(const Duration(seconds: 1), (_) { if (!mounted) return; final s = widget.service; if (!_centered && s.lat != 56.0915) { _mc.move(LatLng(s.lat, s.lon), 15.5); _centered = true; } setState(() {}); }); } @override void dispose() { _tm?.cancel(); super.dispose(); } Future<void> _cmd(String a, [Map<String, dynamic>? v]) async { final s = widget.service; try { await http.post(Uri.parse('http://${s.serverIp}:${s.serverPort}/api/race/command'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'action': a, 'value': v})); } catch (_) {} } Future<void> _cfg(Map<String, dynamic> b) async { final s = widget.service; try { await http.post(Uri.parse('http://${s.serverIp}:${s.serverPort}/api/course/config'), headers: {'Content-Type': 'application/json'}, body: jsonEncode(b)); } catch (_) {} } Future<void> _saveRoute() async { final s = widget.service; try { await http.post(Uri.parse('http://${s.serverIp}:${s.serverPort}/api/course/routes'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({_routeCls: _seq.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList()})); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('\u0414\u0438\u0441\u0442\u0430\u043d\u0446\u0438\u044f \u0441\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u0430'))); } catch (_) {} } @override Widget build(BuildContext context) { final s = widget.service; final mks = <Marker>[Marker(point: LatLng(s.lat, s.lon), width: 32, height: 32, child: const Icon(Icons.navigation, color: Colors.cyanAccent, size: 28))]; s.marks.forEach((k, m) { final c = k == 'start_pin' ? Colors.red : (k == 'finish_pin' ? Colors.blue : (k.contains('rc') ? Colors.lightBlueAccent : Colors.amber)); mks.add(Marker(point: LatLng((m['lat'] as num).toDouble(), (m['lon'] as num).toDouble()), width: 70, height: 42, child: GestureDetector(onTap: () => setState(() => _selMark = k), child: Column(children: [Icon(Icons.location_on, color: c, size: 24), Text(m['name'] ?? k, style: const TextStyle(fontSize: 9, backgroundColor: Colors.black87, color: Colors.white))])))); }); s.allBoats.values.forEach((b) { final t = b['telemetry'] ?? {}; if (t['lat'] != null) mks.add(Marker(point: LatLng((t['lat'] as num).toDouble(), (t['lon'] as num).toDouble()), width: 65, height: 32, child: Text('${b['sail_number']}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, backgroundColor: Colors.green, color: Colors.white)))); }); return Scaffold(backgroundColor: const Color(0xFF090D16), appBar: AppBar(backgroundColor: const Color(0xFF111827), title: Text('\u0421\u0443\u0434\u044c\u044f/\u0422\u0440\u0435\u043d\u0435\u0440 В· ${s.isConnected ? "\u041e\u041d\u041b\u0410\u0419\u041d" : "\u041e\u0424\u0424\u041b\u0410\u0419\u041d"}'), actions: [IconButton(icon: const Icon(Icons.my_location), onPressed: () => _mc.move(LatLng(s.lat, s.lon), 16))]), body: Column(children: [Expanded(flex: 5, child: FlutterMap(mapController: _mc, options: MapOptions(initialCenter: LatLng(s.lat, s.lon), initialZoom: 15, onTap: (_, pt) => _cmd('UPDATE_MARK', {'key': _selMark, 'lat': pt.latitude, 'lon': pt.longitude})), children: [TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'ru.parus.app'), MarkerLayer(markers: mks)])), Expanded(flex: 5, child: ListView(padding: const EdgeInsets.all(10), children: [Wrap(spacing: 6, children: s.marks.keys.map((k) => ChoiceChip(label: Text(s.marks[k]['name'] ?? k), selected: _selMark == k, onSelected: (_) => setState(() => _selMark = k))).toList()), const SizedBox(height: 6), Row(children: [ElevatedButton(onPressed: () => s.pingMark(_selMark), child: const Text('\u041f\u0438\u043d\u0433 GPS')), const SizedBox(width: 6), ElevatedButton(onPressed: () => _cfg({'add_mark': true}), child: const Text('+ \u0417\u043d\u0430\u043a')), const SizedBox(width: 6), ElevatedButton(onPressed: () { final ks = s.marks.keys.where((k) => k.startsWith('mark_')).toList(); if (ks.length > 1) _cfg({'del_mark': ks.last}); }, child: const Text('- \u0417\u043d\u0430\u043a'))]), const SizedBox(height: 8), Row(children: [DropdownButton<String>(value: _routeCls, items: ['ALL', ...TelemetryService.classSpecs.keys].map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(), onChanged: (v) => setState(() => _routeCls = v!)), const SizedBox(width: 6), Expanded(child: TextField(controller: _seq, decoration: const InputDecoration(isDense: true, labelText: '\u0414\u0438\u0441\u0442\u0430\u043d\u0446\u0438\u044f'))), IconButton(icon: const Icon(Icons.save, color: Colors.greenAccent), onPressed: _saveRoute)]), const SizedBox(height: 8), Row(children: [Expanded(child: ElevatedButton(onPressed: () => _cmd('START_TIMER', {'seconds': 300}), child: const Text('\u0421\u0442\u0430\u0440\u0442 5\u043c'))), const SizedBox(width: 4), Expanded(child: ElevatedButton(onPressed: () => _cmd('START_TIMER', {'seconds': 180}), child: const Text('\u0421\u0442\u0430\u0440\u0442 3\u043c'))), const SizedBox(width: 4), Expanded(child: ElevatedButton(onPressed: () => _cmd('REQUEST_ALL_TRACKS'), child: const Text('\u0422\u0440\u0435\u043a\u0438')))])]))])); } }
+﻿import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:speech_to_text/speech_to_text.dart';
+import '../services/telemetry_service.dart';
 
+class JudgeCoachScreen extends StatefulWidget {
+  final TelemetryService service;
+  const JudgeCoachScreen({super.key, required this.service});
+
+  @override
+  State<JudgeCoachScreen> createState() => _JudgeCoachScreenState();
+}
+
+class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
+  final MapController _mapCtrl = MapController();
+  final SpeechToText _speech = SpeechToText();
+  final TextEditingController _sailCtrl = TextEditingController();
+  final TextEditingController _noteCtrl = TextEditingController();
+
+  String _selectedMarkKey = 'rc_boat';
+  String _selectedFlag = 'RED_1';
+  String _selectedRule = 'Пр. 10';
+  String _voiceTranscript = '';
+  bool _isListening = false;
+  final List<String> _finishLog = [];
+  final List<List<double>> _boundaryPoints = [];
+  Timer? _tm;
+
+  @override
+  void initState() {
+    super.initState();
+    _tm = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tm?.cancel();
+    _sailCtrl.dispose();
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  String _roleTitle(String role) {
+    const map = {
+      'chief_judge': 'Главный судья (Председатель ГК)',
+      'course_setter': 'Установщик дистанции',
+      'start_judge': 'Стартовый судья',
+      'finish_judge': 'Судья на финише (Диктофон)',
+      'umpire': 'Ампайр (Umpire)',
+      'measurer': 'Меритель',
+      'shore_judge': 'Береговой судья (Безопасность)',
+    };
+    return map[role] ?? 'Судья / Тренер';
+  }
+
+  Future<void> _toggleVoiceDictation() async {
+    if (_isListening) {
+      await _speech.stop();
+      setState(() => _isListening = false);
+      return;
+    }
+    final avail = await _speech.initialize();
+    if (!avail) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Голосовой ввод недоступен на устройстве')),
+        );
+      }
+      return;
+    }
+    setState(() => _isListening = true);
+    await _speech.listen(
+      localeId: 'ru_RU',
+      onResult: (res) {
+        setState(() {
+          _voiceTranscript = res.recognizedWords;
+        });
+      },
+    );
+  }
+
+  void _recordFinishTap() {
+    final nowStr = TimeOfDay.now().format(context);
+    final sail = _sailCtrl.text.trim().toUpperCase();
+    final entry = '$nowStr — Парус ${sail.isEmpty ? '?' : sail} ${_voiceTranscript.isNotEmpty ? '($_voiceTranscript)' : ''}';
+    setState(() {
+      _finishLog.insert(0, entry);
+    });
+    widget.service.sendJudgeLog({
+      'sail_number': sail,
+      'finish_time': nowStr,
+      'transcript': _voiceTranscript,
+    });
+    _sailCtrl.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.service;
+    final r = s.role;
+
+    final markers = <Marker>[
+      Marker(
+        point: LatLng(s.lat, s.lon),
+        width: 34,
+        height: 34,
+        child: const Icon(Icons.navigation, color: Colors.cyanAccent, size: 28),
+      ),
+    ];
+    s.marks.forEach((k, m) {
+      final col = k == 'start_pin'
+          ? Colors.red
+          : (k == 'finish_pin' ? Colors.blue : (k.contains('rc') ? Colors.lightBlueAccent : Colors.amber));
+      markers.add(
+        Marker(
+          point: LatLng((m['lat'] as num).toDouble(), (m['lon'] as num).toDouble()),
+          width: 72,
+          height: 40,
+          child: Column(
+            children: [
+              Icon(Icons.location_on, color: col, size: 22),
+              Text(
+                m['name'] ?? k,
+                style: const TextStyle(fontSize: 9, backgroundColor: Colors.black87, color: Colors.white),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+    s.allBoats.forEach((_, b) {
+      final t = b['telemetry'] ?? {};
+      if (t['lat'] != null && t['lon'] != null) {
+        final ocs = (b['auto_ocs_flag'] ?? '').toString().isNotEmpty;
+        markers.add(
+          Marker(
+            point: LatLng((t['lat'] as num).toDouble(), (t['lon'] as num).toDouble()),
+            width: 68,
+            height: 28,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              decoration: BoxDecoration(
+                color: ocs ? Colors.red.shade800 : Colors.green.shade800,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text('${b['sail_number']}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+            ),
+          ),
+        );
+      }
+    });
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF090D16),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF111827),
+        title: Text('${_roleTitle(r)} · ${s.isConnected ? '4G OK' : 'ОФФЛАЙН'}'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.my_location),
+            onPressed: () => _mapCtrl.move(LatLng(s.lat, s.lon), 15.5),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          // Верхняя часть: Карта акватории (общая для всех судейских ролей)
+          Expanded(
+            flex: 4,
+            child: FlutterMap(
+              mapController: _mapCtrl,
+              options: MapOptions(initialCenter: LatLng(s.lat, s.lon), initialZoom: 15.0),
+              children: [
+                TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'ru.parus.app'),
+                MarkerLayer(markers: markers),
+              ],
+            ),
+          ),
+
+          // Нижняя часть: Специализированный пульт выбранной судейской роли
+          Expanded(
+            flex: 6,
+            child: ListView(
+              padding: const EdgeInsets.all(12),
+              children: [
+                if (r == 'chief_judge') ..._buildChiefJudgePanel(s),
+                if (r == 'course_setter') ..._buildCourseSetterPanel(s),
+                if (r == 'start_judge') ..._buildStartJudgePanel(s),
+                if (r == 'finish_judge') ..._buildFinishJudgePanel(),
+                if (r == 'umpire') ..._buildUmpirePanel(s),
+                if (r == 'measurer') ..._buildMeasurerPanel(s),
+                if (r == 'shore_judge') ..._buildShoreJudgePanel(s),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildChiefJudgePanel(TelemetryService s) {
+    final ocsBoats = s.allBoats.values.where((b) => (b['auto_ocs_flag'] ?? '').toString().isNotEmpty).toList();
+    return [
+      const Text('Контроль фальстартов (OCS / UFD / BFD)', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.amber)),
+      const SizedBox(height: 8),
+      if (ocsBoats.isEmpty)
+        const Text('Нарушений линии старта не зафиксировано.', style: TextStyle(color: Colors.white60))
+      else
+        ...ocsBoats.map((b) => Card(
+              color: Colors.red.shade900,
+              child: ListTile(
+                title: Text('${b['sail_number']} — ${b['auto_ocs_flag']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                trailing: ElevatedButton(
+                  onPressed: () => s.sendRaceCommand('CLEAR_OCS', {'boat_id': b['boat_id']}),
+                  child: const Text('Снять OCS'),
+                ),
+              ),
+            )),
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          Expanded(
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700),
+              onPressed: () => s.sendRaceCommand('REQUEST_ALL_TRACKS'),
+              child: const Text('Собрать треки флота'),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700),
+              onPressed: () => s.sendRaceCommand('GENERAL_RECALL'),
+              child: const Text('Общий отзыв'),
+            ),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  List<Widget> _buildCourseSetterPanel(TelemetryService s) {
+    return [
+      const Text('Установка буев по GPS катера («Пинг знака»)', style: TextStyle(fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 6,
+        children: s.marks.keys.map((k) {
+          return ChoiceChip(
+            label: Text(s.marks[k]['name'] ?? k),
+            selected: _selectedMarkKey == k,
+            onSelected: (_) => setState(() => _selectedMarkKey = k),
+          );
+        }).toList(),
+      ),
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          Expanded(
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.blue.shade700, padding: const EdgeInsets.symmetric(vertical: 14)),
+              onPressed: () => s.pingMark(_selectedMarkKey),
+              icon: const Icon(Icons.my_location),
+              label: Text('Пинг знака ($_selectedMarkKey)'),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () {
+                _boundaryPoints.add([s.lat, s.lon]);
+                setState(() {});
+              },
+              child: Text('+ Точка границы (${_boundaryPoints.length})'),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: ElevatedButton(
+              onPressed: () {
+                s.sendRaceCommand('SET_BOUNDARY', {'points': _boundaryPoints});
+                _boundaryPoints.clear();
+              },
+              child: const Text('Сохранить BOUNDARY'),
+            ),),
+],
+),
+];
+}
+List buildStartJudgePanel(TelemetryService s) {
+return [
+const Text('Стартовая процедура (ППГ Пр. 26 и Пр. 30)', style: TextStyle(fontWeight: FontWeight.bold)),
+const SizedBox(height: 8),
+Wrap(
+spacing: 6,
+children: ['P', 'I', 'Z', 'U', 'BLACK'].map((f) {
+return ChoiceChip(
+label: Text('Флаг $f'),
+selected: s.prepFlag == f,
+onSelected: () => setState(() => s.prepFlag = f),
+);
+}).toList(),
+),
+const SizedBox(height: 12),
+Row(
+children: [
+Expanded(
+child: ElevatedButton(
+style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700, padding: const EdgeInsets.symmetric(vertical: 16)),
+onPressed: () => s.sendRaceCommand('START_TIMER', {'seconds': 300, 'prep_flag': s.prepFlag}),
+child: const Text('СТАРТ 5 МИН', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+),
+),
+const SizedBox(width: 8),
+Expanded(
+child: ElevatedButton(
+style: ElevatedButton.styleFrom(backgroundColor: Colors.blue.shade700, padding: const EdgeInsets.symmetric(vertical: 16)),
+onPressed: () => s.sendRaceCommand('START_TIMER', {'seconds': 180, 'prep_flag': s.prepFlag}),
+child: const Text('СТАРТ 3 МИН', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+),
+),
+],
+),
+const SizedBox(height: 8),
+ElevatedButton(
+style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700),
+onPressed: () => s.sendRaceCommand('GENERAL_RECALL'),
+child: const Text('ОБЩИЙ ОТЗЫВ (Первый заменитель)'),
+),
+];
+}
+List _buildFinishJudgePanel() {
+return [
+const Text('Финишный протокол и Офлайн-диктофон', style: TextStyle(fontWeight: FontWeight.bold)),
+const SizedBox(height: 8),
+Row(
+children: [
+Expanded(
+child: TextField(
+controller: _sailCtrl,
+decoration: const InputDecoration(labelText: 'Номер паруса', border: OutlineInputBorder(), isDense: true),
+),
+),
+const SizedBox(width: 8),
+ElevatedButton.icon(
+style: ElevatedButton.styleFrom(backgroundColor: _isListening ? Colors.red : Colors.teal),
+onPressed: _toggleVoiceDictation,
+icon: Icon(_isListening ? Icons.mic_off : Icons.mic),
+label: Text(_isListening ? 'Стоп' : 'Голос'),
+),
+],
+),
+if (_voiceTranscript.isNotEmpty)
+Padding(
+padding: const EdgeInsets.only(top: 6),
+child: Text('Распознано: $_voiceTranscript', style: const TextStyle(color: Colors.cyanAccent)),
+),
+const SizedBox(height: 8),
+ElevatedButton(
+style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700, padding: const EdgeInsets.symmetric(vertical: 14)),
+onPressed: _recordFinishTap,
+child: const Text('ЗАФИКСИРОВАТЬ ФИНИШ (СЕЙЧАС)', style: TextStyle(fontWeight: FontWeight.bold)),
+),
+const SizedBox(height: 8),
+..._finishLog.map((item) => Text(item, style: const TextStyle(fontSize: 12, color: Colors.white70))),
+];
+}
+List _buildUmpirePanel(TelemetryService s) {
+return [
+const Text('Пульт решений Ампайра (с привязкой к GPS)', style: TextStyle(fontWeight: FontWeight.bold)),
+const SizedBox(height: 8),
+TextField(
+controller: _sailCtrl,
+decoration: const InputDecoration(labelText: 'Номер паруса (напр. RUS 101)', border: OutlineInputBorder(), isDense: true),
+),
+const SizedBox(height: 8),
+Wrap(
+spacing: 6,
+children: [
+ChoiceChip(label: const Text('Красный (1 оборот)'), selected: selectedFlag == 'RED_1', onSelected: () => setState(() => _selectedFlag = 'RED_1')),
+ChoiceChip(label: const Text('Красный (2 оборота)'), selected: selectedFlag == 'RED_2', onSelected: () => setState(() => _selectedFlag = 'RED_2')),
+ChoiceChip(label: const Text('Желтый (Пр. 42)'), selected: selectedFlag == 'YELLOW', onSelected: () => setState(() => _selectedFlag = 'YELLOW')),
+ChoiceChip(label: const Text('Зелено-белый (ОК)'), selected: selectedFlag == 'GREEN_WHITE', onSelected: () => setState(() => _selectedFlag = 'GREEN_WHITE')),
+ChoiceChip(label: const Text('Синий флаг'), selected: selectedFlag == 'BLUE', onSelected: () => setState(() => _selectedFlag = 'BLUE')),
+],
+),
+const SizedBox(height: 8),
+TextField(
+controller: _noteCtrl,
+decoration: const InputDecoration(labelText: 'Пункт ППГ / Комментарий', border: OutlineInputBorder(), isDense: true),
+),
+const SizedBox(height: 8),
+ElevatedButton(
+style: ElevatedButton.styleFrom(backgroundColor: Colors.amber.shade800),
+onPressed: () {
+final turns = _selectedFlag == 'RED_1' ? 1 : (_selectedFlag == 'RED_2' ? 2 : 0);
+s.sendRaceCommand('UMPIRE_DECISION', {
+'sail_number': _sailCtrl.text.trim().toUpperCase(),
+'flag': _selectedFlag,
+'turns': turns,
+'rule': _selectedRule,
+'note': _noteCtrl.text.trim(),
+'lat': s.lat,
+'lon': s.lon,
+});
+_sailCtrl.clear();
+},
+child: const Text('Отправить решение ампайра в эфир'),
+),
+];
+}
+List _buildMeasurerPanel(TelemetryService s) {
+return [
+const Text('Чек-лист Мерителя (Контрольный и внезапный обмер)', style: TextStyle(fontWeight: FontWeight.bold)),
+const SizedBox(height: 8),
+TextField(
+controller: _sailCtrl,
+decoration: const InputDecoration(labelText: 'Номер паруса', border: OutlineInputBorder(), isDense: true),
+),
+const SizedBox(height: 8),
+TextField(
+controller: _noteCtrl,
+decoration: const InputDecoration(labelText: 'Замечания (вес корпуса, плавучесть, паруса, ORC)', border: OutlineInputBorder(), isDense: true),
+),
+const SizedBox(height: 8),
+Row(
+children: [
+Expanded(
+child: ElevatedButton(
+style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700),
+onPressed: () => s.sendJudgeLog({'sail_number': _sailCtrl.text, 'measured_ok': true, 'notes': _noteCtrl.text}),
+child: const Text('Обмер пройден (ОК)'),
+),
+),
+const SizedBox(width: 8),
+Expanded(
+child: ElevatedButton(
+style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700),
+onPressed: () => s.sendJudgeLog({'sail_number': _sailCtrl.text, 'measured_ok': false, 'notes': _noteCtrl.text}),
+child: const Text('Нарушение обмера'),
+),
+),
+],
+),
+];
+}
+List _buildShoreJudgePanel(TelemetryService s) {
+return [
+const Text('Журнал Берегового судьи (Выход на воду / На берегу)', style: TextStyle(fontWeight: FontWeight.bold)),
+const SizedBox(height: 8),
+TextField(
+controller: _sailCtrl,
+decoration: const InputDecoration(labelText: 'Номер паруса', border: OutlineInputBorder(), isDense: true),
+),
+const SizedBox(height: 8),
+Row(
+children: [
+Expanded(
+child: ElevatedButton(
+style: ElevatedButton.styleFrom(backgroundColor: Colors.blue.shade700),
+onPressed: () => s.sendJudgeLog({'sail_number': _sailCtrl.text, 'shore_state': 'ON_WATER'}),
+child: const Text('Вышел на воду'),
+),
+),
+const SizedBox(width: 8),
+Expanded(
+child: ElevatedButton(
+style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700),
+onPressed: () => s.sendJudgeLog({'sail_number': _sailCtrl.text, 'shore_state': 'ASHORE'}),
+child: const Text('Вернулся на берег'),
+),
+),
+],
+),
+];
+}
+}

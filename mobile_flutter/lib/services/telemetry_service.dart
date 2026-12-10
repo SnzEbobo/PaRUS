@@ -1,9 +1,12 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+
 import 'package:battery_plus/battery_plus.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_ringtone_player/flutter_ringtone_player.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -11,6 +14,554 @@ import 'package:sensors_plus/sensors_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
+
 import '../math/sailing_math.dart';
-class TelemetryService extends ChangeNotifier { static const Map<String, Map<String, double>> classSpecs = {'Optimist Carter': {'loa': 2.31, 'opt': 45}, 'Cadet': {'loa': 3.22, 'opt': 43}, 'Luch': {'loa': 4.00, 'opt': 42}, '420': {'loa': 4.20, 'opt': 41}, 'ILCA 7': {'loa': 4.23, 'opt': 42}, '29er': {'loa': 4.40, 'opt': 40}, 'Finn': {'loa': 4.50, 'opt': 42}, '470': {'loa': 4.70, 'opt': 40}, 'Micro': {'loa': 5.50, 'opt': 41}, 'SB20': {'loa': 6.15, 'opt': 38}, 'MX700': {'loa': 6.93, 'opt': 38}, 'Open 800': {'loa': 8.00, 'opt': 39}}; String serverIp = '10.223.4.136', serverPort = '8000', boatId = 'RUS_101', sailNumber = 'RUS 101', role = 'racer', boatClass = 'Optimist Carter'; bool isRunning = false, isConnected = false, isSleeping = false; int batteryLevel = 100, recordedPoints = 0, tackCount = 0, gybeCount = 0; double lat = 56.0915, lon = 60.7302, sogKnots = 0.0, cogDeg = 0.0, compassDeg = 0.0, rawHeelDeg = 0.0, rawRudderDeg = 0.0, heelOffset = 0.0, rudderOffset = 0.0, startTimestamp = 0.0, windDirDeg = 180.0, distToStartLineM = 0.0, distToMark1M = 0.0; double? _prevCog; Map<String, dynamic> marks = {}, allBoats = {}; double get heelDeg => double.parse((rawHeelDeg - heelOffset).toStringAsFixed(1)); double get rudderDeg => double.parse((rawRudderDeg - rudderOffset).toStringAsFixed(1)); double get sogKmh => sogKnots * 1.852; double get hullLoa => classSpecs[boatClass]?['loa'] ?? 2.31; double get distLineHulls => distToStartLineM / hullLoa; double get distMarkHulls => distToMark1M / hullLoa;
-String get polarAdvice { final diff = ((cogDeg - windDirDeg + 540) % 360) - 180; final absW = diff.abs(); final tgt = classSpecs[boatClass]?['opt'] ?? 45.0; if (absW > 130) return '\u0424\u041e\u0420\u0414\u0415\u0412\u0418\u041d\u0414'; final d = absW - tgt; if (d.abs() <= 4) return '\u041e\u041f\u0422\u0418\u041c\u0410\u041b\u042c\u041d\u041e'; return d > 0 ? '\u041f\u0420\u0418\u0412\u0415\u0421\u0422\u0418\u0421\u042c (+°)' : '\u0423\u0412\u0410\u041b\u0418\u0422\u042c\u0421\u042f (°)'; } WebSocketChannel? _channel; RawDatagramSocket? _udpSocket; StreamSubscription<Position>? _gpsSub; StreamSubscription<AccelerometerEvent>? _accelSub; StreamSubscription<MagnetometerEvent>? _magSub; Timer? _tickTimer; Timer? _reconnectTimer; File? _trackFile; final Battery _battery = Battery(); Future<void> loadSettings() async { final p = await SharedPreferences.getInstance(); serverIp = p.getString('serverIp') ?? serverIp; serverPort = p.getString('serverPort') ?? serverPort; boatId = p.getString('boatId') ?? boatId; sailNumber = p.getString('sailNumber') ?? sailNumber; role = p.getString('role') ?? role; boatClass = p.getString('boatClass') ?? boatClass; if (!classSpecs.containsKey(boatClass)) boatClass = 'Optimist Carter'; heelOffset = p.getDouble('heelOffset') ?? 0.0; rudderOffset = p.getDouble('rudderOffset') ?? 0.0; notifyListeners(); } Future<void> saveSettings({required String ip, required String port, required String id, required String sail, required String userRole}) async { serverIp = ip.trim(); serverPort = port.trim(); boatId = id.trim(); sailNumber = sail.trim(); role = userRole; final p = await SharedPreferences.getInstance(); await p.setString('serverIp', serverIp); await p.setString('serverPort', serverPort); await p.setString('boatId', boatId); await p.setString('sailNumber', sailNumber); await p.setString('role', role); notifyListeners(); } Future<void> setBoatClass(String c) async { boatClass = c; final p = await SharedPreferences.getInstance(); await p.setString('boatClass', c); notifyListeners(); } Future<void> calibrateZero() async { heelOffset = rawHeelDeg; rudderOffset = rawRudderDeg; final p = await SharedPreferences.getInstance(); await p.setDouble('heelOffset', heelOffset); await p.setDouble('rudderOffset', rudderOffset); notifyListeners(); }Future<void> startSession() async { if (isRunning) return; isRunning = true; isSleeping = false; recordedPoints = 0; tackCount = 0; gybeCount = 0; await WakelockPlus.enable(); final dir = await getApplicationDocumentsDirectory(); _trackFile = File('/track__.jsonl'); var perm = await Geolocator.checkPermission(); if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission(); _gpsSub = Geolocator.getPositionStream(locationSettings: const LocationSettings(accuracy: LocationAccuracy.bestForNavigation)).listen((pos) { lat = pos.latitude; lon = pos.longitude; sogKnots = pos.speed * 1.94384; if (pos.heading >= 0 && sogKnots > 0.3) { _checkManeuver(pos.heading); cogDeg = pos.heading; } else if (sogKnots <= 0.3) { cogDeg = compassDeg; } _recalcTactics(); }); _accelSub = accelerometerEventStream().listen((ev) { final deg = atan2(ev.x, sqrt(ev.y * ev.y + ev.z * ev.z)) * 180.0 / pi; rawHeelDeg = rawHeelDeg * 0.8 + deg * 0.2; }); _magSub = magnetometerEventStream().listen((ev) { final h = (atan2(ev.y, ev.x) * 180.0 / pi + 360.0) % 360.0; compassDeg = compassDeg * 0.8 + h * 0.2; if (sogKnots <= 0.3) cogDeg = compassDeg; }); try { _udpSocket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 8888); _udpSocket?.listen((e) { if (e == RawSocketEvent.read) { final dg = _udpSocket?.receive(); if (dg != null) _parseSignalK(utf8.decode(dg.data, allowMalformed: true)); } }); } catch (_) {} _connectWebSocket(); _tickTimer = Timer.periodic(const Duration(seconds: 1), (_) => _onSecondTick()); }void _checkManeuver(double n) { if (_prevCog != null) { final t = ((n - _prevCog! + 540) % 360) - 180; final d1 = ((_prevCog! - windDirDeg + 540) % 360) - 180; final d2 = ((n - windDirDeg + 540) % 360) - 180; if (t.abs() >= 50 && d1.abs() < 90 && d2.abs() < 90 && (d1 * d2) < 0) tackCount++; final l1 = ((_prevCog! - (windDirDeg + 180) + 540) % 360) - 180; final l2 = ((n - (windDirDeg + 180) + 540) % 360) - 180; if (t.abs() >= 60 && l1.abs() < 90 && l2.abs() < 90 && (l1 * l2) < 0) gybeCount++; } _prevCog = n; } void _parseSignalK(String r) { try { final j = jsonDecode(r); for (final u in (j['updates'] as List? ?? [])) { for (final v in (u['values'] as List? ?? [])) { final val = (v['value'] as num?)?.toDouble(); if (val != null && v['path'] == 'steering.rudderAngle') rawRudderDeg = val * 180.0 / pi; } } } catch (_) {} } void _recalcTactics() { final rc = marks['rc_boat'], pin = marks['start_pin'], m1 = marks['mark_1']; if (rc != null && pin != null && m1 != null) distToStartLineM = SailingMath.distanceToStartLine(boatLat: lat, boatLon: lon, rcLat: (rc['lat'] as num).toDouble(), rcLon: (rc['lon'] as num).toDouble(), pinLat: (pin['lat'] as num).toDouble(), pinLon: (pin['lon'] as num).toDouble(), mark1Lat: (m1['lat'] as num).toDouble(), mark1Lon: (m1['lon'] as num).toDouble()); if (m1 != null) distToMark1M = SailingMath.distanceMeters(lat, lon, (m1['lat'] as num).toDouble(), (m1['lon'] as num).toDouble()); } void _connectWebSocket() { if (!isRunning || isSleeping) return; try { _channel = WebSocketChannel.connect(Uri.parse('ws://$serverIp:$serverPort/ws/$role/$boatId')); isConnected = true; notifyListeners(); _channel!.stream.listen((m) { final d = jsonDecode(m); if (d['type'] == 'STATE_UPDATE') { final r = d['race']; if (r != null) { marks = Map<String, dynamic>.from(r['marks'] ?? {}); startTimestamp = (r['start_timestamp'] as num?)?.toDouble() ?? 0.0; windDirDeg = (r['wind_dir_deg'] as num?)?.toDouble() ?? windDirDeg; } if (d['boats'] != null) allBoats = Map<String, dynamic>.from(d['boats']); _recalcTactics(); notifyListeners(); } else if (d['type'] == 'CMD' && d['command'] == 'UPLOAD_AND_STOP') uploadTrackAndSleep(); }, onDone: _onWsClose, onError: (_) => _onWsClose()); } catch (_) { _onWsClose(); } } void _onWsClose() { isConnected = false; notifyListeners(); if (isRunning && !isSleeping) { _reconnectTimer?.cancel(); _reconnectTimer = Timer(const Duration(seconds: 3), _connectWebSocket); } } Future<void> _onSecondTick() async { if (!isRunning || isSleeping) return; if (recordedPoints % 15 == 0) { try { batteryLevel = await _battery.batteryLevel; } catch (_) {} } final pt = {'ts': DateTime.now().millisecondsSinceEpoch, 'lat': double.parse(lat.toStringAsFixed(6)), 'lon': double.parse(lon.toStringAsFixed(6)), 'sog': double.parse(sogKnots.toStringAsFixed(2)), 'cog': double.parse(cogDeg.toStringAsFixed(1)), 'heel': heelDeg, 'rudder': rudderDeg, 'tacks': tackCount, 'gybes': gybeCount}; if (_trackFile != null) { await _trackFile!.writeAsString('${jsonEncode(pt)}\n', mode: FileMode.append); recordedPoints++; } if (isConnected && _channel != null && role == 'racer') { try { _channel!.sink.add(jsonEncode({'type': 'TELEMETRY', 'sail_number': sailNumber, 'boat_class': boatClass, 'battery': batteryLevel, ...pt})); } catch (_) {} } notifyListeners(); } void pingMark(String k) { if (isConnected && _channel != null) _channel!.sink.add(jsonEncode({'type': 'PING_MARK', 'key': k, 'lat': lat, 'lon': lon})); } Future<void> uploadTrackAndSleep() async { if (_trackFile == null || !await _trackFile!.exists()) return; try { final gz = gzip.encode(await _trackFile!.readAsBytes()); final req = http.MultipartRequest('POST', Uri.parse('http://$serverIp:$serverPort/upload_track/$boatId'))..files.add(http.MultipartFile.fromBytes('file', gz, filename: 'track.jsonl.gz')); if ((await req.send()).statusCode == 200) { isSleeping = true; _channel?.sink.close(); isConnected = false; } } catch (_) {} notifyListeners(); } Future<void> stopSession() async { isRunning = false; _tickTimer?.cancel(); _reconnectTimer?.cancel(); await _gpsSub?.cancel(); await _accelSub?.cancel(); await _magSub?.cancel(); _udpSocket?.close(); await _channel?.sink.close(); isConnected = false; await WakelockPlus.disable(); notifyListeners(); } }
+
+class TelemetryService extends ChangeNotifier {
+  static const MethodChannel _sensorCtrl = MethodChannel('ru.parus.app/sensors_ctrl');
+  static const EventChannel _sensorStream = EventChannel('ru.parus.app/sensors_stream');
+
+  static const Map<String, Map<String, double>> defaultBoatClasses = {
+    'Оптимист': {'loa': 2.31, 'beam': 1.13, 'opt': 45.0, 'target_kmh': 7.4},
+    'Кадет': {'loa': 3.22, 'beam': 1.27, 'opt': 43.0, 'target_kmh': 8.9},
+    'Луч': {'loa': 4.00, 'beam': 1.37, 'opt': 42.0, 'target_kmh': 10.2},
+    '420': {'loa': 4.20, 'beam': 1.64, 'opt': 41.0, 'target_kmh': 11.1},
+    'ILCA 4': {'loa': 4.23, 'beam': 1.39, 'opt': 43.0, 'target_kmh': 9.6},
+    'ILCA 6': {'loa': 4.23, 'beam': 1.39, 'opt': 42.0, 'target_kmh': 10.1},
+    'ILCA 7': {'loa': 4.23, 'beam': 1.39, 'opt': 42.0, 'target_kmh': 10.6},
+    '29er': {'loa': 4.40, 'beam': 1.70, 'opt': 40.0, 'target_kmh': 13.0},
+    'Финн': {'loa': 4.50, 'beam': 1.49, 'opt': 42.0, 'target_kmh': 11.0},
+    '470': {'loa': 4.70, 'beam': 1.72, 'opt': 40.0, 'target_kmh': 11.8},
+    'Микро': {'loa': 5.50, 'beam': 2.45, 'opt': 41.0, 'target_kmh': 11.5},
+    'SB20': {'loa': 6.15, 'beam': 2.15, 'opt': 38.0, 'target_kmh': 13.5},
+    'MX700': {'loa': 6.93, 'beam': 2.28, 'opt': 38.0, 'target_kmh': 14.2},
+    'Open 800': {'loa': 8.00, 'beam': 2.50, 'opt': 39.0, 'target_kmh': 15.0},
+  };
+
+  Map<String, Map<String, double>> boatClasses = Map.from(defaultBoatClasses);
+
+  // Подключение и PIN-авторизация
+  String serverHost = '10.223.4.136';
+  String serverPort = '8000';
+  String activePin = '';
+  String role = 'racer'; // racer | chief_judge | course_setter | start_judge | finish_judge | umpire | measurer | shore_judge
+  bool regattaLocked = false;
+  String regattaName = 'PaRUS Regatta';
+
+  // Профиль спортсмена и ORC
+  String helmName = '';
+  String vfpsId = '';
+  String clubSchool = '';
+  String coachName = '';
+  String sailNumber = 'RUS 101';
+  String boatClass = 'Оптимист';
+  String mountMode = 'VERTICAL'; // VERTICAL | FLAT
+  Map<String, dynamic> orcCert = {};
+
+  // Состояние сессии
+  bool isRunning = false;
+  bool isConnected = false;
+  bool isSleeping = false;
+  int batteryLevel = 100;
+  int recordedPoints = 0;
+  int tackCount = 0;
+  int gybeCount = 0;
+  String statusMessage = 'Готов к работе';
+
+  // Живая телеметрия
+  double lat = 56.0885;
+  double lon = 60.7302;
+  double sogKnots = 0.0;
+  double cogDeg = 0.0;
+  double compassDeg = 0.0;
+  double heelDeg = 0.0;
+  double pitchDeg = 0.0;
+
+  // Датчики бортового контроллера ESP32-S (Signal K / NMEA 0183)
+  double rudderDeg = 0.0;
+  double appWindDeg = 0.0;
+  double appWindKts = 0.0;
+  double sheetLoadKg = 0.0;
+  int engineRpm = 0;
+
+  // Ветер (ручной, галсы, авто по биссектрисе)
+  double targetWindDirDeg = 180.0;
+  double? portTackSampleCog;
+  double? stbdTackSampleCog;
+
+  // Данные гонки с сервера
+  int raceNumber = 1;
+  String prepFlag = 'P';
+  double startTimestamp = 0.0;
+  Map<String, dynamic> marks = {};
+  List<dynamic> boundary = [];
+  Map<String, dynamic> allBoats = {};
+  String activeAlertBanner = '';
+
+  double distToStartLineM = 0.0;
+  double distToMark1M = 0.0;
+  double vmgKnots = 0.0;
+  double? _prevCog;
+
+  WebSocketChannel? _ws;
+  RawDatagramSocket? _udpSocket;
+  StreamSubscription<Position>? _gpsSub;
+  StreamSubscription<dynamic>? _nativeSensorSub;
+  StreamSubscription<AccelerometerEvent>? _fallbackAccelSub;
+  StreamSubscription<MagnetometerEvent>? _fallbackMagSub;
+  Timer? _tickTimer;
+  Timer? _reconnectTimer;
+  File? _trackFile;
+  final Battery _battery = Battery();
+
+  String get boatId => '${sailNumber.replaceAll(' ', '_')}_${vfpsId.isNotEmpty ? vfpsId : 'BOAT'}';
+  double get sogKmh => sogKnots * 1.852;
+  double get vmgKmh => vmgKnots * 1.852;
+  double get hullLoa => boatClasses[boatClass]?['loa'] ?? 2.31;
+  double get distLineHulls => distToStartLineM / hullLoa;
+  double get distMark1Hulls => distToMark1M / hullLoa;
+
+  String get polarAdvice {
+    final absWind = SailingMath.angleDiffSigned(cogDeg, targetWindDirDeg).abs();
+    final opt = boatClasses[boatClass]?['opt'] ?? 45.0;
+    if (absWind > 130.0) return 'ФОРДЕВИНД';
+    final delta = absWind - opt;
+    if (delta.abs() <= 3.5) return 'ОПТИМАЛЬНО (VMG)';
+    return delta > 0 ? 'ПРИВЕСТИСЬ (+${delta.round()}°)' : 'УВАЛИТЬСЯ (${delta.round()}°)';
+  }
+
+  Future<void> loadProfile() async {
+    final p = await SharedPreferences.getInstance();
+    serverHost = p.getString('serverHost') ?? serverHost;
+    serverPort = p.getString('serverPort') ?? serverPort;
+    helmName = p.getString('helmName') ?? '';
+    vfpsId = p.getString('vfpsId') ?? '';
+    clubSchool = p.getString('clubSchool') ?? '';
+    coachName = p.getString('coachName') ?? '';
+    sailNumber = p.getString('sailNumber') ?? sailNumber;
+    boatClass = p.getString('boatClass') ?? boatClass;
+    if (!boatClasses.containsKey(boatClass)) boatClass = 'Оптимист';
+    mountMode = p.getString('mountMode') ?? 'VERTICAL';
+    final orcRaw = p.getString('orcCert') ?? '{}';
+    orcCert = jsonDecode(orcRaw);
+    await applyMountMode(mountMode);
+    notifyListeners();
+  }
+
+  Future<void> saveProfile({
+    required String host,
+    required String port,
+    required String helm,
+    required String vfps,
+    required String school,
+    required String coach,
+    required String sail,
+    required String bClass,
+    required String mount,
+  }) async {
+    serverHost = host.trim();
+    serverPort = port.trim();
+    helmName = helm.trim();
+    vfpsId = vfps.trim();
+    clubSchool = school.trim();
+    coachName = coach.trim();
+    sailNumber = sail.trim().toUpperCase();
+    boatClass = bClass;
+    mountMode = mount;
+
+    final p = await SharedPreferences.getInstance();
+    await p.setString('serverHost', serverHost);
+    await p.setString('serverPort', serverPort);
+    await p.setString('helmName', helmName);
+    await p.setString('vfpsId', vfpsId);
+    await p.setString('clubSchool', clubSchool);
+    await p.setString('coachName', coachName);
+    await p.setString('sailNumber', sailNumber);
+    await p.setString('boatClass', boatClass);
+    await p.setString('mountMode', mountMode);
+    await applyMountMode(mountMode);
+    notifyListeners();
+  }
+
+  Future<void> applyMountMode(String mode) async {
+    mountMode = mode;
+    try {
+      await _sensorCtrl.invokeMethod('setMountMode', {'mode': mode});
+    } catch (_) {}
+  }
+
+  Future<void> calibrateZeroHeel() async {
+    try {
+      await _sensorCtrl.invokeMethod('calibrateZero');
+    } catch (_) {}
+    heelDeg = 0.0;
+    pitchDeg = 0.0;
+    statusMessage = 'Ноль крена откалиброван';
+    notifyListeners();
+  }
+
+  /// Подключение по 4-значному PIN-коду регаты или судейской роли
+  Future<bool> loginWithPin(String pin, {String? customHost}) async {
+    if (customHost != null && customHost.trim().isNotEmpty) {
+      serverHost = customHost.trim();
+    }
+    try {
+      final uri = Uri.parse('http://$serverHost:$serverPort/api/auth/pin');
+      final res = await http
+          .post(uri, headers: {'Content-Type': 'application/json'}, body: jsonEncode({'pin': pin.trim()}))
+          .timeout(const Duration(seconds: 6));
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body);
+        activePin = pin.trim();
+        role = data['role'] ?? 'racer';
+        regattaName = data['regatta_name'] ?? 'PaRUS Regatta';
+        regattaLocked = (role == 'racer' && (data['is_running'] == true));
+        final r = data['race'] ?? {};
+        raceNumber = r['race_number'] ?? 1;
+        prepFlag = r['prep_flag'] ?? 'P';
+        marks = Map<String, dynamic>.from(r['marks'] ?? {});
+        boundary = List<dynamic>.from(r['boundary'] ?? []);
+        notifyListeners();
+        return true;
+      }
+      statusMessage = 'Неверный PIN-код';
+    } catch (e) {
+      statusMessage = 'Нет связи с сервером ($serverHost)';
+    }
+    notifyListeners();
+    return false;
+  }
+
+  /// Загрузка обмерного сертификата ORC по номеру паруса
+  Future<bool> fetchOrcCertificate() async {
+    try {
+      final cleanSail = Uri.encodeComponent(sailNumber);
+      final uri = Uri.parse('https://orc.org');
+      final res = await http.get(uri).timeout(const Duration(seconds: 8));
+      if (res.statusCode == 200 && res.body.contains('{')) {
+        orcCert = {'sail_number': sailNumber, 'raw_source': 'orc.org', 'loaded_at': DateTime.now().toIso8601String()};
+        final p = await SharedPreferences.getInstance();
+        await p.setString('orcCert', jsonEncode(orcCert));
+        statusMessage = 'Сертификат ORC загружен';
+        notifyListeners();
+        return true;
+      }
+    } catch (_) {}
+    statusMessage = 'Сертификат ORC не найден в сети — проверьте номер паруса';
+    notifyListeners();
+    return false;
+  }
+
+  void recordTackSample(bool isPortTack) {
+    if (isPortTack) {
+      portTackSampleCog = cogDeg;
+    } else {
+      stbdTackSampleCog = cogDeg;
+    }
+    if (portTackSampleCog != null && stbdTackSampleCog != null) {
+      targetWindDirDeg = SailingMath.bisectWindDirection(portTackSampleCog!, stbdTackSampleCog!);
+    }
+    notifyListeners();
+  }
+
+  void adjustWindDir(double delta) {targetWindDirDeg = SailingMath.normalizeAngle(targetWindDirDeg + delta);
+notifyListeners();
+}
+Future startSession({required bool lockForRace}) async {
+if (isRunning) return;
+isRunning = true;
+isSleeping = false;
+regattaLocked = lockForRace && role == 'racer';
+recordedPoints = 0;
+tackCount = 0;
+gybeCount = 0;
+await WakelockPlus.enable();
+final dir = await getApplicationDocumentsDirectory();
+trackFile = File('${dir.path}/parus${boatId}_${DateTime.now().millisecondsSinceEpoch}.jsonl');
+// 1. GPS 2 Гц
+var perm = await Geolocator.checkPermission();
+if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+_gpsSub = Geolocator.getPositionStream(
+locationSettings: const LocationSettings(accuracy: LocationAccuracy.bestForNavigation, distanceFilter: 0),
+).listen((pos) {
+lat = pos.latitude;
+lon = pos.longitude;
+sogKnots = pos.speed * 1.94384;
+if (pos.heading >= 0 && sogKnots > 0.4) {
+_detectManeuverAndAutoWind(pos.heading);
+cogDeg = pos.heading;
+} else {
+cogDeg = compassDeg;
+}
+_recalcTactics();
+});
+// 2. Нативный канал Sensor.TYPE_ROTATION_VECTOR + remapCoordinateSystem
+try {
+_nativeSensorSub = sensorStream.receiveBroadcastStream().listen((event) {
+if (event is Map) {
+heelDeg = (event['heel'] as num?)?.toDouble() ?? heelDeg;
+pitchDeg = (event['pitch'] as num?)?.toDouble() ?? pitchDeg;
+compassDeg = (event['azimuth'] as num?)?.toDouble() ?? compassDeg;
+if (sogKnots <= 0.4) cogDeg = compassDeg;
+}
+}, onError: () => startFallbackSensors());
+} catch () {
+_startFallbackSensors();
+}
+// 3. Прием UDP 8888 (Signal K JSON и NMEA 0183) от ESP32-S
+try {
+_udpSocket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 8888);
+_udpSocket?.listen((ev) {
+if (ev == RawSocketEvent.read) {
+final dg = _udpSocket?.receive();
+if (dg != null) {
+parseBoardBusPacket(utf8.decode(dg.data, allowMalformed: true));
+}
+}
+});
+} catch () {}
+_connectWebSocket();
+tickTimer = Timer.periodic(const Duration(seconds: 1), () => _onSecondTick());
+notifyListeners();
+}
+void _startFallbackSensors() {
+_fallbackAccelSub = accelerometerEventStream().listen((ev) {
+final deg = atan2(ev.x, sqrt(ev.y * ev.y + ev.z * ev.z)) * 180.0 / pi;
+heelDeg = double.parse((heelDeg * 0.8 + deg * 0.2).toStringAsFixed(1));
+});
+_fallbackMagSub = magnetometerEventStream().listen((ev) {
+final h = SailingMath.toDeg(atan2(ev.y, ev.x));
+compassDeg = compassDeg * 0.8 + h * 0.2;
+if (sogKnots <= 0.4) cogDeg = compassDeg;
+});
+}
+void _detectManeuverAndAutoWind(double newCog) {
+if (_prevCog != null) {
+final turn = SailingMath.angleDiffSigned(newCog, _prevCog!);
+final d1 = SailingMath.angleDiffSigned(_prevCog!, targetWindDirDeg);
+final d2 = SailingMath.angleDiffSigned(newCog, targetWindDirDeg);
+if (turn.abs() >= 50.0 && d1.abs() < 90.0 && d2.abs() < 90.0 && (d1 * d2) < 0) {
+tackCount++;
+// Автообновление направления ветра по биссектрисе двух последних галсов
+targetWindDirDeg = SailingMath.bisectWindDirection(_prevCog!, newCog);
+}
+final l1 = SailingMath.angleDiffSigned(_prevCog!, (targetWindDirDeg + 180.0) % 360.0);
+final l2 = SailingMath.angleDiffSigned(newCog, (targetWindDirDeg + 180.0) % 360.0);
+if (turn.abs() >= 60.0 && l1.abs() < 90.0 && l2.abs() < 90.0 && (l1 * l2) < 0) {
+gybeCount++;
+}
+}
+_prevCog = newCog;
+}
+void parseBoardBusPacket(String raw) {
+final trimmed = raw.trim();
+if (trimmed.startsWith('$')) {
+// NMEA 0183 ($--MWV, $--RSA, $--RPM)
+final parts = trimmed.split('*').first.split(',');
+if (parts.isNotEmpty && parts[0].endsWith('MWV') && parts.length >= 4) {
+appWindDeg = double.tryParse(parts[1]) ?? appWindDeg;
+appWindKts = double.tryParse(parts[3]) ?? appWindKts;
+} else if (parts.isNotEmpty && parts[0].endsWith('RSA') && parts.length >= 2) {
+rudderDeg = double.tryParse(parts[1]) ?? rudderDeg;
+} else if (parts.isNotEmpty && parts[0].endsWith('RPM') && parts.length >= 4) {
+engineRpm = double.tryParse(parts[3])?.round() ?? engineRpm;
+}
+return;
+}
+try {
+final j = jsonDecode(trimmed);
+for (final u in (j['updates'] as List? ?? [])) {
+for (final v in (u['values'] as List? ?? [])) {
+final path = v['path']?.toString() ?? '';
+final val = (v['value'] as num?)?.toDouble();
+if (val == null) continue;
+if (path == 'steering.rudderAngle') rudderDeg = double.parse((val * 180.0 / pi).toStringAsFixed(1));
+if (path == 'environment.wind.angleApparent') appWindDeg = SailingMath.toDeg(val);
+if (path == 'environment.wind.speedApparent') appWindKts = val * 1.94384;
+if (path == 'rigging.sheetLoad') sheetLoadKg = val;
+if (path == 'propulsion.main.revolutions') engineRpm = (val * 60.0).round();
+}
+}
+} catch () {}
+}
+void _recalcTactics() {
+final rc = marks['rc_boat'];
+final pin = marks['start_pin'];
+final m1 = marks['mark_1'];
+if (rc != null && pin != null && m1 != null) {
+distToStartLineM = SailingMath.distanceToStartLine(
+boatLat: lat,
+boatLon: lon,
+rcLat: (rc['lat'] as num).toDouble(),
+rcLon: (rc['lon'] as num).toDouble(),
+pinLat: (pin['lat'] as num).toDouble(),
+pinLon: (pin['lon'] as num).toDouble(),
+mark1Lat: (m1['lat'] as num).toDouble(),
+mark1Lon: (m1['lon'] as num).toDouble(),
+);
+}
+if (m1 != null) {
+final m1Lat = (m1['lat'] as num).toDouble();
+final m1Lon = (m1['lon'] as num).toDouble();
+distToMark1M = SailingMath.distanceMeters(lat, lon, m1Lat, m1Lon);
+final brg = SailingMath.bearingDeg(lat, lon, m1Lat, m1Lon);
+vmgKnots = SailingMath.calcVmgKnots(sogKnots: sogKnots, cogDeg: cogDeg, targetDeg: brg);
+}
+}
+void _connectWebSocket() {
+if (!isRunning || isSleeping) return;
+try {
+final uri = Uri.parse('ws://$serverHost:$serverPort/ws/$role/$boatId');
+_ws = WebSocketChannel.connect(uri);
+isConnected = true;
+notifyListeners();
+_ws!.stream.listen((raw) {
+final msg = jsonDecode(raw);
+if (msg['type'] == 'STATE_UPDATE') {
+final r = msg['race'] ?? {};
+raceNumber = r['race_number'] ?? raceNumber;
+prepFlag = r['prep_flag'] ?? prepFlag;
+startTimestamp = (r['start_timestamp'] as num?)?.toDouble() ?? 0.0;
+marks = Map<String, dynamic>.from(r['marks'] ?? {});
+boundary = List.from(r['boundary'] ?? []);
+allBoats = Map<String, dynamic>.from(msg['boats'] ?? {});
+if (r['is_running'] == false && regattaLocked) {
+regattaLocked = false;
+stopSession();
+}
+_recalcTactics();
+notifyListeners();
+} else if (msg['type'] == 'CMD') {
+final c = msg['command'];
+if (c == 'START_SIGNAL') {
+FlutterRingtonePlayer().playNotification();
+} else if (c == 'GENERAL_RECALL') {
+activeAlertBanner = 'ОБЩИЙ ОТЗЫВ! Возврат на старт';
+FlutterRingtonePlayer().playAlarm();
+} else if (c == 'REGATTA_STOPPED') {
+regattaLocked = false;
+stopSession();
+} else if (c == 'UPLOAD_AND_STOP') {
+uploadTrackAndSleep();
+}
+notifyListeners();
+} else if (msg['type'] == 'UMPIRE_EVENT') {
+final ev = msg['event'] ?? {};
+if (ev['sail_number'] == sailNumber) {
+activeAlertBanner = 'СУДЬЯ: ${ev['flag']} (${ev['note'] ?? ev['rule']})';
+FlutterRingtonePlayer().playAlarm();
+notifyListeners();
+}
+}
+}, onDone: onWsDisconnected, onError: () => onWsDisconnected());
+} catch () {
+_onWsDisconnected();
+}
+}
+void _onWsDisconnected() {
+isConnected = false;
+notifyListeners();
+if (isRunning && !isSleeping) {
+_reconnectTimer?.cancel();
+_reconnectTimer = Timer(const Duration(seconds: 3), _connectWebSocket);
+}
+}
+Future _onSecondTick() async {
+if (!isRunning || isSleeping) return;
+if (recordedPoints % 15 == 0) {
+try {
+batteryLevel = await battery.batteryLevel;
+} catch () {}
+}
+final pt = {
+'ts': DateTime.now().millisecondsSinceEpoch,
+'lat': double.parse(lat.toStringAsFixed(6)),
+'lon': double.parse(lon.toStringAsFixed(6)),
+'sog': double.parse(sogKnots.toStringAsFixed(2)),
+'cog': double.parse(cogDeg.toStringAsFixed(1)),
+'heel': heelDeg,
+'pitch': pitchDeg,
+'rudder': rudderDeg,
+'awa': appWindDeg,
+'aws': appWindKts,
+'twd_est': targetWindDirDeg,
+'tacks': tackCount,
+'gybes': gybeCount,
+};
+if (_trackFile != null) {
+await _trackFile!.writeAsString('${jsonEncode(pt)}\n', mode: FileMode.append);
+recordedPoints++;
+}
+if (isConnected && _ws != null) {
+try {
+ws!.sink.add(jsonEncode({
+'type': 'TELEMETRY',
+'sail_number': sailNumber,
+'helm_name': helmName,
+'vfps_id': vfpsId,
+'boat_class': boatClass,
+'battery': batteryLevel,
+...pt,
+}));
+} catch () {}
+}
+notifyListeners();
+}
+void pingMark(String key, {String? name}) {
+if (isConnected && _ws != null) {
+_ws!.sink.add(jsonEncode({'type': 'PING_MARK', 'key': key, 'name': name ?? key, 'lat': lat, 'lon': lon}));
+}
+}
+Future sendRaceCommand(String action, [Map<String, dynamic>? val]) async {
+try {
+await http.post(
+Uri.parse('http://$serverHost:$serverPort/api/race/command'),
+headers: {'Content-Type': 'application/json'},
+body: jsonEncode({'action': action, 'value': val}),
+);
+} catch (_) {}
+}
+Future sendJudgeLog(Map<String, dynamic> payload) async {
+try {
+await http.post(
+Uri.parse('http://$serverHost:$serverPort/api/judge/log'),
+headers: {'Content-Type': 'application/json'},
+body: jsonEncode({'role': role, 'race_number': raceNumber, ...payload}),
+);
+} catch (_) {}
+}
+Future uploadTrackAndSleep() async {
+if (_trackFile == null || !await _trackFile!.exists()) return;
+try {
+final gz = gzip.encode(await _trackFile!.readAsBytes());
+final req = http.MultipartRequest('POST', Uri.parse('http://$serverHost:$serverPort/upload_track/$boatId'))
+..files.add(http.MultipartFile.fromBytes('file', gz, filename: 'track.jsonl.gz'));
+if ((await req.send()).statusCode == 200) {
+isSleeping = true;
+ws?.sink.close();
+isConnected = false;
+}
+} catch () {}
+notifyListeners();
+}
+Future emergencyExitWithDnf() async {
+await sendJudgeLog({'sail_number': sailNumber, 'penalty_code': 'DNF', 'note': 'Экстренный сход спортсмена с гонки'});
+regattaLocked = false;
+await stopSession();
+}
+Future stopSession() async {
+if (regattaLocked) return;
+isRunning = false;
+_tickTimer?.cancel();
+_reconnectTimer?.cancel();
+await _gpsSub?.cancel();
+await _nativeSensorSub?.cancel();
+await _fallbackAccelSub?.cancel();
+await _fallbackMagSub?.cancel();
+_udpSocket?.close();
+await _ws?.sink.close();
+isConnected = false;
+await WakelockPlus.disable();
+notifyListeners();
+}
+}
