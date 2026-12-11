@@ -103,7 +103,18 @@ def build_full_state() -> Dict[str, Any]:
     conn = get_db()
     st = conn.execute("SELECT * FROM regatta_state WHERE id = 1").fetchone()
     reg = conn.execute("SELECT * FROM regattas WHERE id = ?", (st["active_regatta_id"],)).fetchone()
+    conn.execute("""CREATE TABLE IF NOT EXISTS live_trail_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_id TEXT,
+        lat REAL,
+        lon REAL,
+        ts REAL
+    )""")
     t_rows = conn.execute("SELECT * FROM live_telemetry ORDER BY sail_number ASC").fetchall()
+    trails_map = dict()
+    h_rows = conn.execute("SELECT client_id, lat, lon FROM live_trail_history ORDER BY id ASC").fetchall()
+    for hr in h_rows:
+        trails_map.setdefault(hr["client_id"], list()).append([hr["lat"], hr["lon"]])
     conn.close()
 
     now = time.time()
@@ -151,6 +162,7 @@ def build_full_state() -> Dict[str, Any]:
         },
         "boats": boats,
         "judges": judges,
+        "trails": trails_map,
         }
 
 async def broadcast_loop() -> None:
@@ -224,8 +236,14 @@ async def api_start_regatta(payload: Optional[dict] = None):
 async def api_stop_regatta():
     conn = get_db()
     conn.execute("UPDATE regatta_state SET is_running = 0, race_status = 'FINISHED' WHERE id = 1")
+    conn.execute("DELETE FROM live_trail_history")
     conn.commit()
     conn.close()
+    for fn in os.listdir(TRACKS_DIR):
+        try:
+            os.remove(os.path.join(TRACKS_DIR, fn))
+        except Exception:
+            pass
     manager.dirty = True
     return {"status": "stopped"}
 
@@ -382,6 +400,7 @@ async def api_race_command(cmd: RaceCommand):
         ev = {"sail_number": sail, "flag": cmd.value.get("flag") or "RED_1", "turns": turns, "rule": cmd.value.get("rule") or "RRS", "note": cmd.value.get("note") or "", "ts": now}
         await manager.broadcast_all({"type": "UMPIRE_EVENT", "event": ev})
     elif cmd.action == "RESET_RACE":
+        conn.execute("DELETE FROM live_trail_history")
         conn.execute("UPDATE regatta_state SET race_status = 'PREPARATION', start_timestamp = 0 WHERE id = 1")
         conn.execute("UPDATE live_telemetry SET auto_ocs_flag = ''")
     conn.commit()
@@ -461,6 +480,9 @@ async def ws_endpoint(ws: WebSocket, role: str, client_id: str):
                     m1["lat"], m1["lon"]) > 0.3:
                         ocs_flag = "OCS"
                 conn.execute("INSERT OR REPLACE INTO live_telemetry (client_id, role, sail_number, helm_name, boat_class, battery, last_seen, auto_ocs_flag, telemetry_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (client_id, role, (data.get("sail_number") or client_id).upper(), data.get("helm_name") or "Спортсмен", data.get("boat_class") or "Оптимист", int(data.get("battery") or 100), time.time(), ocs_flag, json.dumps(data, ensure_ascii=False)))
+                if lat != 0.0 and lon != 0.0:
+                    conn.execute("INSERT INTO live_trail_history (client_id, lat, lon, ts) VALUES (?, ?, ?, ?)", (client_id, lat, lon, time.time()))
+                    conn.execute("DELETE FROM live_trail_history WHERE client_id = ? AND id NOT IN (SELECT id FROM live_trail_history WHERE client_id = ? ORDER BY id DESC LIMIT 300)", (client_id, client_id))
                 conn.commit()
                 conn.close()
                 manager.dirty = True

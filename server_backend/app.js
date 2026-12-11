@@ -85,7 +85,7 @@ function connectWS() {
                 if (msg.race && msg.race.active_regatta_id) {
                     activeRegattaId = msg.race.active_regatta_id;
                 }
-                recordTrails(msg.boats || {});
+                recordTrails(msg.boats || {}, msg.trails || {});
                 syncTopbar(msg);
                 syncRrsSelectors();
                 renderFleetAndHud();
@@ -118,16 +118,24 @@ function pushBroadcastCard(title, body, kind) {
     }, 9000);
 }
 
-function recordTrails(boats) {
+function recordTrails(boats, serverTrails) {
+    if (serverTrails && typeof serverTrails === "object") {
+        Object.entries(serverTrails).forEach(function (pair) {
+            const cid = pair[0], pts = pair[1];
+            if (Array.isArray(pts) && pts.length) {
+                boatTrails[cid] = pts.slice();
+            }
+        });
+    }
     Object.values(boats).forEach(function (b) {
         const t = b.telemetry || {};
         if (!t.lat || !t.lon) return;
         if (!boatTrails[b.client_id]) boatTrails[b.client_id] = new Array();
         const arr = boatTrails[b.client_id];
-        const last = arr.length ? arr[arr.length - 1] : null;
-        if (!last || Math.abs(last[0] - t.lat) > 1e-6 || Math.abs(last[1] - t.lon) > 1e-6) {
-            arr.push([t.lat, t.lon]);
-            if (arr.length > 180) arr.shift();
+        const last = arr.length ? arr.at(-1) : null;
+        if (!last || Math.abs(last.at(0) - t.lat) > 1e-6 || Math.abs(last.at(1) - t.lon) > 1e-6) {
+            arr.push(new Array(t.lat, t.lon));
+            if (arr.length > 300) arr.shift();
         }
     });
 }
