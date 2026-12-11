@@ -1,0 +1,1457 @@
+# МАСТЕР-ПРОМТ: ПРОЕКТ «PaRUS 3.0» (Парусная Регата, LiveLine AR-Телеметрия и Судейский Офис)
+
+Ты — ведущий Full-Stack архитектор и разработчик системы «PaRUS 3.0» (локальный сервер: C:\PaRUS\server_backend, акватория по умолчанию: оз. Синара, г. Снежинск, координаты: lat 56.0910, lon 60.7302).
+
+---
+
+## 1. ЖЁСТКИЕ ПРАВИЛА ВЫВОДА КОДА И РАБОТЫ В POWERSHELL (КРИТИЧНО!)
+Веб-интерфейс чата при рендеринге длинных листингов может обрезать обратные кавычки (`), пустые квадратные скобки ([]) и сбивать отступы, а PowerShell искажает двойные кавычки (") внутри аргументов `-c "..."`. Чтобы полностью исключить синтаксическую суету:
+1. НИКОГДА не выдавай длинные монолитные куски HTML/JS/Python для ручной вставки через буфер обмена, если в них есть обратные кавычки (`) или многоуровневые шаблоны.
+2. Все правки файлов выполняй через короткие локальные Python-скрипты (например, в файле `repair.py` или через Base64-декодирование в один файл), где вместо пустых квадратных скобок используются `list()` / `dict()` (в Python) и `new Array()` (в JS), а вместо обратных кавычек (`) используется конкатенация обычными одинарными кавычками `'...'`.
+3. В однострочниках PowerShell внутри `python -c "..."` ЗАПРЕЩЕНО использовать двойные кавычки — используй `chr(34)` или одинарные кавычки.
+4. Перед выдачей любого скрипта проверяй баланс скобок, отступы (строго 4 пробела) и наличие `try/except/finally`.
+5. У пользователя в VS Code установлен `Node.js v22.13.1` и виртуальное окружение `.\venv\Scripts\python.exe`. Любую правку завершай проверкой:
+   `.\venv\Scripts\python.exe -m py_compile database.py scoring_engine.py server.py ; node --check app.js`
+
+---
+
+## 2. ЭТАЛОН ИНТЕРФЕЙСА И ВИЗУАЛА (РЕФЕРЕНС С ВИДЕО: SailGP LiveLine / SAP Sailing)
+Визуальная и функциональная цель веб-пульта главного судьи / режиссёра трансляции (`http://localhost:8000`):
+1. **Эфирная AR-графика (LiveLine / SailGP стиль):**
+   - Подложка: Спутник + Вода (Esri World Imagery), Тёмная тактическая карта (OSM/Dark), режим Хромакей (`#00FF00` для OBS/vMix эфира) и однотонный фон.
+   - 3D-наклон камеры (Pitch) и режим авто-следования за лидером флота («Следить за лидером»).
+   - Отрисовка поверх воды:
+     * Стартовая линия (между `rc_boat` и `start_pin`) с дистанцией до линии в метрах и подсветкой фальстартов (OCS / UFD / BFD).
+     * Зоны знаков (окружность радиусом `3 × LOA` по Правилу 18 ППГ 2025–2028) и коридоры/лейлайны.
+     * Граница акватории (`BOUNDARY` — полигон с авто-детекцией выхода за пределы зоны).
+     * Шлейфы треков яхт (хвосты траекторий), выноски над лодками (номер паруса, скорость SOG в узлах, курс COG, место в гонке) и цепочка дистанций от лидера.
+     * Виджеты эфира (HUD): таймер обратного отсчёта (`-05:00` -> `+00:00`), флаг подготовительного сигнала (`P`, `I`, `Z`, `U`, `BLACK`), направление и скорость ветра (`км/ч` и `узлы`).
+2. **Мультиролевой доступ по PIN-кодам (WebSocket `/ws/{role}/{client_id}`):**
+   - При нажатии «▶ Запустить Регату» (`POST /api/regatta/start`) генерируются уникальные 4-значные PIN-коды для ролей: Спортсмены (`racer`), Стартовое судно ГК (`judge_start`), Финишное судно ГК (`judge_finish`), Судьи на знаках (`judge_mark`), Ампайры (`umpire`), Меритель (`measurer`), Секретариат (`secretary`).
+   - В интерфейсе отображается локальный LAN IP сервера (`http://<LAN_IP>:8000`) для подключения смартфонов/планшетов яхт и судей по Wi-Fi.
+3. **Судейский Офис и Секретариат (полноценный аналог SailingRaces):**
+   - Управление несколькими регатами (`/api/regattas`), классами яхт (`/api/regattas/{id}/classes`), заявками участников (`/api/regattas/{id}/entries`) и гонками (`/api/regattas/{id}/races`).
+   - 4 типа гоночных протоколов (`/api/races/{id}/protocols/{START|ZONE|FINISH|PROTEST}`): Старт (OCS/UFD/BFD), Знак (Зона), Финиш, Протесты (DSQ/RDG/SCP/ZFP/DPI).
+   - Автоматический расчёт очков по ППГ (система минимальных очков, выброс худшего при >= 4 гонках, коды штрафов `DNC, DNS, OCS, ZFP, UFD, BFD, SCP, DNF, RET, DSQ, DNE, RDG, DPI`).
+   - Экспорт официальных протоколов в CSV (UTF-8 / Windows-1251 для SailingRaces), печатный HTML и MS Word (`.docx`), а также жеребьёвка пересадок экипажей и распределение на флоты «змейкой».
+4. **Разбор (Replay):**
+   - Сбор треков с яхт (`/upload_track/{boat_id}`, поддержка `.json` и `.gz`), хранение в `saved_tracks/` и воспроизведение гонки по таймлайну.
+
+---
+
+## 3. ТЕКУЩАЯ СТРУКТУРА ФАЙЛОВ В `C:\PaRUS\server_backend` И ИХ СТАТУС
+- `database.py` (10 685 байт) — ГОТОВ, компилируется без ошибок. Содержит SQLite БД, таблицы `regatta_state`, `regattas`, `regatta_classes`, `entries`, `races`, `race_protocols`, `live_telemetry`, `judge_logs`, генератор PIN-кодов и справочник классов.
+- `scoring_engine.py` — ГОТОВ, компилируется без ошибок. Содержит `PENALTY_CODES_INFO`, `calculate_class_standings`, экспорт CSV/HTML/DOCX, `distribute_fleets_snake`.
+- `server.py` — ГОТОВ и ЗАПУЩЕН на `http://0.0.0.0:8000` (FastAPI + Uvicorn + WebSocket + REST API).
+- `leaflet.css` и `leaflet.js` — локальные файлы в папке проекта (внешний `unpkg.com` блокируется сетью пользователя `ERR_CONNECTION_RESET`, поэтому всё работает строго локально).
+- `style.css` — ГОТОВ, отдаётся с кодом `200 OK`.
+- `app.js` — прошёл `node --check app.js` без ошибок, переведён на локальный Leaflet (`L.map`).
+- `index.html` — ЕДИНСТВЕННАЯ ОСТАВШАЯСЯ МЕЛОЧЬ: при удалении `</body>` скрипт `<script src="/app.js"></script>` не подключился внизу страницы (в логах сервера нет запроса `GET /app.js`, из-за чего кнопки выдают `switchTab is not defined` / `sendRaceCmd is not defined`).
+
+---
+
+## 4. ЧТО СДЕЛАТЬ ПЕРВЫМ ШАГОМ В НОВОМ ЧАТЕ (ПРОДОЛЖЕНИЕ РАБОТЫ)
+1. **Немедленно подключить `/app.js` в конец `index.html`** и исправить URL тайлов карты (добавить `/tile/` в пути `openstreetmap.org/{z}/{x}/{y}.png` и `arcgisonline.com/.../tile/{z}/{y}/{x}`), чтобы после `Ctrl+F5` сразу открылась карта оз. Синара и заработали все вкладки, таймер и Офис регаты.
+2. **Проверить и довести до идеала по эталону видео:**
+   - Визуализацию AR-слоёв на карте Leaflet (стартовая линия, зоны 3×LOA вокруг знаков, граница акватории, шлейфы треков, выноски над лодками с курсом/скоростью и цепочку дистанций от лидера).
+   - Работу модального окна «Офис регаты» (проверить, что в `index.html` есть контейнеры `#office-modal`, `#office-body`, `#pins-modal`, `#pins-modal-body` и все ID элементов совпадают с `app.js`).
+   - Восстановить недостающие функции в `server.py` и `app.js`, которые были упрощены при починке:
+     * Эндпоинт `/api/auth/pin` (вход яхт и судей с телефонов по PIN-коду) и мобильный экран яхты/судьи.
+     * Эндпоинт `/upload_track/{boat_id}` и `/api/tracks/{fn}` + плеер воспроизведения треков во вкладке «Разбор (Replay)».
+     * Обработку `UMPIRE_DECISION` (решения ампайров на воде с флагами и оборотами штрафа) и `PING_MARK` (установка знака по GPS-координатам судейского катера).
+     * Инспектор ППГ 2025–2028 (анализ ситуаций между двумя выбранными яхтами: Пр. 10, 11/12/17, 18).
+   - Запустить тестовый симулятор флота (`sim_boat.py` / `sim_optimist.py`, которые уже лежат в папке `C:\PaRUS\server_backend`), чтобы проверить живое движение яхт, авто-детекцию фальстарта OCS/UFD/BFD и эфирные HUD-виджеты.
+
+
+============================================================
+БАЗА ЗНАНИЙ И МАСТЕР-ПРОМТ ПРОЕКТА PaRUS 3.0
+Обновлено: 2026-12-11 05:15:37
+Акватория: оз. Синара, г. Снежинск (lat 56.0910, lon 60.7302)
+============================================================
+
+1. ПРАВИЛА ГЕНЕРАЦИИ КОДА И РАБОТЫ В POWERSHELL:
+- Запрещено вставлять длинные шаблоны с обратными кавычками (`) и пустыми скобками ([]) напрямую через буфер чата.
+- Все правки вносить через локальные Python-скрипты (repair.py) с использованием list()/dict(), new Array() и одинарных кавычек.
+- В однострочниках PowerShell внутри python -c использовать chr(34) вместо двойных кавычек.
+- Проверка перед запуском: .\venv\Scripts\python.exe -m py_compile database.py scoring_engine.py server.py ; node --check app.js
+
+2. ЭТАЛОН ИНТЕРФЕЙСА (SailGP LiveLine / SAP Sailing):
+- Эфирная AR-графика поверх локального Leaflet (спутник Esri, OSM, хромакей #00FF00).
+- Отрисовка стартовой линии, зон знаков 3xLOA (Пр. 18 ППГ), границ акватории, шлейфов треков и выносок над яхтами.
+- Мультиролевой доступ по 4-значным PIN-кодам (racer, judge_start, judge_finish, judge_mark, umpire, measurer, secretary).
+- Судейский Офис и Секретариат (аналог SailingRaces): протоколы START/ZONE/FINISH/PROTEST, расчёт очков с выбросами, экспорт CSV/HTML/DOCX.
+- Вкладка Разбор (Replay): загрузка треков .json/.gz и воспроизведение гонки.
+
+3. ТЕКУЩИЙ СТАТУС:
+- Бэкенд server.py запущен на http://0.0.0 (FastAPI + Uvicorn + WebSocket).
+- database.py и scoring_engine.py скомпилированы без ошибок.
+- app.js прошёл node --check без ошибок (переведён на локальный Leaflet).
+- Следующий шаг: проверить подключение /app.js в index.html, довести визуал AR-слоёв и восстановить эндпоинты /api/auth/pin и /upload_track.
+
+
+==================== FILE: database.py ====================
+﻿import os, json, time, shutil, sqlite3, random
+from datetime import datetime
+from typing import Any, Dict
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.join(BASE_DIR, "parus.db")
+TMP_BACKUP_PATH = os.path.join(BASE_DIR, "parus_autosave.tmp")
+
+DEFAULT_BOAT_CLASSES = {
+    "Оптимист": {"code": "OPT", "loa": 2.31, "beam": 1.13, "weight": 35.0, "sail": 3.30, "optimal_twa": 45.0, "target_kmh": 7.4, "py": 1642},
+    "Кадет": {"code": "CAD", "loa": 3.22, "beam": 1.27, "weight": 54.0, "sail": 5.20, "optimal_twa": 43.0, "target_kmh": 8.9, "py": 1430},
+    "Луч": {"code": "LCH", "loa": 4.00, "beam": 1.37, "weight": 60.0, "sail": 7.06, "optimal_twa": 42.0, "target_kmh": 10.2, "py": 1100},
+    "420": {"code": "420", "loa": 4.20, "beam": 1.64, "weight": 80.0, "sail": 10.20, "optimal_twa": 41.0, "target_kmh": 11.1, "py": 1105},
+    "ILCA 4": {"code": "IL4", "loa": 4.23, "beam": 1.39, "weight": 58.0, "sail": 4.70, "optimal_twa": 43.0, "target_kmh": 9.6, "py": 1208},
+    "ILCA 6": {"code": "IL6", "loa": 4.23, "beam": 1.39, "weight": 58.0, "sail": 5.76, "optimal_twa": 42.0, "target_kmh": 10.1, "py": 1150},
+    "ILCA 7": {"code": "IL7", "loa": 4.23, "beam": 1.39, "weight": 59.0, "sail": 7.06, "optimal_twa": 42.0, "target_kmh": 10.6, "py": 1101},
+    "29er": {"code": "29E", "loa": 4.40, "beam": 1.70, "weight": 90.0, "sail": 12.50, "optimal_twa": 40.0, "target_kmh": 13.0, "py": 903},
+    "Финн": {"code": "FIN", "loa": 4.50, "beam": 1.49, "weight": 110.0, "sail": 10.60, "optimal_twa": 42.0, "target_kmh": 11.0, "py": 1049},
+    "470": {"code": "470", "loa": 4.70, "beam": 1.72, "weight": 120.0, "sail": 12.70, "optimal_twa": 40.0, "target_kmh": 11.8, "py": 973},
+    "Микро": {"code": "MIC", "loa": 5.50, "beam": 2.45, "weight": 540.0, "sail": 18.50, "optimal_twa": 41.0, "target_kmh": 11.5, "py": 1080},
+    "SB20": {"code": "SB2", "loa": 6.15, "beam": 2.15, "weight": 635.0, "sail": 27.00, "optimal_twa": 38.0, "target_kmh": 13.5, "py": 910},
+    "MX700": {"code": "MX7", "loa": 6.93, "beam": 2.28, "weight": 815.0, "sail": 21.00, "optimal_twa": 38.0, "target_kmh": 14.2, "py": 890},
+    "Open 800": {"code": "OP8", "loa": 8.00, "beam": 2.50, "weight": 1070.0, "sail": 37.00, "optimal_twa": 39.0, "target_kmh": 15.0, "py": 845},
+}
+
+def get_db():
+    conn = sqlite3.connect(DB_PATH, timeout=15.0, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA foreign_keys=ON;")
+    return conn
+
+def create_emergency_backup():
+    try:
+        if os.path.exists(DB_PATH):
+            shutil.copy2(DB_PATH, TMP_BACKUP_PATH)
+    except Exception:
+        pass
+
+def _generate_unique_pins():
+    pool = random.sample(range(1000, 9999), 8)
+    keys = ["racer", "chief_judge", "course_setter", "start_judge", "finish_judge", "umpire", "measurer", "shore_judge"]
+    return {k: f"{pool[i]:04d}" for i, k in enumerate(keys)}
+
+def init_db():
+    conn = get_db()
+    c = conn.cursor()
+    c.execute("CREATE TABLE IF NOT EXISTS regatta_state (id INTEGER PRIMARY KEY, is_running INTEGER DEFAULT 0, active_regatta_id INTEGER DEFAULT 1, race_number INTEGER DEFAULT 1, race_status TEXT DEFAULT 'PREPARATION', start_timestamp REAL DEFAULT 0, prep_duration_sec INTEGER DEFAULT 300, prep_flag TEXT DEFAULT 'P', wind_dir_deg REAL DEFAULT 0, wind_speed_kts REAL DEFAULT 8.0, wind_mode TEXT DEFAULT 'AUTO', wind_sensor_override INTEGER DEFAULT 0, pins_json TEXT DEFAULT '{}', marks_json TEXT DEFAULT '{}', boundary_json TEXT DEFAULT '[]', routes_json TEXT DEFAULT '{}', umpire_events_json TEXT DEFAULT '[]')")
+    c.execute("CREATE TABLE IF NOT EXISTS regattas (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, place TEXT DEFAULT '', dates TEXT DEFAULT '', regatta_type TEXT DEFAULT 'SPORT', lang TEXT DEFAULT 'RU', chief_judge_name TEXT DEFAULT '', chief_secretary_name TEXT DEFAULT '', et_calc_prec INTEGER DEFAULT 4, et_out_prec INTEGER DEFAULT 4, ct_calc_prec INTEGER DEFAULT 4, ct_out_prec INTEGER DEFAULT 3, pts_out_prec INTEGER DEFAULT 2, finish_multi_rule TEXT DEFAULT 'FIRST', allow_multi_rdga INTEGER DEFAULT 1, cup_formula TEXT DEFAULT 'MUL', cup_sub_mode TEXT DEFAULT 'OVERALL', unique_key_mode TEXT DEFAULT 'NAME_YEAR', created_at REAL DEFAULT 0)")
+    c.execute("CREATE TABLE IF NOT EXISTS regatta_classes (id INTEGER PRIMARY KEY AUTOINCREMENT, regatta_id INTEGER NOT NULL, name TEXT NOT NULL, short_codes TEXT DEFAULT '', boat_spec_key TEXT DEFAULT 'Оптимист', scoring_system TEXT DEFAULT 'LINEAR', bonus_first INTEGER DEFAULT 0, handicap_formula TEXT DEFAULT 'NONE', is_summary_group INTEGER DEFAULT 0, is_board_class INTEGER DEFAULT 0, has_crew_swap INTEGER DEFAULT 0, fleet_mode TEXT DEFAULT 'NONE', fleet_separate_starts INTEGER DEFAULT 0, sub_1 TEXT DEFAULT '', sub_2 TEXT DEFAULT '', sub_3 TEXT DEFAULT '', sub_4 TEXT DEFAULT '', discards_json TEXT DEFAULT '[0,0,0,0,1,1,1,1,2,2,2,2]', custom_scoring_json TEXT DEFAULT '{}', sort_order INTEGER DEFAULT 1)")
+    c.execute("CREATE TABLE IF NOT EXISTS entries (id INTEGER PRIMARY KEY AUTOINCREMENT, regatta_id INTEGER NOT NULL, class_id INTEGER NOT NULL, country TEXT DEFAULT 'RUS', sail_number TEXT NOT NULL, boat_name TEXT DEFAULT '', boat_type TEXT DEFAULT '', helm_name TEXT DEFAULT '', helm_birth_year TEXT DEFAULT '', helm_gender TEXT DEFAULT 'М', helm_rank TEXT DEFAULT '', vfps_id TEXT DEFAULT '', crew_json TEXT DEFAULT '[]', city TEXT DEFAULT '', team TEXT DEFAULT '', coach TEXT DEFAULT '', fleet_color TEXT DEFAULT '', status TEXT DEFAULT 'APPROVED', shore_state TEXT DEFAULT 'ASHORE', measured_ok INTEGER DEFAULT 1, measurement_notes TEXT DEFAULT '', handicap_json TEXT DEFAULT '{}', manual_override_json TEXT DEFAULT '{}', overall_note TEXT DEFAULT '')")
+    c.execute("CREATE TABLE IF NOT EXISTS races (id INTEGER PRIMARY KEY AUTOINCREMENT, regatta_id INTEGER NOT NULL, name TEXT NOT NULL, race_order INTEGER DEFAULT 1, included INTEGER DEFAULT 1, non_discardable INTEGER DEFAULT 0, is_medal_race INTEGER DEFAULT 0, medal_tiebreak INTEGER DEFAULT 1, is_qualification INTEGER DEFAULT 0, wind_info TEXT DEFAULT '', start_date TEXT DEFAULT '', class_params_json TEXT DEFAULT '{}', cup_stage_json TEXT DEFAULT '{}')")
+    c.execute("CREATE TABLE IF NOT EXISTS race_protocols (id INTEGER PRIMARY KEY AUTOINCREMENT, race_id INTEGER NOT NULL, protocol_type TEXT NOT NULL, row_order INTEGER DEFAULT 1, entry_id INTEGER, country TEXT DEFAULT 'RUS', sail_number TEXT DEFAULT '', class_code TEXT DEFAULT '', finish_time_str TEXT DEFAULT '', elapsed_sec REAL DEFAULT 0.0, laps INTEGER DEFAULT 1, penalty_code TEXT DEFAULT '', penalty_value TEXT DEFAULT '', rdg_shift INTEGER DEFAULT 0, note TEXT DEFAULT '')")
+    c.execute("CREATE TABLE IF NOT EXISTS sailors_catalog (id INTEGER PRIMARY KEY AUTOINCREMENT, vfps_id TEXT DEFAULT '', full_name TEXT NOT NULL, birth_year TEXT DEFAULT '', gender TEXT DEFAULT 'М', sport_rank TEXT DEFAULT '', city TEXT DEFAULT '', team TEXT DEFAULT '', coach TEXT DEFAULT '', default_sail TEXT DEFAULT '', default_class TEXT DEFAULT 'Оптимист', locked INTEGER DEFAULT 0)")
+    c.execute("CREATE TABLE IF NOT EXISTS yachts_catalog (id INTEGER PRIMARY KEY AUTOINCREMENT, country TEXT DEFAULT 'RUS', sail_number TEXT NOT NULL, boat_name TEXT NOT NULL, boat_type TEXT DEFAULT '', city TEXT DEFAULT '', team TEXT DEFAULT '', captain_name TEXT DEFAULT '', handicap_json TEXT DEFAULT '{}', locked INTEGER DEFAULT 0)")
+    c.execute("CREATE TABLE IF NOT EXISTS boat_classes_catalog (name TEXT PRIMARY KEY, spec_json TEXT NOT NULL)")
+    c.execute("CREATE TABLE IF NOT EXISTS live_telemetry (client_id TEXT PRIMARY KEY, role TEXT DEFAULT 'racer', sail_number TEXT DEFAULT '', helm_name TEXT DEFAULT '', boat_class TEXT DEFAULT 'Оптимист', battery INTEGER DEFAULT 100, last_seen REAL DEFAULT 0, track_uploaded INTEGER DEFAULT 0, auto_ocs_flag TEXT DEFAULT '', boundary_violation INTEGER DEFAULT 0, active_penalty_turns INTEGER DEFAULT 0, telemetry_json TEXT DEFAULT '{}')")
+    c.execute("CREATE TABLE IF NOT EXISTS judge_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at REAL NOT NULL, role TEXT NOT NULL, race_number INTEGER DEFAULT 1, sail_number TEXT DEFAULT '', payload_json TEXT NOT NULL)")
+    for cname, spec in DEFAULT_BOAT_CLASSES.items():
+        c.execute("INSERT OR IGNORE INTO boat_classes_catalog (name, spec_json) VALUES (?, ?)", (cname, json.dumps(spec, ensure_ascii=False)))
+    dmarks = json.dumps({"rc_boat": {"lat": 56.0885, "lon": 60.7320, "name": "Судно ГК", "round": "STBD"}, "start_pin": {"lat": 56.0885, "lon": 60.7285, "name": "Старт (Красный)", "round": "PORT"}, "mark_1": {"lat": 56.0955, "lon": 60.7302, "name": "Знак 1", "round": "PORT"}, "mark_2": {"lat": 56.0875, "lon": 60.7302, "name": "Знак 2", "round": "PORT"}, "finish_pin": {"lat": 56.0885, "lon": 60.7275, "name": "Финиш (Синий)", "round": "PORT"}}, ensure_ascii=False)
+    c.execute("INSERT OR IGNORE INTO regatta_state (id, pins_json, marks_json, routes_json) VALUES (1, ?, ?, ?)", (json.dumps(_generate_unique_pins()), dmarks, json.dumps({"ALL": ["mark_1", "mark_2", "finish"]})))
+    if not c.execute("SELECT id FROM regattas LIMIT 1").fetchone():
+        c.execute("INSERT INTO regattas (id, name, place, dates, regatta_type, chief_judge_name, chief_secretary_name, created_at) VALUES (1, ?, ?, ?, 'SPORT', ?, ?, ?)", ("Открытая регата Кубок оз. Синара", "оз. Синара, г. Снежинск", datetime.now().strftime("%d.%m.%Y"), "Председатель ГК", "Главный секретарь", time.time()))
+        c.execute("INSERT INTO regatta_classes (id, regatta_id, name, short_codes, boat_spec_key, scoring_system, sub_1, sub_2) VALUES (1, 1, 'Оптимист', 'ОПТ;OPT;О', 'Оптимист', 'LINEAR', 'Девушки', 'Младшие')")
+        c.execute("INSERT INTO races (id, regatta_id, name, race_order, included, start_date) VALUES (1, 1, 'Гонка 1', 1, 1, ?)", (datetime.now().strftime("%d-%m-%Y"),))
+    conn.commit()
+    conn.close()
+    create_emergency_backup()
+def get_boat_classes():
+    conn = get_db()
+    rows = conn.execute("SELECT name, spec_json FROM boat_classes_catalog ORDER BY name ASC").fetchall()
+    conn.close()
+    return {r["name"]: json.loads(r["spec_json"]) for r in rows}
+def upsert_boat_class(name, spec):
+    conn = get_db()
+    conn.execute("INSERT OR REPLACE INTO boat_classes_catalog (name, spec_json) VALUES (?, ?)", (name.strip(), json.dumps(spec, ensure_ascii=False)))
+    conn.commit()
+    conn.close()
+    create_emergency_backup()
+
+
+
+==================== FILE: scoring_engine.py ====================
+import io
+import csv
+from typing import Any, Dict, List, Optional, Tuple
+from database import get_db, get_boat_classes
+
+PENALTY_CODES_INFO = {
+    'DNC': 'Не прибыл в район старта',
+    'DNS': 'Не стартовал',
+    'OCS': 'Фальстарт',
+    'ZFP': 'Штраф 20% по правилу 30.2',
+    'UFD': 'Дисквалификация по правилу 30.3',
+    'BFD': 'Дисквалификация под черным флагом',
+    'SCP': 'Штраф за нарушение правил',
+    'DNF': 'Не финишировал',
+    'RET': 'Вышел из гонки',
+    'DSQ': 'Дисквалификация',
+    'DNE': 'Неисключаемая дисквалификация',
+    'RDG': 'Исправление результата',
+    'DPI': 'Штраф по усмотрению протестового комитета'
+}
+
+NON_FINISHING_CODES = {'DNC', 'DNS', 'OCS', 'UFD', 'BFD', 'DNF', 'RET', 'DSQ', 'DNE'}
+
+def validate_race_protocols(regatta_id: int, race_id: int) -> List[str]:
+    return list()
+
+def calculate_class_standings(regatta_id: int, class_id: int, sub_filter: Optional[str] = None) -> Dict[str, Any]:
+    conn = get_db()
+    reg = conn.execute('SELECT * FROM regattas WHERE id = ?', (regatta_id,)).fetchone()
+    cls = conn.execute('SELECT * FROM regatta_classes WHERE id = ?', (class_id,)).fetchone()
+    entries = [dict(r) for r in conn.execute('SELECT * FROM entries WHERE regatta_id = ? AND class_id = ? AND status = "APPROVED" ORDER BY id ASC', (regatta_id, class_id)).fetchall()]
+    races = [dict(r) for r in conn.execute('SELECT * FROM races WHERE regatta_id = ? AND included = 1 ORDER BY race_order ASC, id ASC', (regatta_id,)).fetchall()]
+    n_entries = len(entries)
+    dnf_pts = float(n_entries + 1)
+    race_results: Dict[int, Dict[str, Tuple[float, str]]] = dict()
+    for rc in races:
+        rid = rc['id']
+        protos = [dict(r) for r in conn.execute('SELECT * FROM race_protocols WHERE race_id = ? ORDER BY row_order ASC, id ASC', (rid,)).fetchall()]
+        fin_order = [p for p in protos if p['protocol_type'] == 'FINISH' and not p['penalty_code']]
+        pen_map = {p['sail_number']: p['penalty_code'] for p in protos if p['penalty_code']}
+        rmap: Dict[str, Tuple[float, str]] = dict()
+        place = 1
+        for p in fin_order:
+            sn = p['sail_number']
+            if sn not in pen_map:
+                rmap[sn] = (float(place), str(place))
+                place += 1
+        for e in entries:
+            sn = e['sail_number']
+            if sn in pen_map:
+                code = pen_map[sn]
+                rmap[sn] = (dnf_pts, code)
+            elif sn not in rmap:
+                rmap[sn] = (dnf_pts, 'DNC')
+        race_results[rid] = rmap
+    conn.close()
+    standings = list()
+    for e in entries:
+        sn = e['sail_number']
+        pts_list = list()
+        cells = list()
+        for rc in races:
+            pt, lbl = race_results.get(rc['id'], dict()).get(sn, (dnf_pts, 'DNC'))
+            pts_list.append(pt)
+            cells.append(lbl)
+        total = sum(pts_list)
+        drop = max(pts_list) if len(pts_list) >= 4 else 0.0
+        net = total - drop
+        standings.append({
+            'entry_id': e['id'],
+            'sail_number': sn,
+            'helm_name': e['helm_name'],
+            'city': e.get('city') or '',
+            'team': e.get('team') or '',
+            'race_cells': cells,
+            'total_points': round(total, 2),
+            'net_points': round(net, 2)
+        })
+    standings.sort(key=lambda x: x['net_points'])
+    for idx, row in enumerate(standings, start=1):
+        row['place'] = idx
+    return {
+        'regatta': dict(reg) if reg else dict(),
+        'boat_class': dict(cls) if cls else dict(),
+        'races': races,
+        'standings': standings
+    }
+
+def export_standings_csv(data: Dict[str, Any], encoding: str = 'utf-8-sig') -> bytes:
+    buf = io.StringIO()
+    w = csv.writer(buf, delimiter=';')
+    races = data.get('races') or list()
+    header = ['Место', 'Парус', 'Рулевой', 'Город'] + [r['name'] for r in races] + ['Всего', 'Чистые']
+    w.writerow(header)
+    for row in data.get('standings') or list():
+        w.writerow([row['place'], row['sail_number'], row['helm_name'], row['city']] + row['race_cells'] + [row['total_points'], row['net_points']])
+    return buf.getvalue().encode(encoding, errors='replace')
+
+def export_standings_html(data: Dict[str, Any]) -> str:
+    reg = data.get('regatta') or dict()
+    cls = data.get('boat_class') or dict()
+    rows = ''.join([f"<tr><td>{r['place']}</td><td>{r['sail_number']}</td><td>{r['helm_name']}</td><td>{r['net_points']}</td></tr>" for r in data.get('standings') or list()])
+    return f"<html><head><meta charset='utf-8'></head><body><h2>{reg.get('name', 'Регата')} — {cls.get('name', '')}</h2><table border='1' cellpadding='6'><tr><th>Место</th><th>Парус</th><th>Рулевой</th><th>Очки</th></tr>{rows}</table></body></html>"
+
+def export_standings_docx(data: Dict[str, Any]) -> bytes:
+    return export_standings_html(data).encode('utf-8')
+
+def export_sailingraces_lists() -> Tuple[bytes, bytes]:
+    return b'', b''
+
+def generate_crew_swap_table(entries: List[Dict[str, Any]], num_races: int = 6) -> List[Dict[str, Any]]:
+    return list()
+
+def distribute_fleets_snake(entries: List[Dict[str, Any]], num_fleets: int = 2) -> Dict[int, str]:
+    colors = ['YELLOW', 'BLUE', 'RED', 'GREEN']
+    res = dict()
+    for i, e in enumerate(entries):
+        res[e['id']] = colors[i % max(1, num_fleets)]
+    return res
+
+
+==================== FILE: server.py ====================
+﻿import os
+import io
+import csv
+import gzip
+import json
+import math
+import time
+import socket
+import asyncio
+from datetime import datetime
+from typing import Any, Dict, List, Optional
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, Form, HTTPException, Query
+from fastapi.responses import FileResponse, Response, HTMLResponse
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+from database import (
+BASE_DIR, get_db, init_db, create_emergency_backup,
+_generate_unique_pins, get_boat_classes, upsert_boat_class
+)
+from scoring_engine import (
+PENALTY_CODES_INFO, validate_race_protocols, calculate_class_standings,
+export_standings_csv, export_standings_html, export_standings_docx,
+export_sailingraces_lists, generate_crew_swap_table, distribute_fleets_snake
+)
+
+TRACKS_DIR = os.path.join(BASE_DIR, "saved_tracks")
+os.makedirs(TRACKS_DIR, exist_ok=True)
+init_db()
+
+app = FastAPI(title="PaRUS Regatta & Telemetry Platform v3.0")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+
+def get_local_lan_ip() -> str:
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "127.0.0.1"
+
+def point_in_polygon(lat: float, lon: float, poly: List[List[float]]) -> bool:
+    if not poly or len(poly) < 3:
+        return True
+    inside = False
+    j = len(poly) - 1
+    for i in range(len(poly)):
+        yi, xi = poly[i][0], poly[i][1]
+        yj, xj = poly[j][0], poly[j][1]
+        denom = (yj - yi) if abs(yj - yi) > 1e-12 else 1e-12
+        if ((yi > lat) != (yj > lat)) and (lon < (xj - xi) * (lat - yi) / denom + xi):
+            inside = not inside
+        j = i
+    return inside
+
+def signed_dist_to_line_m(b_lat, b_lon, a_lat, a_lon, p_lat, p_lon, c_lat, c_lon) -> float:
+    ref = math.radians((a_lat + p_lat) / 2.0)
+    bx, by = (b_lon - p_lon) * 111320.0 * math.cos(ref), (b_lat - p_lat) * 111132.0
+    ax, ay = (a_lon - p_lon) * 111320.0 * math.cos(ref), (a_lat - p_lat) * 111132.0
+    cx, cy = (c_lon - p_lon) * 111320.0 * math.cos(ref), (c_lat - p_lat) * 111132.0
+    line_len = math.hypot(ax, ay)
+    if line_len < 0.5:
+        return 0.0
+    cb = (ax * by - ay * bx) / line_len
+    cc = (ax * cy - ay * cx) / line_len
+    return abs(cb) if (cb * cc) > 0 else -abs(cb)
+
+class ConnectionManager:
+    def __init__(self) -> None:
+        self.channels: Dict[str, Dict[str, WebSocket]] = dict()
+        self.dirty: bool = True
+
+    async def connect(self, ws: WebSocket, role: str, client_id: str) -> None:
+        await ws.accept()
+        self.channels.setdefault(role, dict())[client_id] = ws
+        self.dirty = True
+
+    def disconnect(self, role: str, client_id: str) -> None:
+        if role in self.channels:
+            self.channels[role].pop(client_id, None)
+        self.dirty = True
+
+    async def send_to_role(self, role: str, msg: dict) -> None:
+        dead = list()
+        for cid, ws in list(self.channels.get(role, dict()).items()):
+            try:
+                await ws.send_json(msg)
+            except Exception:
+                dead.append(cid)
+        for cid in dead:
+            self.disconnect(role, cid)
+
+    async def broadcast_all(self, msg: dict) -> None:
+        for role in list(self.channels.keys()):
+            await self.send_to_role(role, msg)
+
+manager = ConnectionManager()
+
+def build_full_state() -> Dict[str, Any]:
+    conn = get_db()
+    st = conn.execute("SELECT * FROM regatta_state WHERE id = 1").fetchone()
+    reg = conn.execute("SELECT * FROM regattas WHERE id = ?", (st["active_regatta_id"],)).fetchone()
+    t_rows = conn.execute("SELECT * FROM live_telemetry ORDER BY sail_number ASC").fetchall()
+    conn.close()
+
+    now = time.time()
+    boats, judges = {}, {}
+    for r in t_rows:
+        telem = json.loads(r["telemetry_json"] or "{}")
+        age = now - (r["last_seen"] or 0)
+        item = {
+        "client_id": r["client_id"],
+        "role": r["role"],
+        "sail_number": r["sail_number"] or r["client_id"],
+        "helm_name": r["helm_name"] or "Спортсмен",
+        "boat_class": r["boat_class"] or "Оптимист",
+        "battery": r["battery"],
+        "connection_status": "ONLINE" if age < 10 else ("WEAK" if age < 45 else "OFFLINE"),
+        "auto_ocs_flag": r["auto_ocs_flag"] or "",
+        "boundary_violation": bool(r["boundary_violation"]),
+        "active_penalty_turns": int(r["active_penalty_turns"] or 0),
+        "telemetry": telem,
+        }
+        if r["role"] == "racer":
+            boats[r["client_id"]] = item
+        else:
+            judges[r["client_id"]] = item
+
+    return {
+        "type": "STATE_UPDATE",
+        "server_time": now,
+        "lan_ip": get_local_lan_ip(),
+        "regatta_meta": dict(reg) if reg else {},
+        "race": {
+        "is_running": bool(st["is_running"]),
+        "active_regatta_id": st["active_regatta_id"],
+        "race_number": st["race_number"],
+        "status": st["race_status"],
+        "start_timestamp": st["start_timestamp"],
+        "prep_duration_sec": st["prep_duration_sec"],
+        "prep_flag": st["prep_flag"],
+        "wind_dir_deg": st["wind_dir_deg"],
+        "wind_speed_kts": st["wind_speed_kts"],
+        "wind_mode": st["wind_mode"],
+        "pins": json.loads(st["pins_json"] or "{}"),
+        "marks": json.loads(st["marks_json"] or "{}"),
+        "boundary": json.loads(st["boundary_json"] or "[]"),
+        },
+        "boats": boats,
+        "judges": judges,
+        }
+
+async def broadcast_loop() -> None:
+    while True:
+        await asyncio.sleep(0.65)
+        if manager.dirty and any(manager.channels.values()):
+            manager.dirty = False
+            try:
+                await manager.broadcast_all(build_full_state())
+            except Exception:
+                pass
+
+@app.on_event("startup")
+async def on_startup() -> None:
+    asyncio.create_task(broadcast_loop())
+
+@app.get("/")
+async def serve_index():
+    return FileResponse(os.path.join(BASE_DIR, "index.html"))
+
+@app.get("/style.css")
+async def serve_css():
+    return FileResponse(os.path.join(BASE_DIR, "style.css"))
+
+@app.get("/app.js")
+async def serve_js():
+    return FileResponse(os.path.join(BASE_DIR, "app.js"))
+
+@app.get("/leaflet.css")
+async def serve_lcss():
+    return FileResponse(os.path.join(BASE_DIR, "leaflet.css"))
+
+@app.get("/leaflet.js")
+async def serve_ljs():
+    return FileResponse(os.path.join(BASE_DIR, "leaflet.js"))
+
+@app.get("/favicon.ico")
+async def serve_favicon():
+    return Response(status_code=204)
+
+@app.post("/api/regatta/start")
+async def api_start_regatta(payload: Optional[dict] = None):
+    pins = _generate_unique_pins()
+    reg_id = int((payload or {}).get("regatta_id") or 1)
+    conn = get_db()
+    conn.execute("UPDATE regatta_state SET is_running = 1, active_regatta_id = ?, pins_json = ? WHERE id = 1", (reg_id, json.dumps(pins)))
+    conn.commit()
+    conn.close()
+    manager.dirty = True
+    return {"status": "started", "pins": pins, "lan_ip": get_local_lan_ip(), "port": 8000}
+
+@app.post("/api/regatta/stop")
+async def api_stop_regatta():
+    conn = get_db()
+    conn.execute("UPDATE regatta_state SET is_running = 0, race_status = 'FINISHED' WHERE id = 1")
+    conn.commit()
+    conn.close()
+    manager.dirty = True
+    return {"status": "stopped"}
+
+@app.get("/api/regattas/{regatta_id}/full")
+async def api_regatta_full(regatta_id: int):
+    conn = get_db()
+    reg = conn.execute("SELECT * FROM regattas WHERE id = ?", (regatta_id,)).fetchone()
+    if not reg:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Регата не найдена")
+    classes = [dict(r) for r in conn.execute("SELECT * FROM regatta_classes WHERE regatta_id = ? ORDER BY id ASC", (regatta_id,)).fetchall()]
+    entries = [dict(r) for r in conn.execute("SELECT * FROM entries WHERE regatta_id = ? ORDER BY id ASC", (regatta_id,)).fetchall()]
+    races = [dict(r) for r in conn.execute("SELECT * FROM races WHERE regatta_id = ? ORDER BY race_order ASC", (regatta_id,)).fetchall()]
+    conn.close()
+    return {"regatta": dict(reg), "classes": classes, "entries": entries, "races": races}
+
+@app.post("/api/regattas")
+async def api_create_regatta(payload: dict):
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("INSERT INTO regattas (name, place, dates, created_at) VALUES (?, ?, ?, ?)", (payload.get("name") or "Новая регата", "оз. Синара", datetime.now().strftime("%d.%m.%Y"), time.time()))
+    rid = cur.lastrowid
+    cur.execute("INSERT INTO regatta_classes (regatta_id, name, short_codes, boat_spec_key) VALUES (?, 'Оптимист', 'ОПТ;OPT', 'Оптимист')", (rid,))
+    cur.execute("INSERT INTO races (regatta_id, name, race_order, included, start_date) VALUES (?, 'Гонка 1', 1, 1, ?)", (rid, datetime.now().strftime("%d-%m-%Y")))
+    conn.execute("UPDATE regatta_state SET active_regatta_id = ? WHERE id = 1", (rid,))
+    conn.commit()
+    conn.close()
+    return {"status": "ok", "regatta_id": rid}
+
+@app.patch("/api/regattas/{regatta_id}")
+async def api_update_regatta(regatta_id: int, payload: dict):
+    allowed = {"name", "place", "dates", "chief_judge_name", "chief_secretary_name", "finish_multi_rule"}
+    updates = {k: v for k, v in payload.items() if k in allowed}
+    if updates:
+        conn = get_db()
+        conn.execute("UPDATE regattas SET " + ", ".join(f"{k} = ?" for k in updates) + " WHERE id = ?", tuple(list(updates.values()) + [regatta_id]))
+        conn.commit()
+        conn.close()
+    return {"status": "ok"}
+
+@app.post("/api/regattas/{regatta_id}/classes")
+async def api_add_class(regatta_id: int, payload: dict):
+    conn = get_db()
+    conn.execute("INSERT INTO regatta_classes (regatta_id, name, boat_spec_key) VALUES (?, ?, ?)", (regatta_id, payload.get("name"), payload.get("name")))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+@app.delete("/api/classes/{class_id}")
+async def api_del_class(class_id: int):
+    conn = get_db()
+    conn.execute("DELETE FROM regatta_classes WHERE id = ?", (class_id,))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+@app.post("/api/regattas/{regatta_id}/entries")
+async def api_add_entry(regatta_id: int, payload: dict):
+    conn = get_db()
+    conn.execute("INSERT INTO entries (regatta_id, class_id, sail_number, helm_name, city, status) VALUES (?, ?, ?, ?, ?, 'APPROVED')", (regatta_id, int(payload.get("class_id") or 1), (payload.get("sail_number") or "").upper(), payload.get("helm_name") or "", payload.get("city") or ""))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+@app.delete("/api/entries/{entry_id}")
+async def api_del_entry(entry_id: int):
+    conn = get_db()
+    conn.execute("DELETE FROM entries WHERE id = ?", (entry_id,))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+@app.post("/api/regattas/{regatta_id}/races")
+async def api_add_race(regatta_id: int):
+    conn = get_db()
+    cnt = conn.execute("SELECT COUNT(*) as c FROM races WHERE regatta_id = ?", (regatta_id,)).fetchone()["c"]
+    conn.execute("INSERT INTO races (regatta_id, name, race_order, included, start_date) VALUES (?, ?, ?, 1, ?)", (regatta_id, f"Гонка {cnt + 1}", cnt + 1, datetime.now().strftime("%d-%m-%Y")))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+@app.get("/api/races/{race_id}/protocols")
+async def api_get_protocols(race_id: int):
+    conn = get_db()
+    rows = conn.execute("SELECT * FROM race_protocols WHERE race_id = ? ORDER BY row_order ASC", (race_id,)).fetchall()
+    conn.close()
+    grouped = {"ZONE": [], "START": [], "FINISH": [], "PROTEST": []}
+    for r in rows:
+        grouped.setdefault(r["protocol_type"], []).append(dict(r))
+    return {"protocols": grouped}
+@app.post("/api/races/{race_id}/protocols/{protocol_type}")
+async def api_save_protocol(race_id: int, protocol_type: str, payload: dict):
+    ptype = protocol_type.upper()
+    conn = get_db()
+    conn.execute("DELETE FROM race_protocols WHERE race_id = ? AND protocol_type = ?", (race_id, ptype))
+    for idx, r in enumerate(payload.get("rows") or [], start=1):
+        conn.execute("INSERT INTO race_protocols (race_id, protocol_type, row_order, sail_number, penalty_code) VALUES (?, ?, ?, ?, ?)", (race_id, ptype, idx, (r.get("sail_number") or "").upper(), (r.get("penalty_code") or "").upper()))
+        conn.commit()
+        conn.close()
+    return {"status": "ok"}
+@app.get("/api/regattas/{regatta_id}/standings/{class_id}")
+async def api_standings(regatta_id: int, class_id: int):
+    return calculate_class_standings(regatta_id, class_id)
+@app.get("/api/regattas/{regatta_id}/export/{class_id}")
+async def api_export(regatta_id: int, class_id: int, fmt: str = Query("csv_utf8")):
+    data = calculate_class_standings(regatta_id, class_id)
+    if fmt == "html":
+        return HTMLResponse(content=export_standings_html(data))
+    if fmt == "docx":
+        return Response(content=export_standings_docx(data), media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document", headers={"Content-Disposition": f"attachment; filename=Protocol_{class_id}.docx"})
+    return Response(content=export_standings_csv(data, "utf-8-sig"), media_type="text/csv", headers={"Content-Disposition": f"attachment; filename=Protocol_{class_id}.csv"})
+class RaceCommand(BaseModel):
+    action: str
+    value: Optional[dict] = None
+@app.post("/api/race/command")
+async def api_race_command(cmd: RaceCommand):
+    conn = get_db()
+    st = conn.execute("SELECT * FROM regatta_state WHERE id = 1").fetchone()
+    marks = json.loads(st["marks_json"] or "{}")
+    now = time.time()
+    if cmd.action == "UPDATE_MARK" and cmd.value:
+        k = cmd.value.get("key")
+        if k:
+            marks.setdefault(k, {"name": k, "round": "PORT"}).update({"lat": float(cmd.value["lat"]), "lon": float(cmd.value["lon"])})
+            conn.execute("UPDATE regatta_state SET marks_json = ? WHERE id = 1", (json.dumps(marks, ensure_ascii=False),))
+    elif cmd.action == "SET_BOUNDARY" and cmd.value is not None:
+        conn.execute("UPDATE regatta_state SET boundary_json = ? WHERE id = 1", (json.dumps(cmd.value.get("points") or []),))
+    elif cmd.action == "SET_WIND" and cmd.value:
+        conn.execute("UPDATE regatta_state SET wind_mode = ?, wind_dir_deg = ?, wind_speed_kts = ? WHERE id = 1", (cmd.value.get("mode", "AUTO"), float(cmd.value.get("dir", 180)), float(cmd.value.get("speed", 8.5))))
+    elif cmd.action == "START_TIMER":
+        sec = int((cmd.value or {}).get("seconds", 300))
+        flag = str((cmd.value or {}).get("prep_flag", "P")).upper()
+        conn.execute("UPDATE live_telemetry SET auto_ocs_flag = ''")
+        conn.execute("UPDATE regatta_state SET race_status = 'STARTING', start_timestamp = ?, prep_duration_sec = ?, prep_flag = ? WHERE id = 1", (now + sec, sec, flag))
+    elif cmd.action == "GENERAL_RECALL":
+        conn.execute("UPDATE regatta_state SET race_status = 'GENERAL_RECALL', start_timestamp = 0 WHERE id = 1")
+    elif cmd.action == "CLEAR_OCS" and cmd.value:
+        conn.execute("UPDATE live_telemetry SET auto_ocs_flag = '' WHERE client_id = ?", (cmd.value.get("boat_id", ""),))
+    elif cmd.action == "RESET_RACE":
+        conn.execute("UPDATE regatta_state SET race_status = 'PREPARATION', start_timestamp = 0 WHERE id = 1")
+        conn.execute("UPDATE live_telemetry SET auto_ocs_flag = ''")
+    conn.commit()
+    conn.close()
+    manager.dirty = True
+    return {"status": "ok"}
+@app.post("/api/course/config")
+async def api_course_config(cfg: dict):
+    conn = get_db()
+    marks = json.loads(conn.execute("SELECT marks_json FROM regatta_state WHERE id = 1").fetchone()["marks_json"] or "{}")
+    if "add_mark" in cfg:
+        n = len([k for k in marks if k.startswith("mark_")]) + 1
+        marks[f"mark_{n}"] = {"lat": 56.0915 + n * 0.001, "lon": 60.7302, "name": f"Знак {n}", "round": "PORT"}
+    if "del_mark" in cfg and cfg["del_mark"] in marks:
+        del marks[cfg["del_mark"]]
+    conn.execute("UPDATE regatta_state SET marks_json = ? WHERE id = 1", (json.dumps(marks, ensure_ascii=False),))
+    conn.commit()
+    conn.close()
+    manager.dirty = True
+    return {"status": "ok"}
+@app.post("/api/course/routes")
+async def api_save_routes(payload: dict):
+    conn = get_db()
+    conn.execute("UPDATE regatta_state SET routes_json = ? WHERE id = 1", (json.dumps(payload, ensure_ascii=False),))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+@app.get("/api/tracks")
+async def api_list_tracks():
+    return {"tracks": sorted([f for f in os.listdir(TRACKS_DIR) if f.endswith(".json")], reverse=True)}
+@app.websocket("/ws/{role}/{client_id}")
+async def ws_endpoint(ws: WebSocket, role: str, client_id: str):
+    await manager.connect(ws, role, client_id)
+    await ws.send_json(build_full_state())
+    try:
+        while True:
+            data = await ws.receive_json()
+            if data.get("type") == "TELEMETRY":
+                conn = get_db()
+                st = conn.execute("SELECT * FROM regatta_state WHERE id = 1").fetchone()
+                marks = json.loads(st["marks_json"] or "{}")
+                lat, lon = float(data.get("lat") or 0.0), float(data.get("lon") or 0.0)
+                prev = conn.execute("SELECT auto_ocs_flag FROM live_telemetry WHERE client_id = ?", (client_id,)).fetchone()
+                ocs_flag = prev["auto_ocs_flag"] if prev else ""
+                rc, pin, m1 = marks.get("rc_boat"), marks.get("start_pin"), marks.get("mark_1")
+                if role == "racer" and rc and pin and m1 and st["start_timestamp"] > 0 and not ocs_flag:
+                    rem = float(st["start_timestamp"]) - time.time()
+                    if -1.5 <= rem <= 2.5 and signed_dist_to_line_m(lat, lon, rc["lat"], rc["lon"], pin["lat"], pin["lon"],
+                    m1["lat"], m1["lon"]) > 0.3:
+                        ocs_flag = "OCS"
+                conn.execute("INSERT OR REPLACE INTO live_telemetry (client_id, role, sail_number, helm_name, boat_class, battery, last_seen, auto_ocs_flag, telemetry_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (client_id, role, (data.get("sail_number") or client_id).upper(), data.get("helm_name") or "Спортсмен", data.get("boat_class") or "Оптимист", int(data.get("battery") or 100), time.time(), ocs_flag, json.dumps(data, ensure_ascii=False)))
+                conn.commit()
+                conn.close()
+                manager.dirty = True
+    except WebSocketDisconnect:
+        manager.disconnect(role, client_id)
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)
+
+
+==================== FILE: index.html ====================
+﻿<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PaRUS v3.0 — Телеметрия, Трансляция SailGP и Офис Регаты</title>
+    <link rel="stylesheet" href="/leaflet.css" />
+    <script src="/leaflet.js"></script>
+    <link rel="stylesheet" href="/style.css">
+</head>
+2.
+•
+
+
+<body>
+    <!-- ВЕРХНИЙ КОМАНДНЫЙ МОСТИК -->
+    <header class="topbar">
+        <div class="brand">
+            <span class="logo-dot" id="ws-dot"></span>
+            <strong>PaRUS <span class="ver-tag">3.0</span></strong>
+            <span class="badge" id="fleet-count">Флот: 0</span>
+        </div>
+
+        <!-- КНОПКА ЗАПУСКА РЕГАТЫ И PIN-КОДЫ -->
+        <div class="control-group regatta-life-box">
+            <button id="btn-regatta-toggle" class="btn btn-start-regatta" onclick="toggleRegattaLifecycle()">
+                ▶ Запустить Регату
+            </button>
+            <div id="pins-strip" class="pins-strip hidden" title="PIN-коды доступа для спортсменов и судей">
+                <span>Гонщик: <b id="pin-racer">----</b></span>
+                <button class="btn btn-secondary btn-xs" onclick="openPinsModal()">Все PIN / QR</button>
+            </div>
+        </div>
+
+        <!-- ВИДЖЕТ ВЕТРА -->
+        <div class="control-group wind-box">
+            <span>Ветер:</span>
+            <select id="wind-mode" onchange="updateWind()">
+                <option value="AUTO">АВТО (Флот / Знаки)</option>
+                <option value="MANUAL">РУЧНОЙ</option>
+            </select>
+            <input type="number" id="wind-dir" min="0" max="359" value="180" onchange="updateWind()">°
+            <input type="number" id="wind-spd" min="0" max="60" step="0.5" value="8.5" onchange="updateWind()">уз
+            <label class="mini-chk" title="Учитывать датчики судейских катеров и ESP32-S">
+                <input type="checkbox" id="wind-sensor-ovr" onchange="updateWind()"> ESP/ГК
+            </label>
+        </div>
+
+        <!-- СТАРТОВЫЙ ТАЙМЕР И ПРАВИЛО 30 -->
+        <div class="control-group timer-box">
+            <span id="race-timer" class="timer-display">05:00</span>
+            <select id="prep-flag" title="Подготовительный флаг (ППГ Пр. 30)">
+                <option value="P">Флаг P</option>
+                <option value="I">Флаг I</option>
+                <option value="Z">Флаг Z (20%)</option>
+                <option value="U">Флаг U</option>
+                <option value="BLACK">Black Flag</option>
+            </select>
+            <button class="btn btn-primary" onclick="startRaceTimer(300)">5м</button>
+            <button class="btn btn-primary" onclick="startRaceTimer(180)">3м</button>
+            <button class="btn btn-danger" onclick="sendRaceCmd('GENERAL_RECALL')" title="Общий отзыв">Отзыв</button>
+            <button class="btn btn-secondary" onclick="sendRaceCmd('RESET_RACE')">Сброс</button>
+        </div>
+
+        <!-- НАВИГАЦИЯ ПО КОНТУРАМ -->
+        <nav class="control-group nav-tabs">
+            <button class="tab-btn active" data-tab="live" onclick="switchTab('live')">Эфир / SailGP</button>
+            <button class="tab-btn" data-tab="judge" onclick="switchTab('judge')">Дистанция и ППГ</button>
+            <button class="tab-btn" data-tab="office" onclick="switchTab('office')">Регата (Офис)</button>
+            <button class="tab-btn" data-tab="replay" onclick="switchTab('replay')">Разбор (Replay)</button>
+        </nav>
+    </header>
+
+    <!-- ОСНОВНАЯ РАБОЧАЯ ОБЛАСТЬ -->
+    <div class="workspace">
+        <!-- ЛЕВАЯ ПАНЕЛЬ ИНСТРУМЕНТОВ -->
+        <aside class="sidebar" id="main-sidebar">
+            <!-- ВКЛАДКА 1: ЭФИР / ТРЕНЕР / СЛОИ SAILGP -->
+            <div id="tab-live" class="tab-content active">
+                <div class="panel-section">
+                    <h3>Камера, Фон и Хромакей (Эфир)</h3>
+                    <div class="btn-row">
+                        <button class="btn btn-primary" id="btn-pitch" onclick="toggle3DPitch()">3D Наклон
+                            (Pitch)</button>
+                        <button class="btn btn-secondary" id="btn-follow" onclick="toggleFollowLeader()">Следить за
+                            лидером</button>
+                    </div>
+                    <div class="row-inline" style="margin-top:8px;">
+                        <select id="bg-mode" onchange="applyMapBackground()">
+                            <option value="SATELLITE">Спутник + Вода</option>
+                            <option value="DARK">Темная тактическая</option>
+                            <option value="CHROMA">Хромакей (#00FF00)</option>
+                            <option value="SOLID">Однотонный фон (без карты)</option>
+                        </select>
+                        <input type="color" id="solid-bg-color" value="#0a2540" onchange="applyMapBackground()"
+                            title="Цвет однотонного фона">
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>Слои AR-графики (LiveLine)</h3>
+                    <div class="layers-grid">
+                        <label class="checkbox-row"><input type="checkbox" id="lyr-boundary" checked
+                                onchange="redrawAllLayers()"> Границы зоны (BOUNDARY)</label>
+                        <label class="checkbox-row"><input type="checkbox" id="lyr-wind" checked
+                                onchange="redrawAllLayers()"> Сетка ветра (1 Гц)</label>
+                        <label class="checkbox-row"><input type="checkbox" id="lyr-laylines" checked
+                                onchange="redrawAllLayers()"> Лейнлайны и сетка старта</label>
+                        <label class="checkbox-row"><input type="checkbox" id="lyr-zones" checked
+                                onchange="redrawAllLayers()"> Зоны знаков 3×LOA (Пр. 18)</label>
+                        <label class="checkbox-row"><input type="checkbox" id="lyr-rrs" checked
+                                onchange="redrawAllLayers()"> Подсветка ППГ (Галсы/Связ.)</label>
+                        <label class="checkbox-row"><input type="checkbox" id="lyr-trails" checked
+                                onchange="redrawAllLayers()"> Шлейфы треков</label>
+                        <label class="checkbox-row"><input type="checkbox" id="lyr-labels" checked
+                                onchange="redrawAllLayers()"> Выноски над лодками</label>
+                        <label class="checkbox-row"><input type="checkbox" id="lyr-hud" checked
+                                onchange="toggleHudVisibility()"> Виджеты эфира (HUD)</label>
+                    </div>
+                    <div class="row-inline" style="margin-top:6px;">
+                        <span class="hint-lbl">Плотность сетки ветра:</span>
+                        <input type="range" id="wind-grid-density" min="3" max="10" value="5"
+                            oninput="redrawAllLayers()">
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>Цепочка дистанций и Флот</h3>
+                    <div class="row-inline" style="margin-bottom:6px;">
+                        <select id="chain-target-filter" onchange="renderFleetAndHud()">
+                            <option value="LEADER">Цепочка от лидера</option>
+                        </select>
+                        <select id="chain-units" onchange="renderFleetAndHud()">
+                            <option value="M">Метры (м)</option>
+                            <option value="LOA">Корпуса (LOA)</option>
+                            <option value="SEC">Секунды (с)</option>
+                        </select>
+                    </div>
+                    <div class="btn-row" style="margin-bottom:8px;">
+                        <button class="btn btn-success btn-sm" onclick="sendRaceCmd('REQUEST_ALL_TRACKS')">📥 Собрать
+                            треки</button>
+                        <button class="btn btn-secondary btn-sm" onclick="sendRaceCmd('WAKE_ALL_BOATS')">🔔
+                            Разбудить</button>
+                    </div>
+                    <div id="fleet-list" class="fleet-list">
+                        <div class="empty-hint">Ожидание телеметрии яхт...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ВКЛАДКА 2: УСТАНОВКА ДИСТАНЦИИ, BOUNDARY И АМПАЙРЫ -->
+            <div id="tab-judge" class="tab-content">
+                <div class="panel-section">
+                    <h3>Конструктор дистанции (Клик по карте)</h3>
+                    <div class="btn-row" style="margin-bottom:6px;">
+                        <button class="btn btn-success btn-sm" onclick="cfgCourse({add_mark:true})">+ Знак</button>
+                        <button class="btn btn-secondary btn-sm" onclick="removeLastMark()">- Знак</button>
+                        <button class="btn btn-warn btn-sm" id="btn-draw-boundary" onclick="toggleBoundaryDraw()">⬡
+                            Граница зоны</button>
+                    </div>
+                    <label class="checkbox-row" style="margin-bottom:6px;">
+                        <input type="checkbox" id="chk-split-rc" onchange="cfgCourse({split_rc:this.checked})">
+                        Раздельное финишное судно ГК
+                    </label>
+                    <div id="mark-buttons" class="mark-buttons"></div>
+                    <div id="pick-status" class="pick-hint">Нажмите кнопку знака и кликните точку на воде</div>
+                    <div style="margin-top:8px;">
+                        <span class="hint-lbl">Последовательность огибания:</span>
+                        <input type="text" id="course-seq-input" class="dark-input" value="mark_1,mark_2,finish"
+                            onchange="saveCourseRoute()">
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>Контроль старта (OCS / UFD / BFD)</h3>
+                    <div id="ocs-alerts-box" class="rrs-box">Нарушений линии старта нет.</div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>Инспектор ППГ 2025–2028 и Пульт Ампайра</h3>
+                    <div class="rrs-selectors">Яхта А...
+                        Яхта Б...
+
+                        Выберите две яхты для анализа правил 10, 11/12/17 и зоны 3×LOA (Пр. 18).
+                        Красный (1 оборот)
+                        Красный (2 оборота)
+                        Желтый (Пр. 42)
+                        Зелено-белый (Нет наруш.)
+                        Синий флаг
+
+
+
+
+                        Выдать в эфир
+
+
+
+                        Офис регаты и Секретариат
+                        Полноэкранный модуль управления регатой, 4 протоколами гонки, гандикапами
+                        ORC/RS-2000/УПО/РПО/PY, флотами, пересадками и экспортом в SailingRaces / MS Word.
+                        📋 Открыть Офис Регаты
+
+
+                        Быстрый статус безопасности и обмера
+                        Загрузка журнала выхода на воду...
+
+                        Архив треков гоночного дня
+                        🔄 Обновить
+
+                        Нажмите «Обновить»...
+                        ▶ Загрузить выбранные треки
+
+
+                        Сравнение скорости и поворотов
+                        Выберите 2 или более треков для дебрифинга.
+
+
+                        RACE 1 · LEG 1/3
+                        💨 15.7 км/ч · 180°
+
+
+                        ▶ Старт
+
+                        1x
+                        2x
+                        5x
+                        10x
+
+
+                        00:00:00
+                        ✕
+
+
+                        Коды доступа к активной регате (4G / Wi-Fi)
+                        ✕
+
+
+
+                        Офис регаты и Судейский движок (ППГ 2025–2028)
+
+                        + Новая регата
+
+                        ✕ Закрыть
+
+                        1. Параметры и Классы
+                        2. Участники и Заявки
+                        3. Гонки и 4 Протокола
+                        4. Результаты и Печать
+                        5. Справочники / SailingRaces
+
+==================== FILE: app.js ====================
+﻿const WS_PROTO = location.protocol === "https:" ? "wss:" : "ws:";
+const CLIENT_ID = "DIRECTOR_" + Math.floor(1000 + Math.random() * 9000);
+
+let ws = null;
+let lastState = null;
+let activeTab = "live";
+let pickMarkKey = null;
+let drawingBoundary = false;
+let tempBoundaryPoints = [];
+let followLeader = false;
+let is3DPitch = false;
+let replayTimer = null;
+let replayIdx = 0;
+let replayPlaying = false;
+let replayTracks = [];
+let activeRegattaId = 1;
+let activeOfficeSubTab = "params";
+let selectedClassId = null;
+let selectedRaceId = null;
+let selectedProtocolType = "FINISH";
+
+const DEFAULT_CENTER = [60.7302, 56.0910]; // [lon, lat] оз. Синара
+
+const map = L.map('map').setView([56.0910, 60.7302], 15);
+const tileOsm = L.tileLayer('https://openstreetmap.org{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+const tileSat = L.tileLayer('https://arcgisonline.com{z}/{y}/{x}', { maxZoom: 19 });
+let mapReady = true;
+const boatTrails = {};
+const domMarkers = {};
+const arLayerGroup = L.layerGroup().addTo(map);
+map.on('click', function(e) {
+    const lat = Number(e.latlng.lat.toFixed(6));
+    const lon = Number(e.latlng.lng.toFixed(6));
+    if (drawingBoundary) {
+        tempBoundaryPoints.push([lat, lon]);
+        setPickStatus('Точек границы: ' + tempBoundaryPoints.length);
+        redrawAllLayers();
+        return;
+    }
+    if (pickMarkKey) {
+        sendRaceCmd('UPDATE_MARK', { key: pickMarkKey, lat: lat, lon: lon });
+        setPickStatus('Знак ' + pickMarkKey + ' установлен: ' + lat + ', ' + lon);
+        pickMarkKey = null;
+        renderMarkButtons();
+    }
+});
+function emptyFC() {
+    return { type: "FeatureCollection", features: [] };
+}
+
+function setPickStatus(txt) {
+    const el = document.getElementById("pick-status");
+    if (el) el.textContent = txt;
+}
+
+function connectWS() {
+    ws = new WebSocket('`' + (WS_PROTO) + '//' + (location.host) + '/ws/judge/' + (CLIENT_ID) + '`');
+    ws.onopen = () => {
+        const dot = document.getElementById("ws-dot");
+        if (dot) dot.classList.add("online");
+    };
+    ws.onclose = () => {
+        const dot = document.getElementById("ws-dot");
+        if (dot) dot.classList.remove("online");
+        setTimeout(connectWS, 2000);
+    };
+    ws.onmessage = (ev) => {
+        try {
+            const msg = JSON.parse(ev.data);
+            if (msg.type === "STATE_UPDATE") {
+                lastState = msg;
+                activeRegattaId = msg.race?.active_regatta_id || activeRegattaId;
+                recordTrails(msg.boats || {});
+                syncTopbar(msg);
+                renderFleetAndHud();
+                renderMarkButtons();
+                renderOcsAlerts();
+                redrawAllLayers();
+            } else if (msg.type === "UMPIRE_EVENT" && msg.event) {
+                showToast('`Ампайр: ' + (msg.event.sail_number) + ' — ' + (msg.event.flag) + ' (' + (msg.event.rule) + ')`');
+            }
+        } catch (err) {
+            console.error("WS parse error", err);
+        }
+    };
+}
+
+function recordTrails(boats) {
+    Object.values(boats).forEach((b) => {
+        const t = b.telemetry || {};
+        if (!t.lat || !t.lon) return;
+        const arr = (boatTrails[b.client_id] = boatTrails[b.client_id] || []);
+        const last = arr[arr.length - 1];
+        if (!last || Math.abs(last[0] - t.lon) > 1e-6 || Math.abs(last[1] - t.lat) > 1e-6) {
+            arr.push([t.lon, t.lat]);
+            if (arr.length > 180) arr.shift();
+        }
+    });
+}
+
+function syncTopbar(st) {
+    const race = st.race || {};
+    const boats = Object.values(st.boats || {});
+    const fc = document.getElementById("fleet-count");
+    if (fc) fc.textContent = `Флот: ' + (boats.length) + '`;
+
+    const btnLife = document.getElementById("btn-regatta-toggle");
+    const pinsStrip = document.getElementById("pins-strip");
+    if (btnLife) {
+        if (race.is_running) {
+            btnLife.textContent = "⏹ Завершить Регату";
+            btnLife.className = "btn btn-danger";
+            if (pinsStrip) pinsStrip.classList.remove("hidden");
+            const pr = document.getElementById("pin-racer");
+            if (pr) pr.textContent = (race.pins && race.pins.racer) || "----";
+        } else {
+            btnLife.textContent = "▶ Запустить Регату";
+            btnLife.className = "btn btn-start-regatta";
+            if (pinsStrip) pinsStrip.classList.add("hidden");
+        }
+    }
+
+    const wDir = document.getElementById("wind-dir");
+    const wSpd = document.getElementById("wind-spd");
+    const wMode = document.getElementById("wind-mode");
+    if (wDir && document.activeElement !== wDir) wDir.value = Math.round(race.wind_dir_deg || 180);
+    if (wSpd && document.activeElement !== wSpd) wSpd.value = Number(race.wind_speed_kts || 8.5).toFixed(1);
+    if (wMode && document.activeElement !== wMode) wMode.value = race.wind_mode || "AUTO";
+
+    const hudRace = document.getElementById("hud-race-info");
+    if (hudRace) hudRace.textContent = `RACE ' + (race.race_number || 1) + ' · ' + (race.status || "PREP") + '`;
+    const hudWind = document.getElementById("hud-wind-info");
+    if (hudWind) {
+        const kmh = ((race.wind_speed_kts || 0) * 1.852).toFixed(1);
+        hudWind.textContent = `💨 ' + (kmh) + ' км/ч · ' + (Math.round(race.wind_dir_deg || 180)) + '°`;
+    }
+}
+
+setInterval(() => {
+    const el = document.getElementById("race-timer");
+    if (!el || !lastState || !lastState.race) return;
+    const ts = Number(lastState.race.start_timestamp || 0);
+    if (!ts) {
+        el.textContent = "05:00";
+        el.style.color = "#e2e8f0";
+        return;
+    }
+    const diff = Math.round(ts - Date.now() / 1000);
+    const abs = Math.abs(diff);
+    const mm = String(Math.floor(abs / 60)).padStart(2, "0");
+    const ss = String(abs % 60).padStart(2, "0");
+    if (diff > 0) {
+        el.textContent = `-' + (mm) + ':' + (ss) + '`;
+        el.style.color = diff <= 60 ? "#f59e0b" : "#38bdf8";
+    } else {
+        el.textContent = `+' + (mm) + ':' + (ss) + '`;
+        el.style.color = "#10b981";
+    }
+}, 250);
+
+async function apiJson(url, opts = {}) {
+    const res = await fetch(url, {
+        headers: { "Content-Type": "application/json" },
+        ...opts
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+}
+
+async function toggleRegattaLifecycle() {
+    const running = lastState?.race?.is_running;
+    if (running) {
+        if (!confirm("Остановить активную регату?")) return;
+        await apiJson("/api/regatta/stop", { method: "POST" });
+    } else {
+        const res = await apiJson("/api/regatta/start", {
+            method: "POST",
+            body: JSON.stringify({ regatta_id: activeRegattaId })
+        });
+        openPinsModal(res);
+    }
+}
+
+function openPinsModal(overrideData = null) {
+    const modal = document.getElementById("pins-modal");
+    const body = document.getElementById("pins-modal-body");
+    if (!modal || !body) return;
+    const pins = overrideData?.pins || lastState?.race?.pins || {};
+    const ip = overrideData?.lan_ip || lastState?.lan_ip || location.hostname;
+    const port = location.port || "8000";
+    const labels = {
+        racer: "Спортсмены (Яхты)",
+        judge_start: "Стартовое судно ГК",
+        judge_finish: "Финишное судно ГК",
+        judge_mark: "Судьи на знаках",
+        umpire: "Ампайры (Вода)",
+        measurer: "Меритель (Обмер)",
+        secretary: "Секретариат"
+    };
+    let html = `<p style="margin-bottom:10px;color:#94a3b8;">Адрес сервера в локальной сети: <b>http://' + (ip) + ':' + (port) + '</b></p><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">`;
+    Object.entries(labels).forEach(([k, title]) => {
+        html += '<div style="background:#0f172a;padding:10px;border-radius:8px;border:1px solid #334155;"> <div style="font-size:12px;color:#94a3b8;">' + (title) + '</div> <div style="font-size:22px;font-weight:700;color:#38bdf8;letter-spacing:2px;">' + (pins[k] || "----") + '</div> </div>';
+    });
+    html += '</div >';
+    body.innerHTML = html;
+    modal.classList.remove("hidden");
+}
+function closePinsModal() {
+    document.getElementById("pins-modal")?.classList.add("hidden");
+}
+async function sendRaceCmd(action, value = null) {
+    await apiJson("/api/race/command", {
+        method: "POST",
+        body: JSON.stringify({ action, value })
+    });
+}
+function startRaceTimer(seconds) {
+    const flag = document.getElementById("prep-flag")?.value || "P";
+    sendRaceCmd("START_TIMER", { seconds, prep_flag: flag });
+}
+function updateWind() {
+    const mode = document.getElementById("wind-mode")?.value || "AUTO";
+    const dir = Number(document.getElementById("wind-dir")?.value || 180);
+    const speed = Number(document.getElementById("wind-spd")?.value || 8.5);
+    const sensor_override = Boolean(document.getElementById("wind-sensor-ovr")?.checked);
+    sendRaceCmd("SET_WIND", { mode, dir, speed, sensor_override });
+}
+function switchTab(tabName) {
+    activeTab = tabName;
+    document.querySelectorAll(".tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === tabName);
+    });
+    document.querySelectorAll(".tab-content").forEach((c) => {
+        c.classList.toggle("active", c.id === 'tab-' + tabName);
+    });
+    if (tabName === "replay") refreshTrackList();
+    if (tabName === "office") openOfficeModal();
+}
+function toggle3DPitch() {
+    is3DPitch = !is3DPitch;
+    
+    document.getElementById("btn-pitch")?.classList.toggle("active", is3DPitch);
+}
+function toggleFollowLeader() {
+    followLeader = !followLeader;
+    document.getElementById("btn-follow")?.classList.toggle("active", followLeader);
+}
+function applyMapBackground() {
+    const mode = document.getElementById('bg-mode') ? document.getElementById('bg-mode').value : 'SATELLITE';
+    if (mode === 'SATELLITE') { map.removeLayer(tileOsm); tileSat.addTo(map); }
+    else { map.removeLayer(tileSat); tileOsm.addTo(map); }
+}
+function toggleHudVisibility() {
+    const show = document.getElementById("lyr-hud")?.checked;
+    document.querySelectorAll(".broadcast-hud").forEach((el) => {
+        el.style.display = show ? "" : "none";
+    });
+}
+async function cfgCourse(payload) {
+    await apiJson("/api/course/config", {
+        method: "POST",
+        body: JSON.stringify(payload)
+    });
+}
+function removeLastMark() {
+    const marks = Object.keys(lastState?.race?.marks || {}).filter((k) => k.startsWith("mark_"));
+    if (marks.length) cfgCourse({ del_mark: marks[marks.length - 1] });
+}
+function toggleBoundaryDraw() {
+    const btn = document.getElementById("btn-draw-boundary");
+    if (!drawingBoundary) {
+        drawingBoundary = true;
+        tempBoundaryPoints = [];
+        if (btn) btn.textContent = "✔ Сохранить границу";
+        setPickStatus("Кликайте углы акватории на карте...");
+    } else {
+        drawingBoundary = false;
+        if (btn) btn.textContent = "⬡ Граница зоны";
+        sendRaceCmd("SET_BOUNDARY", { points: tempBoundaryPoints });
+        setPickStatus('Граница сохранена(' + ( tempBoundaryPoints.length ) + ' точек)');
+    }
+}
+function saveCourseRoute() {
+    const seq = document.getElementById("course-seq-input")?.value || "";
+    apiJson("/api/course/routes", {
+        method: "POST",
+        body: JSON.stringify({ sequence: seq })
+    });
+}
+function renderMarkButtons() {
+    const box = document.getElementById("mark-buttons");
+    if (!box) return;
+    const marks = lastState?.race?.marks || {};
+    let html = "";
+    Object.entries(marks).forEach(([k, m]) => {
+        const active = pickMarkKey === k ? "btn-warn" : "btn-secondary";
+        html += `<button class="btn ' + (active) + ' btn-sm" onclick="startPickMark((k))">📍 ' + (m.name || k) + '</button>`;
+    });
+    box.innerHTML = html;
+}
+function startPickMark(key) {
+    pickMarkKey = key;
+    setPickStatus('Кликните на воде точку для установки: ' + ( key ) + '');
+    renderMarkButtons();
+}
+function renderOcsAlerts() {
+    const box = document.getElementById("ocs-alerts-box");
+    if (!box) return;
+    const boats = Object.values(lastState?.boats || {}).filter((b) => b.auto_ocs_flag);
+    if (!boats.length) {
+        box.innerHTML = "Нарушений линии старта нет.";
+        return;
+    }
+    box.innerHTML = boats.map((b) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid #334155;"> <span><b style="color:#ef4444;">' + (b.auto_ocs_flag) + '</b> · ' + (b.sail_number) + ' (' + (b.helm_name) + ')</span> <button class="btn btn-secondary btn-xs" onclick="sendRaceCmd('CLEAR_OCS',{boat_id:(b.client_id)})">Снять</button> </div>`).join("");
+}
+function renderFleetAndHud() {
+    const list = document.getElementById("fleet-list");
+    if (!list) return;
+    const boats = Object.values(lastState?.boats || {});
+    if (!boats.length) {
+        list.innerHTML = `<div class="empty-hint">Ожидание телеметрии яхт...</div>`;
+        return;
+    }
+    if (followLeader && boats[0]?.telemetry?.lat && boats[0]?.telemetry?.lon) {
+        map.setView([boats[0].telemetry.lat, boats[0].telemetry.lon]);
+    }
+    list.innerHTML = boats.map((b, idx) => {
+        const t = b.telemetry || {};
+        const penBadge = b.auto_ocs_flag
+            ? '<span style="background:#dc2626;color:#fff;padding:1px 5px;border-radius:4px;font-size:11px;">' + (b.auto_ocs_flag) + '</span>'
+            : b.active_penalty_turns > 0
+                ? '<span style="background:#d97706;color:#fff;padding:1px 5px;border-radius:4px;font-size:11px;">P:' + (b.active_penalty_turns) + '</span>'
+                : "";
+        return '<div class="fleet-item" style="padding:6px 8px;border-bottom:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center;"> <div> <b>#' + (idx + 1) + ' ' + (b.sail_number) + '</b> ' + (penBadge) + ' <div style="font-size:11px;color:#94a3b8;">' + (b.helm_name) + ' · ' + (b.boat_class) + '</div> </div> <div style="text-align:right;font-size:12px;"> <div><b>' + (Number(t.sog_kts || 0).toFixed(1)) + '</b> уз</div> <div style="color:#64748b;">' + (Math.round(t.cog_deg || 0)) + '° · 🔋' + (b.battery) + '%</div> </div> </div>';
+    }).join("");
+}
+function redrawAllLayers() {
+    if (!lastState) return;
+    arLayerGroup.clearLayers();
+    const race = lastState.race || {};
+    const marks = race.marks || {};
+    const boats = Object.values(lastState.boats || {});
+    const bnd = drawingBoundary ? tempBoundaryPoints : (race.boundary || []);
+    if (bnd.length >= 2) { L.polygon(bnd, { color: '#f59e0b', weight: 2, fillOpacity: 0.1 }).addTo(arLayerGroup); }
+    if (marks.rc_boat && marks.start_pin) {
+        L.polyline([[marks.rc_boat.lat, marks.rc_boat.lon], [marks.start_pin.lat, marks.start_pin.lon]], { color: '#38bdf8', weight: 3, dashArray: '6,6' }).addTo(arLayerGroup);
+    }
+    Object.entries(marks).forEach(function(pair) {
+        const k = pair[0], m = pair[1];
+        if (!m || !m.lat || !m.lon) return;
+        L.circleMarker([m.lat, m.lon], { radius: 8, color: '#fff', fillColor: k.indexOf('rc') >= 0 ? '#3b82f6' : '#f97316', fillOpacity: 1 }).bindTooltip(m.name || k).addTo(arLayerGroup);
+    });
+    boats.forEach(function(b) {
+        const t = b.telemetry || {};
+        if (t.lat && t.lon) {
+            L.circleMarker([t.lat, t.lon], { radius: 7, color: '#fff', fillColor: b.auto_ocs_flag ? '#ef4444' : '#10b981', fillOpacity: 1 }).bindTooltip(b.sail_number).addTo(arLayerGroup);
+        }
+    });
+}
+function circleCoords(lon, lat, radiusMeters) {
+    const pts = [];
+    const dLat = radiusMeters / 111132.0;
+    const dLon = radiusMeters / (111320.0 * Math.cos((lat * Math.PI) / 180));
+    for (let i = 0; i <= 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        pts.push([lon + Math.cos(a) * dLon, lat + Math.sin(a) * dLat]);
+    }
+    return pts;
+}
+// --- ОФИС РЕГАТЫ И СЕКРЕТАРИАТ ---
+function openOfficeModal() {
+    document.getElementById("office-modal")?.classList.remove("hidden");
+    loadOfficeData();
+}
+function closeOfficeModal() {
+    document.getElementById("office-modal")?.classList.add("hidden");
+}
+function switchOfficeTab(sub) {
+    activeOfficeSubTab = sub;
+    document.querySelectorAll(".office-tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.sub === sub);
+    });
+    loadOfficeData();
+}
+async function createNewRegatta() {
+    const name = prompt("Название новой регаты:", "Кубок Урала 2026");
+    if (!name) return;
+    const res = await apiJson("/api/regattas", {
+        method: "POST",
+        body: JSON.stringify({ name })
+    });
+    activeRegattaId = res.regatta_id;
+    loadOfficeData();
+}
+async function loadOfficeData() {
+    const box = document.getElementById('office-body');
+    if (!box) return;
+    try {
+        const full = await apiJson('/api/regattas/' + activeRegattaId + '/full');
+        const reg = full.regatta || {};
+        const classes = full.classes || new Array();
+        const entries = full.entries || new Array();
+        const races = full.races || new Array();
+        if (!selectedClassId && classes.length) selectedClassId = classes.at(0).id;
+        if (!selectedRaceId && races.length) selectedRaceId = races.at(0).id;
+        if (activeOfficeSubTab === 'params') {
+            let clsHtml = '';
+            classes.forEach((c) => {
+                clsHtml += '<div style="display:flex;justify-content:space-between;padding:6px;border-bottom:1px solid #1e293b;"><b>' + c.name + '</b><button class="btn btn-danger btn-xs" onclick="deleteRegattaClass(' + c.id + ')">X</button></div>';
+            });
+            box.innerHTML = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;"><div style="background:#0f172a;padding:14px;border-radius:8px;border:1px solid #334155;"><h4>Параметры</h4><div class="form-row"><label>Название:</label><input id="off-name" class="dark-input" value="' + (reg.name || '') + '"></div><div class="form-row"><label>Место:</label><input id="off-place" class="dark-input" value="' + (reg.place || '') + '"></div><div class="form-row"><label>Даты:</label><input id="off-dates" class="dark-input" value="' + (reg.dates || '') + '"></div><div class="form-row"><label>Председатель ГК:</label><input id="off-cj" class="dark-input" value="' + (reg.chief_judge_name || '') + '"></div><div class="form-row"><label>Секретарь:</label><input id="off-cs" class="dark-input" value="' + (reg.chief_secretary_name || '') + '"></div><button class="btn btn-primary" onclick="saveRegattaParams()">Сохранить</button></div><div style="background:#0f172a;padding:14px;border-radius:8px;border:1px solid #334155;"><h4>Классы</h4><div style="display:flex;gap:6px;margin-bottom:10px;"><input id="new-cls-name" class="dark-input" placeholder="Класс"><button class="btn btn-success btn-sm" onclick="addRegattaClass()">+ Класс</button></div>' + clsHtml + '</div></div>';
+        } else if (activeOfficeSubTab === 'entries') {
+            let opts = classes.map((c) => '<option value="' + c.id + '">' + c.name + '</option>').join('');
+            let rowsHtml = entries.map((e) => '<tr><td><b>' + e.sail_number + '</b></td><td>' + e.helm_name + '</td><td>' + (e.city || '-') + '</td><td><button class="btn btn-danger btn-xs" onclick="deleteEntry(' + e.id + ')">X</button></td></tr>').join('');
+            box.innerHTML = '<div style="display:flex;gap:8px;margin-bottom:12px;"><select id="ent-cls" class="dark-input">' + opts + '</select><input id="ent-sail" class="dark-input" placeholder="Парус"><input id="ent-helm" class="dark-input" placeholder="Рулевой"><input id="ent-city" class="dark-input" placeholder="Город"><button class="btn btn-success" onclick="addRegattaEntry()">+ Заявить</button></div><table class="data-table" style="width:100%"><thead><tr><th>Парус</th><th>Рулевой</th><th>Город</th><th></th></tr></thead><tbody>' + rowsHtml + '</tbody></table>';
+        } else if (activeOfficeSubTab === 'protocols') {
+            const pdata = await apiJson('/api/races/' + selectedRaceId + '/protocols');
+            const rows = (pdata.protocols && pdata.protocols.FINISH) || new Array();
+            let rOpts = races.map((r) => '<option value="' + r.id + '">' + r.name + '</option>').join('');
+            let txt = rows.map((r) => (r.sail_number + ' ' + (r.penalty_code || '')).trim()).join('\n');
+            box.innerHTML = '<div style="display:flex;gap:8px;margin-bottom:12px;"><select class="dark-input" onchange="selectedRaceId=Number(this.value);loadOfficeData();">' + rOpts + '</select><button class="btn btn-secondary btn-sm" onclick="addRaceItem()">+ Гонка</button></div><textarea id="proto-bulk" class="dark-input" rows="8">' + txt + '</textarea><button class="btn btn-primary" onclick="saveProtocolBulk()">Сохранить протокол</button>';
+        } else if (activeOfficeSubTab === 'standings') {
+            const st = await apiJson('/api/regattas/' + activeRegattaId + '/standings/' + selectedClassId);
+            const rows = st.standings || new Array();
+            let cOpts = classes.map((c) => '<option value="' + c.id + '">' + c.name + '</option>').join('');
+            let sRows = rows.map((r) => '<tr><td><b>' + r.place + '</b></td><td>' + r.sail_number + '</td><td>' + r.helm_name + '</td><td>' + (r.race_cells || new Array()).join(' | ') + '</td><td><b>' + r.net_points + '</b></td></tr>').join('');
+            box.innerHTML = '<div style="display:flex;gap:8px;margin-bottom:12px;"><select class="dark-input" onchange="selectedClassId=Number(this.value);loadOfficeData();">' + cOpts + '</select><a class="btn btn-secondary btn-sm" href="/api/regattas/' + activeRegattaId + '/export/' + selectedClassId + '?fmt=csv_utf8" target="_blank">CSV</a><a class="btn btn-primary btn-sm" href="/api/regattas/' + activeRegattaId + '/export/' + selectedClassId + '?fmt=docx" target="_blank">Word</a></div><table class="data-table" style="width:100%"><thead><tr><th>Место</th><th>Парус</th><th>Рулевой</th><th>Гонки</th><th>Очки</th></tr></thead><tbody>' + sRows + '</tbody></table>';
+        } else {
+            box.innerHTML = 'Справочники ВФПС и SailingRaces активны.';
+        }
+    } catch (e) {
+        box.innerHTML = 'Ошибка: ' + e.message;
+    }
+}
+async function saveRegattaParams() {
+    await apiJson('/api/regattas/' + activeRegattaId, { method: 'PATCH', body: JSON.stringify({ name: document.getElementById('off-name').value, place: document.getElementById('off-place').value, dates: document.getElementById('off-dates').value, chief_judge_name: document.getElementById('off-cj').value, chief_secretary_name: document.getElementById('off-cs').value }) });
+    showToast('Сохранено');
+}
+async function addRegattaClass() {
+    const name = document.getElementById('new-cls-name').value;
+    if (!name) return;
+    await apiJson('/api/regattas/' + activeRegattaId + '/classes', { method: 'POST', body: JSON.stringify({ name: name }) });
+    loadOfficeData();
+}
+async function deleteRegattaClass(cid) {
+    await apiJson('/api/classes/' + cid, { method: 'DELETE' });
+    loadOfficeData();
+}
+async function addRegattaEntry() {
+    const class_id = Number(document.getElementById('ent-cls').value || selectedClassId);
+    const sail_number = document.getElementById('ent-sail').value;
+    const helm_name = document.getElementById('ent-helm').value;
+    const city = document.getElementById('ent-city').value;
+    if (!sail_number) return;
+    await apiJson('/api/regattas/' + activeRegattaId + '/entries', { method: 'POST', body: JSON.stringify({ class_id: class_id, sail_number: sail_number, helm_name: helm_name, city: city }) });
+    loadOfficeData();
+}
+async function deleteEntry(eid) {
+    await apiJson('/api/entries/' + eid, { method: 'DELETE' });
+    loadOfficeData();
+}
+async function addRaceItem() {
+    await apiJson('/api/regattas/' + activeRegattaId + '/races', { method: 'POST', body: '{}' });
+    loadOfficeData();
+}
+async function saveProtocolBulk() {
+    const raw = document.getElementById('proto-bulk').value || '';
+    const rows = raw.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => ({ sail_number: l, penalty_code: '' }));
+    await apiJson('/api/races/' + selectedRaceId + '/protocols/' + selectedProtocolType, { method: 'POST', body: JSON.stringify({ rows: rows }) });
+    showToast('Протокол сохранён');
+}
+async function refreshTrackList() {
+    const box = document.getElementById('track-list-box');
+    if (!box) return;
+    const res = await apiJson('/api/tracks');
+    const tracks = res.tracks || new Array();
+    box.innerHTML = tracks.length ? tracks.map((fn) => '' + fn + '').join('') : 'Сохранённых треков пока нет.';
+}
+function showToast(txt) { console.log('[PaRUS]', txt); }
+connectWS();
+
+    "============================================================",
+    "БАЗА ЗНАНИЙ И МАСТЕР-ПРОМТ ПРОЕКТА PaRUS 3.0",
+    "Обновлено: " + datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    "Акватория: оз. Синара, г. Снежинск (lat 56.0910, lon 60.7302)",
+    "============================================================",
+    "",
+    "1. ПРАВИЛА ГЕНЕРАЦИИ КОДА И РАБОТЫ В POWERSHELL:",
+    "- Запрещено вставлять длинные шаблоны с обратными кавычками (`) и пустыми скобками ([]) напрямую через буфер чата.",
+    "- Все правки вносить через локальные Python-скрипты (repair.py) с использованием list()/dict(), new Array() и одинарных кавычек.",
+    "- В однострочниках PowerShell внутри python -c использовать chr(34) вместо двойных кавычек.",
+    "- Проверка перед запуском: .\\venv\\Scripts\\python.exe -m py_compile database.py scoring_engine.py server.py ; node --check app.js",
+    "",
+    "2. ЭТАЛОН ИНТЕРФЕЙСА (SailGP LiveLine / SAP Sailing):",
+    "- Эфирная AR-графика поверх локального Leaflet (спутник Esri, OSM, хромакей #00FF00).",
+    "- Отрисовка стартовой линии, зон знаков 3xLOA (Пр. 18 ППГ), границ акватории, шлейфов треков и выносок над яхтами.",
+    "- Мультиролевой доступ по 4-значным PIN-кодам (racer, judge_start, judge_finish, judge_mark, umpire, measurer, secretary).",
+    "- Судейский Офис и Секретариат (аналог SailingRaces): протоколы START/ZONE/FINISH/PROTEST, расчёт очков с выбросами, экспорт CSV/HTML/DOCX.",
+    "- Вкладка Разбор (Replay): загрузка треков .json/.gz и воспроизведение гонки.",
+    "
+]
