@@ -564,6 +564,14 @@ async def api_verify_string_rule(boat_id: str, payload: dict):
     res = check_string_rule(pts, marks, seq)
     return res
 
+
+@app.get("/api/all_regattas")
+async def api_all_regattas():
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT id, name, place, dates FROM regattas ORDER BY id DESC").fetchall()]
+    conn.close()
+    return {"regattas": rows}
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)

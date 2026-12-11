@@ -1,6 +1,6 @@
-import 'package:flutter_ringtone_player/flutter_ringtone_player.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../services/telemetry_service.dart';
@@ -43,7 +43,8 @@ class _RacerScreenState extends State<RacerScreen> {
         final rem = (target - DateTime.now().millisecondsSinceEpoch / 1000.0).round();
         if (rem != _lastBeepSec && (rem == 10 || (rem >= 1 && rem <= 5) || rem == 0)) {
           _lastBeepSec = rem;
-          FlutterRingtonePlayer().playNotification();
+          SystemSound.play(SystemSoundType.alert);
+          HapticFeedback.heavyImpact();
         }
       }
       if (mounted) setState(() {});

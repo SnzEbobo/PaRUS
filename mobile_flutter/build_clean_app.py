@@ -1,43 +1,21 @@
-import os, re
+import os
 
-# 1. Читаем точную сигнатуру saveProfile из telemetry_service.dart
-ts_path = os.path.join("lib", "services", "telemetry_service.dart")
-with open(ts_path, "r", encoding="utf-8") as f:
-    ts = f.read()
+# 1. Убираем устаревший flutter_ringtone_player из pubspec.yaml
+with open("pubspec.yaml", "r", encoding="utf-8") as f:
+    pub_lines = [l for l in f.readlines() if "flutter_ringtone_player" not in l]
+with open("pubspec.yaml", "w", encoding="utf-8") as f:
+    f.writelines(pub_lines)
 
-m_sig = re.search(r"Future<void>\s+saveProfile\s*\(\{([^}]+)\}\)", ts)
-print("FOUND_SIGNATURE:", m_sig.group(1) if m_sig else "NOT_FOUND")
+# 2. Заменяем вызов FlutterRingtonePlayer на встроенный SystemSound + HapticFeedback в racer_screen.dart
+rs_path = os.path.join("lib", "ui", "racer_screen.dart")
+with open(rs_path, "r", encoding="utf-8") as f:
+    rs = f.read()
 
-# 2. Обновляем вызов saveProfile в lib/main.dart с учётом всех параметров (включая school: '')
-m_path = os.path.join("lib", "main.dart")
-with open(m_path, "r", encoding="utf-8") as f:
-    main_code = f.read()
+rs = rs.replace("import 'package:flutter_ringtone_player/flutter_ringtone_player.dart';\n", "")
+rs = rs.replace("import 'package:flutter/material.dart';", "import 'package:flutter/material.dart';\nimport 'package:flutter/services.dart';")
+rs = rs.replace("FlutterRingtonePlayer().playNotification();", "SystemSound.play(SystemSoundType.alert);\n          HapticFeedback.heavyImpact();")
 
-old_call = re.search(r"await _service\.saveProfile\([^;]+\);", main_code)
-if old_call and m_sig:
-    params_raw = [p.strip() for p in m_sig.group(1).split(",") if p.strip()]
-    known_map = {
-        "host": "_hostCtrl.text.trim()",
-        "port": "_portCtrl.text.trim()",
-        "sail": "_sailCtrl.text.trim().toUpperCase()",
-        "helm": "_helmCtrl.text.trim()",
-        "bClass": "_selectedClass",
-        "coach": "''",
-        "mount": "'DECK'",
-        "school": "''",
-        "club": "''",
-        "city": "''",
-        "role": "_selectedRole",
-    }
-    args = list()
-    for p in params_raw:
-        # извлекаем имя параметра (последнее слово до '=' если есть дефолт)
-        left = p.split("=")[0].strip()
-        pname = left.split()[-1]
-        val = known_map.get(pname, "''")
-        args.append(f"      {pname}: {val},")
-    new_call = "await _service.saveProfile(\n" + "\n".join(args) + "\n    );"
-    main_code = main_code.replace(old_call.group(0), new_call)
-    with open(m_path, "w", encoding="utf-8") as f:
-        f.write(main_code)
-    print("UPDATED_SAVE_PROFILE_CALL:\n" + new_call)
+with open(rs_path, "w", encoding="utf-8") as f:
+    f.write(rs)
+
+print("RINGTONE_REPLACED_WITH_NATIVE_SYSTEM_SOUND_OK")
