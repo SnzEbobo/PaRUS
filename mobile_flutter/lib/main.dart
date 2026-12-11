@@ -89,6 +89,7 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
       sail: _sailCtrl.text.trim().toUpperCase(),
       helm: _helmCtrl.text.trim(),
       bClass: _selectedClass,
+      coach: '',
     );
   }
 
@@ -118,15 +119,13 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
 
       if (!mounted) return;
       if (role == 'racer') {
-        _service.isRaceLocked = true;
-        await _service.startSession();
+        await _service.startSession(lockForRace: true);
         if (!mounted) return;
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => RacerScreen(service: _service)),
         );
       } else {
-        _service.isRaceLocked = false;
-        await _service.startSession();
+        await _service.startSession(lockForRace: false);
         if (!mounted) return;
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => JudgeCoachScreen(service: _service)),
@@ -139,8 +138,7 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
 
   Future<void> _startFreeTraining() async {
     await _persistProfile();
-    _service.isRaceLocked = false;
-    await _service.startSession();
+    await _service.startSession(lockForRace: false);
     if (!mounted) return;
     if (_selectedRole == 'racer') {
       Navigator.of(context).pushReplacement(
