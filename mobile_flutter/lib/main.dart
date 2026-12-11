@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:path_provider/path_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 import 'services/telemetry_service.dart';
 import 'ui/judge_coach_screen.dart';
 import 'ui/racer_screen.dart';
@@ -82,13 +82,13 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
   }
 
   Future<void> _persistProfile() async {
+    _service.role = _selectedRole;
     await _service.saveProfile(
       host: _hostCtrl.text.trim(),
       port: _portCtrl.text.trim(),
       sail: _sailCtrl.text.trim().toUpperCase(),
       helm: _helmCtrl.text.trim(),
       bClass: _selectedClass,
-      role: _selectedRole,
     );
   }
 
@@ -118,13 +118,15 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
 
       if (!mounted) return;
       if (role == 'racer') {
-        await _service.startSession(lockedRace: true);
+        _service.isRaceLocked = true;
+        await _service.startSession();
         if (!mounted) return;
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => RacerScreen(service: _service)),
         );
       } else {
-        await _service.startSession(lockedRace: false);
+        _service.isRaceLocked = false;
+        await _service.startSession();
         if (!mounted) return;
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => JudgeCoachScreen(service: _service)),
@@ -137,7 +139,8 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
 
   Future<void> _startFreeTraining() async {
     await _persistProfile();
-    await _service.startSession(lockedRace: false);
+    _service.isRaceLocked = false;
+    await _service.startSession();
     if (!mounted) return;
     if (_selectedRole == 'racer') {
       Navigator.of(context).pushReplacement(
@@ -182,7 +185,7 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
         backgroundColor: const Color(0xFF111827),
         actions: [
           IconButton(
-            tooltip: 'Импорт трека',
+            tooltip: 'Проверить локальные треки',
             icon: const Icon(Icons.folder_open),
             onPressed: _importTrackFile,
           ),
@@ -286,12 +289,12 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
                 children: [
                   TextField(
                     controller: _pinCtrl,
-                    keyboardType: TextInputType.number,
-                    maxLength: 4,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, letterSpacing: 10),
-                    decoration: const InputDecoration(
-                      hintText: '0000',counterText: '',
+                    keyboardType: TextInputType.number,maxLength: 4,
+textAlign: TextAlign.center,
+style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, letterSpacing: 10),
+decoration: const InputDecoration(
+hintText: '0000',
+counterText: '',
 border: OutlineInputBorder(),
 ),
 ),
