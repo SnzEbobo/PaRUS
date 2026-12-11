@@ -932,9 +932,54 @@ tbl.appendChild(tr);
 });
 box.appendChild(tbl);
 } else {
-box.appendChild(mk("div", "rrs-box", "Справочники классов ВФПС (Оптимист, Кадет, Луч, 420, ILCA 4/6/7, 29er, Финн, 470, SB20, MX700, Open 800), коды штрафов ППГ 2025–2028 (OCS, UFD, BFD, ZFP, DSQ, DNF, DNS, RDG, SCP) и расчёт очков с выбросом активны."));
-}
-} catch (e) {
+const mData = await apiJson("/api/regattas/" + activeRegattaId + "/measurements");
+            const mList = mData.measurements || new Array();
+            const mBar = mk("div", "row-inline", "", "margin-bottom:10px;flex-wrap:wrap;");
+            const mSail = mk("input", "dark-input"); mSail.placeholder = "Парус (RUS 101)";
+            const mCert = mk("input", "dark-input"); mCert.placeholder = "№ Мерит. свидетельства / ORC";
+            const mStamp = mk("input", "dark-input"); mStamp.placeholder = "Штамп мерителя ВФПС";
+            const mWeight = mk("input", "dark-input"); mWeight.placeholder = "Вес одежды (кг, Прил. H)";
+            const mStat = mk("select", "dark-input");
+            [["PASSED", "Допущена (Штамп ВФПС)"], ["REFUSED", "Отказ в обмере (Пр. 78)"], ["PROTEST_TC", "Протест ТК (Пр. 60.4c)"]].forEach(function (p) {
+                const o = mk("option", "", p.at(1)); o.value = p.at(0); mStat.appendChild(o);
+            });
+            const mNote = mk("input", "dark-input"); mNote.placeholder = "Замечания (корпус, плавучесть, Пр. 40, Пр. 50)";
+            const mBtn = mk("button", "btn btn-success", "+ Записать акт обмера");
+            mBtn.onclick = async function () {
+                if (!mSail.value) return;
+                await apiJson("/api/regattas/" + activeRegattaId + "/measurements", {
+                    method: "POST",
+                    body: JSON.stringify({
+                        sail_number: mSail.value,
+                        cert_number: mCert.value,
+                        measurer_stamp: mStamp.value,
+                        clothing_weight_kg: Number(mWeight.value || 0),
+                        status: mStat.value,
+                        notes: mNote.value
+                    })
+                });
+                loadOfficeData();
+            };
+            mBar.appendChild(mSail); mBar.appendChild(mCert); mBar.appendChild(mStamp); mBar.appendChild(mWeight); mBar.appendChild(mStat); mBar.appendChild(mNote); mBar.appendChild(mBtn);
+            box.appendChild(mBar);
+
+            const mTbl = mk("table", "sr-table");
+            const mTh = mk("tr");
+            ["Парус", "Свидетельство", "Штамп мерителя", "Вес одежды (Прил. H)", "Статус", "Заключение мерителя"].forEach(function (h) { mTh.appendChild(mk("th", "", h)); });
+            mTbl.appendChild(mTh);
+            mList.forEach(function (item) {
+                const tr = mk("tr");
+                tr.appendChild(mk("td", "", item.sail_number));
+                tr.appendChild(mk("td", "", item.cert_number || "-"));
+                tr.appendChild(mk("td", "", item.measurer_stamp || "-"));
+                tr.appendChild(mk("td", "", item.clothing_weight_kg ? (item.clothing_weight_kg + " кг") : "-"));
+                tr.appendChild(mk("td", "", item.status));
+                tr.appendChild(mk("td", "", item.notes || "Соответствует правилам класса"));
+                mTbl.appendChild(tr);
+            });
+            box.appendChild(mTbl);
+        }
+    } catch (e) {
 box.textContent = "Ошибка загрузки: " + e.message;
 }
 }

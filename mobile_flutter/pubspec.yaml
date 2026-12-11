@@ -21,7 +21,7 @@ dependencies:
   latlong2: ^0.9.1
   speech_to_text: ^7.0.0
   flutter_ringtone_player: ^4.0.0+3
-  file_picker: ^8.1.2
+  file_picker: ^15.0.0
 
 flutter:
   uses-material-design: true

@@ -20,7 +20,7 @@ BASE_DIR, get_db, init_db, create_emergency_backup,
 _generate_unique_pins, get_boat_classes, upsert_boat_class
 )
 from scoring_engine import (
-PENALTY_CODES_INFO, validate_race_protocols, calculate_class_standings,
+PENALTY_CODES_INFO, check_string_rule, validate_race_protocols, calculate_class_standings,
 export_standings_csv, export_standings_html, export_standings_docx,
 export_sailingraces_lists, generate_crew_swap_table, distribute_fleets_snake
 )
@@ -466,6 +466,82 @@ async def ws_endpoint(ws: WebSocket, role: str, client_id: str):
                 manager.dirty = True
     except WebSocketDisconnect:
         manager.disconnect(role, client_id)
+
+@app.get("/api/regattas/{regatta_id}/measurements")
+async def api_get_measurements(regatta_id: int):
+    conn = get_db()
+    conn.execute("""CREATE TABLE IF NOT EXISTS measurements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        regatta_id INTEGER,
+        sail_number TEXT,
+        boat_class TEXT,
+        cert_number TEXT,
+        measurer_name TEXT,
+        measurer_stamp TEXT,
+        hull_ok INTEGER DEFAULT 1,
+        sails_ok INTEGER DEFAULT 1,
+        safety_ok INTEGER DEFAULT 1,
+        clothing_weight_kg REAL DEFAULT 0.0,
+        status TEXT DEFAULT 'PASSED',
+        notes TEXT,
+        updated_at REAL
+    )""")
+    conn.commit()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM measurements WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
+    conn.close()
+    return {"measurements": rows}
+
+@app.post("/api/regattas/{regatta_id}/measurements")
+async def api_save_measurement(regatta_id: int, payload: dict):
+    conn = get_db()
+    conn.execute("""CREATE TABLE IF NOT EXISTS measurements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        regatta_id INTEGER,
+        sail_number TEXT,
+        boat_class TEXT,
+        cert_number TEXT,
+        measurer_name TEXT,
+        measurer_stamp TEXT,
+        hull_ok INTEGER DEFAULT 1,
+        sails_ok INTEGER DEFAULT 1,
+        safety_ok INTEGER DEFAULT 1,
+        clothing_weight_kg REAL DEFAULT 0.0,
+        status TEXT DEFAULT 'PASSED',
+        notes TEXT,
+        updated_at REAL
+    )""")
+    conn.execute("""INSERT INTO measurements
+        (regatta_id, sail_number, boat_class, cert_number, measurer_name, measurer_stamp, hull_ok, sails_ok, safety_ok, clothing_weight_kg, status, notes, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", (
+        regatta_id,
+        str(payload.get("sail_number") or "").upper(),
+        str(payload.get("boat_class") or "Оптимист"),
+        str(payload.get("cert_number") or ""),
+        str(payload.get("measurer_name") or "Меритель ВФПС"),
+        str(payload.get("measurer_stamp") or ""),
+        int(bool(payload.get("hull_ok", True))),
+        int(bool(payload.get("sails_ok", True))),
+        int(bool(payload.get("safety_ok", True))),
+        float(payload.get("clothing_weight_kg") or 0.0),
+        str(payload.get("status") or "PASSED"),
+        str(payload.get("notes") or ""),
+        time.time()
+    ))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+@app.post("/api/tracks/verify_string/{boat_id}")
+async def api_verify_string_rule(boat_id: str, payload: dict):
+    conn = get_db()
+    st = conn.execute("SELECT * FROM regatta_state WHERE id = 1").fetchone()
+    conn.close()
+    marks = json.loads(st["marks_json"] or "{}")
+    seq = payload.get("sequence") or ["mark_1", "mark_2"]
+    pts = payload.get("points") or list()
+    res = check_string_rule(pts, marks, seq)
+    return res
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)

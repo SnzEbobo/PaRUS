@@ -170,7 +170,7 @@ async def run_day():
                 rad = math.radians(cog)
                 ms = sog * 0.5144
                 b["lat"] += (ms * math.cos(rad)) / 111132.0
-                b["lon"] += (ms * math.sin(rad)) / (111132.0 * math.cos(math.radians(b["lat"])))
+                b["lon"] += (ms * math.sin(rad)) / (111320.0 * math.cos(math.radians(b["lat"])))
 
                 payload = json.dumps({
                     "type": "TELEMETRY",
@@ -187,8 +187,9 @@ async def run_day():
                 })
                 try:
                     await wss[i].send(payload)
-                except Exception:wss[i] = await connect_boat(b["id"])
-await wss[i].send(payload)
+                except Exception:
+                    wss[i] = await connect_boat(b["id"])
+                    await wss[i].send(payload)
 
             if all(b["finished"] for b in boats) or dt > 240.0:
                 for b in boats:
