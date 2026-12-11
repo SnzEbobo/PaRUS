@@ -6,7 +6,6 @@ import 'dart:math';
 import 'package:battery_plus/battery_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_ringtone_player/flutter_ringtone_player.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -466,10 +465,10 @@ notifyListeners();
 } else if (msg['type'] == 'CMD') {
 final c = msg['command'];
 if (c == 'START_SIGNAL') {
-FlutterRingtonePlayer().playNotification();
+SystemSound.play(SystemSoundType.alert); HapticFeedback.mediumImpact();
 } else if (c == 'GENERAL_RECALL') {
 activeAlertBanner = 'ОБЩИЙ ОТЗЫВ! Возврат на старт';
-FlutterRingtonePlayer().playAlarm();
+SystemSound.play(SystemSoundType.alert); HapticFeedback.heavyImpact();
 } else if (c == 'REGATTA_STOPPED') {
 regattaLocked = false;
 stopSession();
@@ -481,7 +480,7 @@ notifyListeners();
 final ev = msg['event'] ?? {};
 if (ev['sail_number'] == sailNumber) {
 activeAlertBanner = 'СУДЬЯ: ${ev['flag']} (${ev['note'] ?? ev['rule']})';
-FlutterRingtonePlayer().playAlarm();
+SystemSound.play(SystemSoundType.alert); HapticFeedback.heavyImpact();
 notifyListeners();
 }
 }
