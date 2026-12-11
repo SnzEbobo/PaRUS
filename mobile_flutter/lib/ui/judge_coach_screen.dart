@@ -245,6 +245,15 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
 
   List<Widget> _buildCourseSetterPanel(TelemetryService s) {
     return [
+      Container(
+        padding: const EdgeInsets.all(10),
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(color: const Color(0xFF1E293B), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF0284C7))),
+        child: Text(
+          'Ветер (TWD): ${s.targetWindDirDeg.round()}° · Курс на верхний знак: ${s.targetWindDirDeg.round()}° (строго против ветра)',
+          style: const TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.bold, fontSize: 12),
+        ),
+      ),
       const Text('Установка буев по GPS катера («Пинг знака»)', style: TextStyle(fontWeight: FontWeight.bold)),
       const SizedBox(height: 8),
       Wrap(
