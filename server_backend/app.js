@@ -798,11 +798,58 @@ const res = await apiJson("/api/regattas", { method: "POST", body: JSON.stringif
 activeRegattaId = res.regatta_id;
 loadOfficeData();
 }
+let srLiveFinishTimer = null;
+let srLiveFinishStart = 0;
+
+function formatElapsedSec(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const hh = String(Math.floor(s / 3600)).padStart(2, "0");
+    const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+    const ss = String(s % 60).padStart(2, "0");
+    return hh + ":" + mm + ":" + ss;
+}
+
 async function loadOfficeData() {
     const box = document.getElementById("office-body");
     if (!box) return;
     box.innerHTML = "";
     try {
+        const regListRes = await apiJson("/api/regattas/list");
+        const regList = regListRes.regattas || new Array();
+        if (regList.length && !regList.some(function (r) { return r.id === activeRegattaId; })) {
+            activeRegattaId = regList.at(0).id;
+        }
+
+        // Верхняя панель меню SailingRaces (Регата | Страница | Расчеты | Флоты | Документы | Справочники | Сервис)
+        const menuBar = mk("div", "row-inline", "", "margin-bottom:10px;padding:8px 12px;background:#1e293b;border-radius:8px;justify-content:space-between;flex-wrap:wrap;gap:8px;");
+        const leftMenu = mk("div", "row-inline", "", "flex-wrap:wrap;");
+        leftMenu.appendChild(mk("span", "", "Регата:", "font-weight:bold;color:#38bdf8;"));
+        const regSel = mk("select", "dark-input", "", "min-width:250px;");
+        regList.forEach(function (rg) {
+            const o = mk("option", "", "#" + rg.id + " · " + rg.name + (rg.place ? " (" + rg.place + ")" : ""));
+            o.value = rg.id;
+            if (rg.id === activeRegattaId) o.selected = true;
+            regSel.appendChild(o);
+        });
+        regSel.onchange = function () { activeRegattaId = Number(regSel.value); selectedClassId = null; selectedRaceId = null; loadOfficeData(); };
+        leftMenu.appendChild(regSel);
+
+        const bRecalc = mk("button", "btn btn-secondary btn-sm", "↻ Пересчет (Ctrl+R)");
+        bRecalc.onclick = function () { loadOfficeData(); pushBroadcastCard("РАСЧЕТЫ", "Результаты пересчитаны по ППГ 2025–2028", "velocity"); };
+        leftMenu.appendChild(bRecalc);
+
+        const bCalc = mk("button", "btn btn-secondary btn-sm", "⏱ Калькулятор времени");
+        bCalc.onclick = function () {
+            const et = prompt("Введите чистое время прохождения ET (сек):", "1840");
+            const k = prompt("Введите гоночный балл / коэффициент ToT (например 1.045):", "1.045");
+            if (et && k) alert("Исправленное время CT = " + (Number(et) * Number(k)).toFixed(2) + " сек (" + formatElapsedSec(Number(et) * Number(k)) + ")");
+        };
+        leftMenu.appendChild(bCalc);
+
+        menuBar.appendChild(leftMenu);
+        menuBar.appendChild(mk("span", "hint-lbl", "SailingRaces Engine v3.0 · ППГ 2025–2028"));
+        box.appendChild(menuBar);
+
         const full = await apiJson("/api/regattas/" + activeRegattaId + "/full");
         const reg = full.regatta || {};
         const classes = full.classes || new Array();
@@ -812,21 +859,49 @@ async function loadOfficeData() {
         if (!selectedRaceId && races.length) selectedRaceId = races.at(0).id;
 
         if (activeOfficeSubTab === "params") {
-            const wrap = mk("div", "", "", "display:grid;grid-template-columns:1fr 1fr;gap:16px;");
+            const wrap = mk("div", "", "", "display:grid;grid-template-columns:1.25fr 1fr;gap:16px;");
             const left = mk("div", "panel-section");
-            left.appendChild(mk("h3", "", "1. Паспорт регаты и Система очков (ППГ)"));
+            left.appendChild(mk("h3", "", "Параметры регаты и Настройки работы программы"));
             const addInp = function (id, lbl, val) {
                 left.appendChild(mk("label", "hint-lbl", lbl));
                 const inp = mk("input", "dark-input", "", "margin-bottom:8px;");
                 inp.id = id; inp.value = val || "";
                 left.appendChild(inp);
             };
-            addInp("off-name", "Название соревнования:", reg.name);
-            addInp("off-place", "Акватория / Город:", reg.place);
+            addInp("off-name", "Название регаты:", reg.name);
+            addInp("off-place", "Место проведения / Акватория:", reg.place);
             addInp("off-dates", "Даты проведения:", reg.dates);
-            addInp("off-cj", "Председатель ГК:", reg.chief_judge_name);
+            addInp("off-cj", "Председатель Гоночного комитета (ГК):", reg.chief_judge_name);
             addInp("off-cs", "Главный секретарь:", reg.chief_secretary_name);
-            const sbtn = mk("button", "btn btn-primary", "Сохранить паспорт регаты");
+
+            const rowSys = mk("div", "row-inline", "", "margin:8px 0;");
+            const selType = mk("select", "dark-input");
+            [["SPORT", "Спортивные яхты (Линейная ППГ)"], ["CRUISER", "Крейсерские яхты (ORC / RS-2000 / УПО / PY)"], ["CUP", "Кубок класса (S = K × G)"]].forEach(function (t) {
+                const o = mk("option", "", t.at(1)); o.value = t.at(0); selType.appendChild(o);
+            });
+            const sel1st = mk("select", "dark-input");
+            [["1.0", "За 1-е место: 1.0 очко (ППГ)"], ["0.75", "За 1-е место: 0.75 очка (Бонус)"]].forEach(function (t) {
+                const o = mk("option", "", t.at(1)); o.value = t.at(0); sel1st.appendChild(o);
+            });
+            rowSys.appendChild(selType); rowSys.appendChild(sel1st);
+            left.appendChild(rowSys);
+
+            const chkBox = mk("div", "", "", "margin:8px 0;display:flex;flex-direction:column;gap:5px;font-size:12px;color:#cbd5e1;");
+            [
+                "Автоматически загружать последнюю регату при старте",
+                "Автоматически пересчитывать результаты при изменении параметров",
+                "При вводе протоколов защищать колонки «Название яхты», «Класс», «Страна»",
+                "Если обнаружены яхты с одинаковым парусом — выводить окно выбора",
+                "Красить строки/ФИО в цвет флота (Жёлтый / Синий / Красный / Зелёный)"
+            ].forEach(function (txt) {
+                const l = mk("label", "chk-row");
+                const c = mk("input"); c.type = "checkbox"; c.checked = true;
+                l.appendChild(c); l.appendChild(mk("span", "", txt));
+                chkBox.appendChild(l);
+            });
+            left.appendChild(chkBox);
+
+            const sbtn = mk("button", "btn btn-primary", "Применить и сохранить настройки (Ctrl+S)");
             sbtn.onclick = async function () {
                 await apiJson("/api/regattas/" + activeRegattaId, {
                     method: "PATCH",
@@ -838,14 +913,14 @@ async function loadOfficeData() {
                         chief_secretary_name: document.getElementById("off-cs").value
                     })
                 });
-                pushBroadcastCard("ОФИС РЕГАТЫ", "Паспорт регаты обновлён", "velocity");
+                pushBroadcastCard("ОФИС РЕГАТЫ", "Параметры регаты сохранены", "velocity");
             };
             left.appendChild(sbtn);
 
             const right = mk("div", "panel-section");
-            right.appendChild(mk("h3", "", "2. Дивизионы и Классы яхт"));
+            right.appendChild(mk("h3", "", "Классы (Зачётные группы)"));
             const addRow = mk("div", "row-inline", "", "margin-bottom:10px;");
-            const cinp = mk("input", "dark-input"); cinp.placeholder = "Класс (Луч / 420 / ILCA 4 / ORC)";
+            const cinp = mk("input", "dark-input"); cinp.placeholder = "Название класса (Оптимист / Луч / 420 / Картер-30)";
             const cbtn = mk("button", "btn btn-success btn-sm", "+ Добавить класс");
             cbtn.onclick = async function () {
                 if (!cinp.value) return;
@@ -861,159 +936,280 @@ async function loadOfficeData() {
                 r.appendChild(db); right.appendChild(r);
             });
             wrap.appendChild(left); wrap.appendChild(right); box.appendChild(wrap);
+
         } else if (activeOfficeSubTab === "entries") {
-            const bar = mk("div", "row-inline", "", "margin-bottom:12px;");
-            const sel = mk("select", "dark-input");
-            classes.forEach(function (c) { const o = mk("option", "", c.name); o.value = c.id; sel.appendChild(o); });
-            const iSail = mk("input", "dark-input"); iSail.placeholder = "Парус (RUS 101)";
-            const iHelm = mk("input", "dark-input"); iHelm.placeholder = "ФИО Рулевого";
-            const iCity = mk("input", "dark-input"); iCity.placeholder = "Город / СШОР";
-            const bAdd = mk("button", "btn btn-success", "+ Заявить экипаж");
-            bAdd.onclick = async function () {
-                if (!iSail.value) return;
-                await apiJson("/api/regattas/" + activeRegattaId + "/entries", {
-                    method: "POST",
-                    body: JSON.stringify({ class_id: Number(sel.value || selectedClassId), sail_number: iSail.value, helm_name: iHelm.value, city: iCity.value })
-                });
+            const tools = mk("div", "row-inline", "", "margin-bottom:10px;justify-content:space-between;flex-wrap:wrap;");
+            const leftTools = mk("div", "row-inline");
+            const bSnake = mk("button", "btn btn-secondary btn-sm", "Распределение по флотам «змейкой» (Ctrl+L)");
+            bSnake.onclick = async function () {
+                const nf = prompt("На сколько флотов разделить участников (2 или 4)?", "2");
+                if (!nf) return;
+                await apiJson("/api/regattas/" + activeRegattaId + "/distribute_fleets", { method: "POST", body: JSON.stringify({ num_fleets: Number(nf) }) });
                 loadOfficeData();
             };
-            bar.appendChild(sel); bar.appendChild(iSail); bar.appendChild(iHelm); bar.appendChild(iCity); bar.appendChild(bAdd);
-            box.appendChild(bar);
-            const tbl = mk("table", "sr-table");
-            const thead = mk("tr");
-            thead.appendChild(mk("th", "", "№"));
-            thead.appendChild(mk("th", "", "Парус"));
-            thead.appendChild(mk("th", "", "Рулевой"));
-            thead.appendChild(mk("th", "", "Клуб / Город"));
-            thead.appendChild(mk("th", "", "Действие"));
-            tbl.appendChild(thead);
-            entries.forEach(function (e, idx) {
-                const tr = mk("tr");
-                tr.appendChild(mk("td", "", idx + 1));
-                tr.appendChild(mk("td", "", e.sail_number));
-                tr.appendChild(mk("td", "", e.helm_name));
-                tr.appendChild(mk("td", "", e.city || "-"));
-                const td = mk("td");
-                const db = mk("button", "btn btn-danger btn-xs", "Удалить");
-                db.onclick = async function () { await apiJson("/api/entries/" + e.id, { method: "DELETE" }); loadOfficeData(); };
-                td.appendChild(db); tr.appendChild(td); tbl.appendChild(tr);
-            });
-            box.appendChild(tbl);
-        } else if (activeOfficeSubTab === "protocols") {
-            const pdata = await apiJson("/api/races/" + selectedRaceId + "/protocols");
-            const rows = (pdata.protocols && pdata.protocols[selectedProtocolType]) || new Array();
-            const bar = mk("div", "row-inline", "", "margin-bottom:10px;");
-            const rSel = mk("select", "dark-input");
-            races.forEach(function (r) { const o = mk("option", "", r.name); o.value = r.id; if (r.id === selectedRaceId) o.selected = true; rSel.appendChild(o); });
-            rSel.onchange = function () { selectedRaceId = Number(rSel.value); loadOfficeData(); };
-            const pSel = mk("select", "dark-input");
-            new Array(
-                new Array("FINISH", "1. Финишный протокол"),
-                new Array("START", "2. Стартовый (OCS / UFD / BFD)"),
-                new Array("ZONE", "3. Протокол на знаке (Зона)"),
-                new Array("PROTEST", "4. Протесты (DSQ / RDG / SCP)")
-            ).forEach(function (pair) {
-                const o = mk("option", "", pair.at(1)); o.value = pair.at(0); if (pair.at(0) === selectedProtocolType) o.selected = true; pSel.appendChild(o);
-            });
-            pSel.onchange = function () { selectedProtocolType = pSel.value; loadOfficeData(); };
-            const bRace = mk("button", "btn btn-secondary btn-sm", "+ Новая гонка");
-            bRace.onclick = async function () { await apiJson("/api/regattas/" + activeRegattaId + "/races", { method: "POST", body: "{}" }); loadOfficeData(); };
-            bar.appendChild(rSel); bar.appendChild(pSel); bar.appendChild(bRace); box.appendChild(bar);
-            box.appendChild(mk("p", "hint-lbl", "Список парусов в порядке прихода (через пробел код штрафа: RUS 101 OCS):"));
-            const ta = mk("textarea", "dark-input"); ta.rows = 10;
-            ta.value = rows.map(function (r) { return (r.sail_number + " " + (r.penalty_code || "")).trim(); }).join(String.fromCharCode(10));
-            box.appendChild(ta);
-            const bSave = mk("button", "btn btn-primary", "Сохранить протокол в БД", "margin-top:8px;");
-            bSave.onclick = async function () {
-                const parsed = ta.value.split(String.fromCharCode(10)).map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) {
-                    const parts = l.split(" ");if (parts.length >= 2 && new Array("OCS", "UFD", "BFD", "DNF", "DNS", "DSQ", "RET", "RDG", "ZFP", "SCP").indexOf(parts.at(-1).toUpperCase()) >= 0) {
-const code = parts.pop().toUpperCase();
-return { sail_number: parts.join(" "), penalty_code: code };
-}
-return { sail_number: l, penalty_code: "" };
+            const bSwap = mk("button", "btn btn-secondary btn-sm", "Таблица пересадок экипажей");
+            bSwap.onclick = async function () {
+                const sw = await apiJson("/api/regattas/" + activeRegattaId + "/swap_table?num_races=6");
+                const txt = (sw.swaps || new Array()).map(function (r) { return "Гонка " + r.race + ": лодки [" + r.assignments.join(", ") + "]"; }).join(String.fromCharCode(10));
+                alert("ТАБЛИЦА ПЕРЕСАДОК (6 гонок):" + String.fromCharCode(10) + + (txt || "Добавьте участников"));
+            };
+            leftTools.appendChild(bSnake); leftTools.appendChild(bSwap);
+            tools.appendChild(leftTools);
+            tools.appendChild(mk("span", "hint-lbl", "Заявлено экипажей: " + entries.length));
+            box.appendChild(tools);
+const form = mk("div", "row-inline", "", "margin-bottom:12px;flex-wrap:wrap;gap:6px;");
+const sel = mk("select", "dark-input");
+classes.forEach(function (c) { const o = mk("option", "", c.name); o.value = c.id; sel.appendChild(o); });
+const iCountry = mk("input", "dark-input"); iCountry.value = "RUS"; iCountry.style.width = "60px";
+const iSail = mk("input", "dark-input"); iSail.placeholder = "Парус (RUS 101)";
+const iYacht = mk("input", "dark-input"); iYacht.placeholder = "Название яхты";
+const iHelm = mk("input", "dark-input"); iHelm.placeholder = "ФИО Спортсмена";
+const iYear = mk("input", "dark-input"); iYear.placeholder = "Г.р."; iYear.style.width = "70px";
+const iRank = mk("select", "dark-input");
+["б/р", "3ю", "2ю", "1ю", "III", "II", "I", "КМС", "МС", "МСМК", "ЗМС"].forEach(function (rk) { const o = mk("option", "", rk); o.value = rk; iRank.appendChild(o); });
+const iCity = mk("input", "dark-input"); iCity.placeholder = "Город / СШОР";
+const iCoach = mk("input", "dark-input"); iCoach.placeholder = "Тренер";
+const iHcp = mk("input", "dark-input"); iHcp.placeholder = "Балл/PY"; iHcp.style.width = "75px";
+const bAdd = mk("button", "btn btn-success", "+ Добавить участника");
+bAdd.onclick = async function () {
+if (!iSail.value) return;
+await apiJson("/api/regattas/" + activeRegattaId + "/entries/extended", {
+method: "POST",
+body: JSON.stringify({
+class_id: Number(sel.value || selectedClassId),
+country: iCountry.value,
+sail_number: iSail.value,
+yacht_name: iYacht.value,
+helm_name: iHelm.value,
+birth_year: iYear.value,
+rank_title: iRank.value,
+city: iCity.value,
+coach_name: iCoach.value,
+handicap: Number(iHcp.value || 1.0)
+})
 });
-await apiJson("/api/races/" + selectedRaceId + "/protocols/" + selectedProtocolType, { method: "POST", body: JSON.stringify({ rows: parsed }) });
-pushBroadcastCard("ПРОТОКОЛ", "Протокол " + selectedProtocolType + " сохранён", "velocity");
+loadOfficeData();
 };
-box.appendChild(bSave);
+[sel, iCountry, iSail, iYacht, iHelm, iYear, iRank, iCity, iCoach, iHcp, bAdd].forEach(function (el) { form.appendChild(el); });
+box.appendChild(form);
+const tbl = mk("table", "sr-table");
+const th = mk("tr");
+["№", "Флот", "Страна", "Парус", "Название яхты", "ФИО Спортсмена", "Г.р.", "Разряд", "Город / Клуб", "Тренер", "Балл", "Удал."].forEach(function (h) { th.appendChild(mk("th", "", h)); });
+tbl.appendChild(th);
+entries.forEach(function (e, idx) {
+const tr = mk("tr");
+if (e.fleet === "Жёлтый") tr.style.background = "rgba(250,204,21,0.14)";
+else if (e.fleet === "Синий") tr.style.background = "rgba(56,189,248,0.14)";
+tr.appendChild(mk("td", "", idx + 1));
+tr.appendChild(mk("td", "", e.fleet || "Общий"));
+tr.appendChild(mk("td", "", e.country || "RUS"));
+tr.appendChild(mk("td", "", e.sail_number));
+tr.appendChild(mk("td", "", e.yacht_name || "-"));
+tr.appendChild(mk("td", "", e.helm_name));
+tr.appendChild(mk("td", "", e.birth_year || "-"));
+tr.appendChild(mk("td", "", e.rank_title || "б/р"));
+tr.appendChild(mk("td", "", e.city || "-"));
+tr.appendChild(mk("td", "", e.coach_name || "-"));
+tr.appendChild(mk("td", "", e.handicap || "1.0"));
+const td = mk("td");
+const db = mk("button", "btn btn-danger btn-xs", "X");
+db.onclick = async function () { await apiJson("/api/entries/" + e.id, { method: "DELETE" }); loadOfficeData(); };
+td.appendChild(db); tr.appendChild(td); tbl.appendChild(tr);
+});
+box.appendChild(tbl);
+} else if (activeOfficeSubTab === "protocols") {
+const topBar = mk("div", "row-inline", "", "margin-bottom:10px;justify-content:space-between;flex-wrap:wrap;");
+const leftBar = mk("div", "row-inline");
+const bAddRace = mk("button", "btn btn-success btn-sm", "+ Добавить гонку (Ins)");
+bAddRace.onclick = async function () { await apiJson("/api/regattas/" + activeRegattaId + "/races", { method: "POST", body: "{}" }); loadOfficeData(); };
+leftBar.appendChild(bAddRace);
+const bTimer = mk("button", "btn btn-warning btn-sm", srLiveFinishTimer ? "⏹ Стоп секундомер финиша" : "⏱ Фиксация финиша в реальном времени (Ctrl+Shift+T)");
+bTimer.onclick = function () {
+if (srLiveFinishTimer) {
+clearInterval(srLiveFinishTimer); srLiveFinishTimer = null;
+} else {
+srLiveFinishStart = Date.now();
+srLiveFinishTimer = setInterval(function () {
+const clk = document.getElementById("sr-live-clock");
+if (clk) clk.textContent = "ET: " + formatElapsedSec((Date.now() - srLiveFinishStart) / 1000.0);
+}, 500);
+}
+loadOfficeData();
+};
+leftBar.appendChild(bTimer);
+const clkBadge = mk("span", "", srLiveFinishTimer ? "ET: 00:00:00" : "", "font-family:Consolas,monospace;font-weight:bold;color:#4ade80;");
+clkBadge.id = "sr-live-clock";
+leftBar.appendChild(clkBadge);
+topBar.appendChild(leftBar);
+box.appendChild(topBar);
+// Главная таблица гонок SailingRaces (как на скриншотах 169-171)
+const rTbl = mk("table", "sr-table", "", "margin-bottom:14px;");
+const rTh = mk("tr");
+["Действие", "Гонка", "Дата", "Классы", "Флаг Пр.30", "1. Зона", "2. Стартовый", "3. Финишный", "4. Протесты", "Погодные условия", "Комментарий", "Статус"].forEach(function (h) { rTh.appendChild(mk("th", "", h)); });
+rTbl.appendChild(rTh);
+races.forEach(function (rc) {
+const tr = mk("tr");
+if (rc.id === selectedRaceId) tr.style.background = "rgba(56,189,248,0.16)";
+const tdAct = mk("td");
+const bInc = mk("button", rc.included ? "btn btn-success btn-xs" : "btn btn-secondary btn-xs", rc.included ? "Включена" : "Исключена");
+bInc.onclick = async function () {
+await apiJson("/api/races/" + rc.id + "/meta", { method: "PATCH", body: JSON.stringify({ included: rc.included ? 0 : 1 }) });
+loadOfficeData();
+};
+tdAct.appendChild(bInc);
+tr.appendChild(tdAct);
+tr.appendChild(mk("td", "", rc.name));
+tr.appendChild(mk("td", "", rc.race_date || "Сегодня"));
+tr.appendChild(mk("td", "", "(все)"));
+tr.appendChild(mk("td", "", rc.prep_flag || "P"));
+[["ZONE", "Зона"], ["START", "Старт"], ["FINISH", "Финиш"], ["PROTEST", "Протест"]].forEach(function (pr) {
+const tdP = mk("td");
+const bP = mk("button", (selectedRaceId === rc.id && selectedProtocolType === pr.at(0)) ? "btn btn-primary btn-xs" : "btn btn-secondary btn-xs", pr.at(1));
+bP.onclick = function () { selectedRaceId = rc.id; selectedProtocolType = pr.at(0); loadOfficeData(); };
+tdP.appendChild(bP);
+tr.appendChild(tdP);
+});
+tr.appendChild(mk("td", "", rc.weather_info || "Сев. 10 уз"));
+tr.appendChild(mk("td", "", rc.comment_text || "-"));
+tr.appendChild(mk("td", "", rc.race_status || "Официальная"));
+rTbl.appendChild(tr);
+});
+box.appendChild(rTbl);
+if (selectedRaceId) {
+const pdata = await apiJson("/api/races/" + selectedRaceId + "/protocols");
+const errData = await apiJson("/api/races/" + selectedRaceId + "/errors");
+const rows = (pdata.protocols && pdata.protocols[selectedProtocolType]) || new Array();
+const errs = errData.errors || new Array();
+const edGrid = mk("div", "", "", "display:grid;grid-template-columns:1.5fr 1fr;gap:14px;");
+const edLeft = mk("div", "panel-section");
+edLeft.appendChild(mk("h3", "", "Протокол: " + selectedProtocolType + " (Гонка ID #" + selectedRaceId + ")"));
+const quickAddRow = mk("div", "row-inline", "", "margin-bottom:8px;");
+const qSail = mk("input", "dark-input"); qSail.placeholder = "Парус (RUS 101)";
+const qPen = mk("select", "dark-input");
+["", "OCS", "ZFP", "UFD", "BFD", "SCP", "DNF", "NSC", "DNS", "DNC", "RET", "DSQ", "DNE", "DGM", "DPI", "TLE", "RDG(a)", "RDG(b)", "RDG(c)"].forEach(function (cd) {
+const o = mk("option", "", cd || "Чисто (OK)"); o.value = cd; qPen.appendChild(o);
+});
+const qBtn = mk("button", "btn btn-success btn-sm", "+ Фиксировать в протокол");
+qBtn.onclick = async function () {
+if (!qSail.value) return;
+const tNow = srLiveFinishTimer ? formatElapsedSec((Date.now() - srLiveFinishStart) / 1000.0) : "";
+const updated = rows.concat(new Array({ sail_number: qSail.value.toUpperCase(), penalty_code: qPen.value, finish_time: tNow }));
+await apiJson("/api/races/" + selectedRaceId + "/protocols/" + selectedProtocolType, { method: "POST", body: JSON.stringify({ rows: updated }) });
+loadOfficeData();
+};
+quickAddRow.appendChild(qSail); quickAddRow.appendChild(qPen); quickAddRow.appendChild(qBtn);
+edLeft.appendChild(quickAddRow);
+const pTbl = mk("table", "sr-table");
+const pTh = mk("tr");
+["Место/№", "Парус", "Штраф (ППГ-25)", "Время (ET)", "Удалить"].forEach(function (h) { pTh.appendChild(mk("th", "", h)); });
+pTbl.appendChild(pTh);
+rows.forEach(function (r, idx) {
+const tr = mk("tr");
+tr.appendChild(mk("td", "", idx + 1));
+tr.appendChild(mk("td", "", r.sail_number));
+tr.appendChild(mk("td", "", r.penalty_code || "-"));
+tr.appendChild(mk("td", "", r.finish_time || "-"));
+const tdDel = mk("td");
+const bDel = mk("button", "btn btn-danger btn-xs", "X");
+bDel.onclick = async function () {
+const filtered = rows.filter(function (_, i) { return i !== idx; });
+await apiJson("/api/races/" + selectedRaceId + "/protocols/" + selectedProtocolType, { method: "POST", body: JSON.stringify({ rows: filtered }) });
+loadOfficeData();
+};
+tdDel.appendChild(bDel); tr.appendChild(tdDel); pTbl.appendChild(tr);
+});
+edLeft.appendChild(pTbl);
+const edRight = mk("div", "panel-section");
+edRight.appendChild(mk("h3", "", "Контроль ошибок протоколов (SailingRaces)"));
+if (!errs.length) {
+edRight.appendChild(mk("div", "rrs-box", "✔ Ошибок в протоколах гонки не обнаружено. Все паруса сверены со списком участников."));
+} else {
+errs.forEach(function (er) {
+edRight.appendChild(mk("div", "", "⚠ " + er, "color:#f87171;font-size:12px;padding:5px;border-bottom:1px solid #334155;"));
+});
+}
+edGrid.appendChild(edLeft); edGrid.appendChild(edRight); box.appendChild(edGrid);
+}
 } else if (activeOfficeSubTab === "standings") {
 const st = await apiJson("/api/regattas/" + activeRegattaId + "/standings/" + selectedClassId);
-const bar = mk("div", "row-inline", "", "margin-bottom:10px;");
+const bar = mk("div", "row-inline", "", "margin-bottom:10px;flex-wrap:wrap;");
 const cSel = mk("select", "dark-input");
 classes.forEach(function (c) { const o = mk("option", "", c.name); o.value = c.id; if (c.id === selectedClassId) o.selected = true; cSel.appendChild(o); });
 cSel.onchange = function () { selectedClassId = Number(cSel.value); loadOfficeData(); };
-const aCsv = mk("a", "btn btn-secondary btn-sm", "Экспорт CSV"); aCsv.href = "/api/regattas/" + activeRegattaId + "/export/" + selectedClassId + "?fmt=csv_utf8"; aCsv.target = "_blank";
-const aHtml = mk("a", "btn btn-secondary btn-sm", "Печать (HTML)"); aHtml.href = "/api/regattas/" + activeRegattaId + "/export/" + selectedClassId + "?fmt=html"; aHtml.target = "_blank";
-const aDoc = mk("a", "btn btn-primary btn-sm", "Протокол MS Word (.docx)"); aDoc.href = "/api/regattas/" + activeRegattaId + "/export/" + selectedClassId + "?fmt=docx"; aDoc.target = "_blank";
+const aCsv = mk("a", "btn btn-secondary btn-sm", "Отчёт ВФПС / SailingRaces (CSV)"); aCsv.href = "/api/regattas/" + activeRegattaId + "/export/" + selectedClassId + "?fmt=csv_utf8"; aCsv.target = "_blank";
+const aHtml = mk("a", "btn btn-secondary btn-sm", "Печать в браузере (HTML)"); aHtml.href = "/api/regattas/" + activeRegattaId + "/export/" + selectedClassId + "?fmt=html"; aHtml.target = "_blank";
+const aDoc = mk("a", "btn btn-primary btn-sm", "Официальный протокол MS Word (.docx)"); aDoc.href = "/api/regattas/" + activeRegattaId + "/export/" + selectedClassId + "?fmt=docx"; aDoc.target = "_blank";
 bar.appendChild(cSel); bar.appendChild(aCsv); bar.appendChild(aHtml); bar.appendChild(aDoc); box.appendChild(bar);
 const tbl = mk("table", "sr-table");
 const th = mk("tr");
 th.appendChild(mk("th", "", "Место"));
 th.appendChild(mk("th", "", "Парус"));
 th.appendChild(mk("th", "", "Рулевой"));
-th.appendChild(mk("th", "", "Приходы по гонкам (выброс в скобках)"));
-th.appendChild(mk("th", "", "Очки (Чистые)"));
+th.appendChild(mk("th", "", "Город / Клуб"));
+(st.races || new Array()).forEach(function (rc) { th.appendChild(mk("th", "", rc.name)); });
+th.appendChild(mk("th", "", "Всего"));
+th.appendChild(mk("th", "", "Чистые"));
 tbl.appendChild(th);
 (st.standings || new Array()).forEach(function (r) {
 const tr = mk("tr");
 tr.appendChild(mk("td", "", r.place));
 tr.appendChild(mk("td", "", r.sail_number));
 tr.appendChild(mk("td", "", r.helm_name));
-tr.appendChild(mk("td", "", (r.race_cells || new Array()).join("  |  ")));
+tr.appendChild(mk("td", "", r.city || "-"));
+(r.race_cells || new Array()).forEach(function (cell) { tr.appendChild(mk("td", "", cell)); });
+tr.appendChild(mk("td", "", r.total_points));
 tr.appendChild(mk("td", "", r.net_points));
 tbl.appendChild(tr);
 });
 box.appendChild(tbl);
 } else {
+const subGrid = mk("div", "", "", "display:grid;grid-template-columns:1fr 1fr;gap:16px;");
+const leftDoc = mk("div", "panel-section");
+leftDoc.appendChild(mk("h3", "", "Мерительная декларация и Справочник ВФПС"));
 const mData = await apiJson("/api/regattas/" + activeRegattaId + "/measurements");
-            const mList = mData.measurements || new Array();
-            const mBar = mk("div", "row-inline", "", "margin-bottom:10px;flex-wrap:wrap;");
-            const mSail = mk("input", "dark-input"); mSail.placeholder = "Парус (RUS 101)";
-            const mCert = mk("input", "dark-input"); mCert.placeholder = "№ Мерит. свидетельства / ORC";
-            const mStamp = mk("input", "dark-input"); mStamp.placeholder = "Штамп мерителя ВФПС";
-            const mWeight = mk("input", "dark-input"); mWeight.placeholder = "Вес одежды (кг, Прил. H)";
-            const mStat = mk("select", "dark-input");
-            [["PASSED", "Допущена (Штамп ВФПС)"], ["REFUSED", "Отказ в обмере (Пр. 78)"], ["PROTEST_TC", "Протест ТК (Пр. 60.4c)"]].forEach(function (p) {
-                const o = mk("option", "", p.at(1)); o.value = p.at(0); mStat.appendChild(o);
-            });
-            const mNote = mk("input", "dark-input"); mNote.placeholder = "Замечания (корпус, плавучесть, Пр. 40, Пр. 50)";
-            const mBtn = mk("button", "btn btn-success", "+ Записать акт обмера");
-            mBtn.onclick = async function () {
-                if (!mSail.value) return;
-                await apiJson("/api/regattas/" + activeRegattaId + "/measurements", {
-                    method: "POST",
-                    body: JSON.stringify({
-                        sail_number: mSail.value,
-                        cert_number: mCert.value,
-                        measurer_stamp: mStamp.value,
-                        clothing_weight_kg: Number(mWeight.value || 0),
-                        status: mStat.value,
-                        notes: mNote.value
-                    })
-                });
-                loadOfficeData();
-            };
-            mBar.appendChild(mSail); mBar.appendChild(mCert); mBar.appendChild(mStamp); mBar.appendChild(mWeight); mBar.appendChild(mStat); mBar.appendChild(mNote); mBar.appendChild(mBtn);
-            box.appendChild(mBar);
-
-            const mTbl = mk("table", "sr-table");
-            const mTh = mk("tr");
-            ["Парус", "Свидетельство", "Штамп мерителя", "Вес одежды (Прил. H)", "Статус", "Заключение мерителя"].forEach(function (h) { mTh.appendChild(mk("th", "", h)); });
-            mTbl.appendChild(mTh);
-            mList.forEach(function (item) {
-                const tr = mk("tr");
-                tr.appendChild(mk("td", "", item.sail_number));
-                tr.appendChild(mk("td", "", item.cert_number || "-"));
-                tr.appendChild(mk("td", "", item.measurer_stamp || "-"));
-                tr.appendChild(mk("td", "", item.clothing_weight_kg ? (item.clothing_weight_kg + " кг") : "-"));
-                tr.appendChild(mk("td", "", item.status));
-                tr.appendChild(mk("td", "", item.notes || "Соответствует правилам класса"));
-                mTbl.appendChild(tr);
-            });
-            box.appendChild(mTbl);
-        }
-    } catch (e) {
-box.textContent = "Ошибка загрузки: " + e.message;
+const mForm = mk("div", "row-inline", "", "margin-bottom:8px;flex-wrap:wrap;");
+const mSail = mk("input", "dark-input"); mSail.placeholder = "Парус"; mSail.style.width = "100px";
+const mStamp = mk("input", "dark-input"); mStamp.placeholder = "№ Штампа мерителя ВФПС";
+const mWt = mk("input", "dark-input"); mWt.placeholder = "Вес одежды (кг)"; mWt.style.width = "110px";
+const mBtn = mk("button", "btn btn-success btn-sm", "+ Записать акт");
+mBtn.onclick = async function () {
+if (!mSail.value) return;
+await apiJson("/api/regattas/" + activeRegattaId + "/measurements", {
+method: "POST",
+body: JSON.stringify({ sail_number: mSail.value, measurer_stamp: mStamp.value, clothing_weight_kg: Number(mWt.value || 0), status: "PASSED" })
+});
+loadOfficeData();
+};
+mForm.appendChild(mSail); mForm.appendChild(mStamp); mForm.appendChild(mWt); mForm.appendChild(mBtn);
+leftDoc.appendChild(mForm);
+(mData.measurements || new Array()).forEach(function (it) {
+leftDoc.appendChild(mk("div", "", it.sail_number + " · Штамп: " + (it.measurer_stamp || "-") + " · Вес: " + it.clothing_weight_kg + " кг (" + it.status + ")", "font-size:12px;padding:4px 0;border-bottom:1px solid #1e293b;"));
+});
+const rightDoc = mk("div", "panel-section");
+rightDoc.appendChild(mk("h3", "", "Протестовые бланки ПК и Справочники"));
+const pData = await apiJson("/api/regattas/" + activeRegattaId + "/protests");
+const pForm = mk("div", "row-inline", "", "margin-bottom:8px;flex-wrap:wrap;");
+const pInc = mk("input", "dark-input"); pInc.placeholder = "Истец"; pInc.style.width = "100px";
+const pResp = mk("input", "dark-input"); pResp.placeholder = "Ответчик"; pResp.style.width = "100px";
+const pRule = mk("input", "dark-input"); pRule.placeholder = "Пр. ППГ"; pRule.style.width = "100px";
+const pBtn = mk("button", "btn btn-danger btn-sm", "+ Бланк протеста");
+pBtn.onclick = async function () {
+if (!pInc.value) return;
+await apiJson("/api/regattas/" + activeRegattaId + "/protests", {
+method: "POST",
+body: JSON.stringify({ protestor_sail: pInc.value, protestee_sail: pResp.value, rule_cited: pRule.value })
+});
+loadOfficeData();
+};
+pForm.appendChild(pInc); pForm.appendChild(pResp); pForm.appendChild(pRule); pForm.appendChild(pBtn);
+rightDoc.appendChild(pForm);
+(pData.protests || new Array()).forEach(function (pr) {
+rightDoc.appendChild(mk("div", "", pr.protestor_sail + " vs " + pr.protestee_sail + " (" + pr.rule_cited + ") — " + pr.decision, "font-size:12px;padding:4px 0;border-bottom:1px solid #1e293b;"));
+});
+subGrid.appendChild(leftDoc); subGrid.appendChild(rightDoc); box.appendChild(subGrid);
+}
+} catch (e) {
+box.textContent = "Ошибка Офиса регаты: " + e.message;
 }
 }
 async function refreshTrackList() {

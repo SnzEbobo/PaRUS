@@ -89,7 +89,7 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
       sail: _sailCtrl.text.trim().toUpperCase(),
       helm: _helmCtrl.text.trim(),
       bClass: _selectedClass,
-      coach: '',
+      coach: '', mount: 'DECK',
     );
   }
 
