@@ -12,28 +12,40 @@ def api(path, method="GET", data=None):
 MARKS = {
     "rc_boat":    {"lat": 56.0885, "lon": 60.7318, "name": "Судно ГК"},
     "start_pin":  {"lat": 56.0885, "lon": 60.7286, "name": "Старт (Красный)"},
-    "mark_1":     {"lat": 56.0932, "lon": 60.7302, "name": "Знак 1 (Верх)"},
+    "mark_1":     {"lat": 56.0930, "lon": 60.7302, "name": "Знак 1 (Верх)"},
     "mark_2":     {"lat": 56.0882, "lon": 60.7302, "name": "Знак 2 (Низ)"},
-    "finish_rc":  {"lat": 56.0910, "lon": 60.7315, "name": "Финиш ГК"},
-    "finish_pin": {"lat": 56.0910, "lon": 60.7289, "name": "Финиш (Синий)"}
+    "finish_rc":  {"lat": 56.0908, "lon": 60.7315, "name": "Финиш ГК"},
+    "finish_pin": {"lat": 56.0908, "lon": 60.7289, "name": "Финиш (Синий)"}
 }
 
-WAYPOINTS = [
-    (56.0932, 60.7305, "upwind"),
-    (56.0935, 60.7302, "round"),
-    (56.0932, 60.7299, "round"),
-    (56.0882, 60.7299, "downwind"),
-    (56.0879, 60.7302, "round"),
-    (56.0882, 60.7305, "round"),
-    (56.0910, 60.7302, "finish")
-]
+def offset_ll(lat, lon, north_m, east_m):
+    dlat = north_m / 111132.0
+    dlon = east_m / (111320.0 * math.cos(math.radians(lat)))
+    return (lat + dlat, lon + dlon)
+
+def build_course_waypoints():
+    m1_lat, m1_lon = MARKS["mark_1"]["lat"], MARKS["mark_1"]["lon"]
+    m2_lat, m2_lon = MARKS["mark_2"]["lat"], MARKS["mark_2"]["lon"]
+    fin_lat = (MARKS["finish_rc"]["lat"] + MARKS["finish_pin"]["lat"]) / 2.0
+    fin_lon = (MARKS["finish_rc"]["lon"] + MARKS["finish_pin"]["lon"]) / 2.0
+    return [
+        (*offset_ll(m1_lat, m1_lon, -25, 22), "upwind"),
+        (*offset_ll(m1_lat, m1_lon, 18, 12),  "round"),
+        (*offset_ll(m1_lat, m1_lon, 18, -14), "round"),
+        (*offset_ll(m1_lat, m1_lon, -25, -20),"round"),
+        (*offset_ll(m2_lat, m2_lon, 25, -20), "downwind"),
+        (*offset_ll(m2_lat, m2_lon, -18, -12),"round"),
+        (*offset_ll(m2_lat, m2_lon, -18, 14), "round"),
+        (*offset_ll(m2_lat, m2_lon, 25, 20),  "round"),
+        (fin_lat + 0.0002, fin_lon,           "finish")
+    ]
 
 RACE_DAY_PLAN = ["P", "I", "Z", "U", "BLACK"]
 
 FLEET_META = [
-    {"id": "SIM_101", "sail": "RUS 101", "helm": "Иванов А.",  "city": "Снежинск",     "lat": 56.0878, "lon": 60.7293, "spd": 6.6, "tack": 1},
-    {"id": "SIM_205", "sail": "RUS 205", "helm": "Петрова М.", "city": "Екатеринбург", "lat": 56.0879, "lon": 60.7302, "spd": 6.9, "tack": -1},
-    {"id": "SIM_312", "sail": "RUS 312", "helm": "Сидоров Д.", "city": "Челябинск",    "lat": 56.0877, "lon": 60.7311, "spd": 6.3, "tack": 1}
+    {"id": "SIM_101", "sail": "RUS 101", "helm": "Иванов А.",  "city": "Снежинск",     "lat": 56.0878, "lon": 60.7293, "spd": 6.8, "tack": 1},
+    {"id": "SIM_205", "sail": "RUS 205", "helm": "Петрова М.", "city": "Екатеринбург", "lat": 56.0879, "lon": 60.7302, "spd": 7.1, "tack": -1},
+    {"id": "SIM_312", "sail": "RUS 312", "helm": "Сидоров Д.", "city": "Челябинск",    "lat": 56.0877, "lon": 60.7311, "spd": 6.5, "tack": 1}
 ]
 
 def ensure_regatta_entries():
@@ -60,6 +72,7 @@ def init_boats(race_num):
     for idx, b in enumerate(FLEET_META):
         item = dict(b)
         item["stage"] = 0
+        item["zone1_logged"] = False
         item["finished"] = False
         item["rule30_pen"] = ""
         item["spd"] = b["spd"] + random.uniform(-0.35, 0.45)
@@ -77,68 +90,74 @@ async def run_day():
         api("/api/race/command", "POST", {"action": "UPDATE_MARK", "value": {"key": k, "lat": v["lat"], "lon": v["lon"]}})
     api("/api/race/command", "POST", {"action": "SET_WIND", "value": {"mode": "MANUAL", "dir": 0, "speed": 10.5}})
     api("/api/race/command", "POST", {"action": "SET_BOUNDARY", "value": {"points": [
-        [56.0868, 60.7270], [56.0945, 60.7270], [56.0945, 60.7334], [56.0868, 60.7334]
+        [56.0868, 60.7270], [56.0942, 60.7270], [56.0942, 60.7334], [56.0868, 60.7334]
     ]}})
 
+    waypoints = build_course_waypoints()
     wss = [await connect_boat(b["id"]) for b in FLEET_META]
 
     for race_num, cur_flag in enumerate(RACE_DAY_PLAN, start=1):
         boats = init_boats(race_num)
         finish_order = list()
+        zone_order = list()
         start_penalties = list()
-        # 45 сек стартовая процедура (демо-масштаб 5 минут) + ~2.5 мин гонка
-        api("/api/race/command", "POST", {"action": "START_TIMER", "value": {"seconds": 45, "prep_flag": cur_flag}})
+        api("/api/race/command", "POST", {"action": "START_TIMER", "value": {"seconds": 35, "prep_flag": cur_flag}})
         t0 = time.time()
         print(f"=== ГОНОЧНЫЙ ДЕНЬ: Гонка #{race_num}/5 | Флаг Правила 30: {cur_flag} ===")
 
         while True:
             dt = time.time() - t0
-            rem = 45.0 - dt
+            rem = 35.0 - dt
 
             for i, b in enumerate(boats):
                 if b["finished"]:
                     cog = 90
-                    sog = 1.6
-                elif rem > 10.0:
-                    if int(dt) % 10 == 0:
+                    sog = 1.5
+                elif rem > 8.0:
+                    if int(dt) % 9 == 0:
                         b["tack"] *= -1
-                    cog = 78 if b["tack"] > 0 else 282
+                    cog = 80 if b["tack"] > 0 else 280
                     if b["lat"] > 56.0882:
                         cog = 180
-                    elif b["lat"] < 56.0872:
+                    elif b["lat"] < 56.0873:
                         cog = 0
-                    if b["push_line"] and rem < 25.0 and b["lat"] < 56.0887:
+                    if b["push_line"] and rem < 20.0 and b["lat"] < 56.0887:
                         cog = 0
-                    sog = 5.0 + random.uniform(-0.3, 0.4)
+                    sog = 4.8 + random.uniform(-0.3, 0.4)
                 elif rem > 0.0:
                     cog = 0
-                    sog = b["spd"] * 0.92
+                    sog = b["spd"] * 0.9
                 else:
-                    tlat, tlon, mode = WAYPOINTS[b["stage"]]
+                    tlat, tlon, mode = waypoints[b["stage"]]
                     dl = tlat - b["lat"]
                     dn = (tlon - b["lon"]) * math.cos(math.radians(b["lat"]))
                     dist = math.hypot(dl * 111132.0, dn * 111132.0)
                     brg = (math.degrees(math.atan2(dn, dl)) + 360.0) % 360.0
-                    if mode == "upwind" and dist > 48.0:
-                        if int(dt) % 14 == 0:
+                    if mode == "upwind" and dist > 65.0:
+                        if int(dt) % 13 == 0:
                             b["tack"] *= -1
-                        cog = (40.0 * b["tack"] + 360.0) % 360.0
-                    elif mode == "downwind" and dist > 48.0:
-                        if int(dt) % 16 == 0:
+                        cog = (38.0 * b["tack"] + 360.0) % 360.0
+                    elif mode == "downwind" and dist > 65.0:
+                        if int(dt) % 15 == 0:
                             b["tack"] *= -1
-                        cog = (180.0 + 22.0 * b["tack"]) % 360.0
+                        cog = (180.0 + 20.0 * b["tack"]) % 360.0
                     else:
                         cog = brg
                     sog = b["spd"] + random.uniform(-0.25, 0.35)
-                    if dist < 24.0:
-                        if b["stage"] < len(WAYPOINTS) - 1:
+
+                    if b["stage"] >= 1 and not b["zone1_logged"]:
+                        b["zone1_logged"] = True
+                        zone_order.append({"sail_number": b["sail"], "penalty_code": ""})
+
+                    if dist < 14.0:
+                        if b["stage"] < len(waypoints) - 1:
                             b["stage"] += 1
                         else:
                             b["finished"] = True
                             finish_order.append({"sail_number": b["sail"], "penalty_code": b["rule30_pen"]})
-                            print(f"Финиш Гонки #{race_num}: {b['sail']} {b['rule30_pen']}")
+                            print(f"Финиш Гонки #{race_num}: {b['sail']} (место {len(finish_order)}) {b['rule30_pen']}")
 
-                if 0.0 < rem <= 25.0 and b["lat"] > 56.0885 and not b["rule30_pen"]:
+                if 0.0 < rem <= 20.0 and b["lat"] > 56.0885 and not b["rule30_pen"]:
                     if cur_flag == "Z":
                         b["rule30_pen"] = "ZFP"
                     elif cur_flag == "U":
@@ -147,7 +166,6 @@ async def run_day():
                         b["rule30_pen"] = "BFD"
                     if b["rule30_pen"]:
                         start_penalties.append({"sail_number": b["sail"], "penalty_code": b["rule30_pen"]})
-                        print(f"Нарушение Пр. 30 ({cur_flag}): {b['sail']} -> {b['rule30_pen']}")
 
                 rad = math.radians(cog)
                 ms = sog * 0.5144
@@ -169,34 +187,35 @@ async def run_day():
                 })
                 try:
                     await wss[i].send(payload)
-                except Exception:
-                    wss[i] = await connect_boat(b["id"])
-                    await wss[i].send(payload)
+                except Exception:wss[i] = await connect_boat(b["id"])
+await wss[i].send(payload)
 
-            if all(b["finished"] for b in boats) or dt > 220.0:
+            if all(b["finished"] for b in boats) or dt > 240.0:
                 for b in boats:
                     if not b["finished"]:
                         finish_order.append({"sail_number": b["sail"], "penalty_code": "DNF"})
                 rid = get_or_create_race(race_num)
                 api("/api/races/" + str(rid) + "/protocols/FINISH", "POST", {"rows": finish_order})
+                if zone_order:
+                    api("/api/races/" + str(rid) + "/protocols/ZONE", "POST", {"rows": zone_order})
                 if start_penalties:
                     api("/api/races/" + str(rid) + "/protocols/START", "POST", {"rows": start_penalties})
-                print(f"Протоколы Гонки #{race_num} сохранены! Пауза 30 сек до следующей гонки...")
+                print(f"Протоколы Гонки #{race_num} сохранены в Офис регаты! Пауза 25 сек...")
                 if race_num < len(RACE_DAY_PLAN):
-                    await asyncio.sleep(30.0)
+                    await asyncio.sleep(25.0)
                 break
 
             await asyncio.sleep(0.75)
 
-    print("=== ГОНОЧНЫЙ ДЕНЬ ИЗ 5 ГОНОК ЗАВЕРШЁН! Перезапуск цикла через 15 сек... ===")
-    await asyncio.sleep(15.0)
+    print("=== ГОНОЧНЫЙ ДЕНЬ ИЗ 5 ГОНОК ЗАВЕРШЁН! ===")
+    await asyncio.sleep(10.0)
 
 async def main():
     while True:
         try:
             await run_day()
         except Exception as e:
-            print("Перезапуск симуляции после сбоя:", e)
+            print("Перезапуск симуляции:", e)
             await asyncio.sleep(3.0)
 
 asyncio.run(main())
