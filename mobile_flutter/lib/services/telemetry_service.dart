@@ -338,7 +338,7 @@ if (sogKnots <= 0.4) cogDeg = compassDeg;
 }
 }, onError: () => startFallbackSensors());
 } catch (_) {
-_startFallbackSensors();
+startFallbackSensors();
 }
 // 3. Прием UDP 8888 (Signal K JSON и NMEA 0183) от ESP32-S
 try {
