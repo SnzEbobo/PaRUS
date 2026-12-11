@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:file_picker/file_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -88,7 +88,7 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
       sail: _sailCtrl.text.trim().toUpperCase(),
       helm: _helmCtrl.text.trim(),
       bClass: _selectedClass,
-      r: _selectedRole,
+      role: _selectedRole,
     );
   }
 
@@ -118,13 +118,13 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
 
       if (!mounted) return;
       if (role == 'racer') {
-        await _service.startSession(raceMode: true);
+        await _service.startSession(lockedRace: true);
         if (!mounted) return;
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => RacerScreen(service: _service, isRaceLocked: true)),
+          MaterialPageRoute(builder: (_) => RacerScreen(service: _service)),
         );
       } else {
-        await _service.startSession(raceMode: false);
+        await _service.startSession(lockedRace: false);
         if (!mounted) return;
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => JudgeCoachScreen(service: _service)),
@@ -137,11 +137,11 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
 
   Future<void> _startFreeTraining() async {
     await _persistProfile();
-    await _service.startSession(raceMode: false);
+    await _service.startSession(lockedRace: false);
     if (!mounted) return;
     if (_selectedRole == 'racer') {
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => RacerScreen(service: _service, isRaceLocked: false)),
+        MaterialPageRoute(builder: (_) => RacerScreen(service: _service)),
       );
     } else {
       Navigator.of(context).pushReplacement(
@@ -151,15 +151,19 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
   }
 
   Future<void> _importTrackFile() async {
-    final res = await FilePicker.instance.pickFiles(type: FileType.any);
-    if (res == null || res.files.single.path == null) return;
-    final file = File(res.files.single.path!);
-    final lines = await file.readAsLines();
+    final dir = await getApplicationDocumentsDirectory();
+    final files = dir.listSync().whereType<File>().where((f) => f.path.endsWith('.jsonl')).toList();
+    if (files.isEmpty) {
+      _showMsg('Локальных треков в памяти телефона пока нет');
+      return;
+    }
+    files.sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
+    final lines = await files.first.readAsLines();
     int validPts = 0;
     for (final line in lines) {
       if (line.trim().startsWith('{')) validPts++;
     }
-    _showMsg('Трек проверен: $validPts точек GPS/IMU');
+    _showMsg('Последний трек (${files.first.uri.pathSegments.last}): $validPts точек GPS/IMU');
   }
 
   void _showMsg(String txt) {
