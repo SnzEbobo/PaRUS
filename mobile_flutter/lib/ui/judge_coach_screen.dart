@@ -295,7 +295,7 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
 ),
 ];
 }
-List buildStartJudgePanel(TelemetryService s) {
+List<Widget> _buildStartJudgePanel(TelemetryService s) {
 return [
 const Text('Стартовая процедура (ППГ Пр. 26 и Пр. 30)', style: TextStyle(fontWeight: FontWeight.bold)),
 const SizedBox(height: 8),
@@ -305,7 +305,7 @@ children: ['P', 'I', 'Z', 'U', 'BLACK'].map((f) {
 return ChoiceChip(
 label: Text('Флаг $f'),
 selected: s.prepFlag == f,
-onSelected: () => setState(() => s.prepFlag = f),
+onSelected: (_) => setState(() => s.prepFlag = f),
 );
 }).toList(),
 ),
@@ -337,7 +337,7 @@ child: const Text('ОБЩИЙ ОТЗЫВ (Первый заменитель)'),
 ),
 ];
 }
-List _buildFinishJudgePanel() {
+List<Widget> _buildFinishJudgePanel() {
 return [
 const Text('Финишный протокол и Офлайн-диктофон', style: TextStyle(fontWeight: FontWeight.bold)),
 const SizedBox(height: 8),
@@ -373,7 +373,7 @@ const SizedBox(height: 8),
 ..._finishLog.map((item) => Text(item, style: const TextStyle(fontSize: 12, color: Colors.white70))),
 ];
 }
-List _buildUmpirePanel(TelemetryService s) {
+List<Widget> _buildUmpirePanel(TelemetryService s) {
 return [
 const Text('Пульт решений Ампайра (с привязкой к GPS)', style: TextStyle(fontWeight: FontWeight.bold)),
 const SizedBox(height: 8),
@@ -385,11 +385,11 @@ const SizedBox(height: 8),
 Wrap(
 spacing: 6,
 children: [
-ChoiceChip(label: const Text('Красный (1 оборот)'), selected: selectedFlag == 'RED_1', onSelected: () => setState(() => _selectedFlag = 'RED_1')),
-ChoiceChip(label: const Text('Красный (2 оборота)'), selected: selectedFlag == 'RED_2', onSelected: () => setState(() => _selectedFlag = 'RED_2')),
-ChoiceChip(label: const Text('Желтый (Пр. 42)'), selected: selectedFlag == 'YELLOW', onSelected: () => setState(() => _selectedFlag = 'YELLOW')),
-ChoiceChip(label: const Text('Зелено-белый (ОК)'), selected: selectedFlag == 'GREEN_WHITE', onSelected: () => setState(() => _selectedFlag = 'GREEN_WHITE')),
-ChoiceChip(label: const Text('Синий флаг'), selected: selectedFlag == 'BLUE', onSelected: () => setState(() => _selectedFlag = 'BLUE')),
+ChoiceChip(label: const Text('Красный (1 оборот)'), selected: _selectedFlag == 'RED_1', onSelected: (_) => setState(() => _selectedFlag = 'RED_1')),
+ChoiceChip(label: const Text('Красный (2 оборота)'), selected: _selectedFlag == 'RED_2', onSelected: (_) => setState(() => _selectedFlag = 'RED_2')),
+ChoiceChip(label: const Text('Желтый (Пр. 42)'), selected: _selectedFlag == 'YELLOW', onSelected: (_) => setState(() => _selectedFlag = 'YELLOW')),
+ChoiceChip(label: const Text('Зелено-белый (ОК)'), selected: _selectedFlag == 'GREEN_WHITE', onSelected: (_) => setState(() => _selectedFlag = 'GREEN_WHITE')),
+ChoiceChip(label: const Text('Синий флаг'), selected: _selectedFlag == 'BLUE', onSelected: (_) => setState(() => _selectedFlag = 'BLUE')),
 ],
 ),
 const SizedBox(height: 8),
@@ -401,7 +401,7 @@ const SizedBox(height: 8),
 ElevatedButton(
 style: ElevatedButton.styleFrom(backgroundColor: Colors.amber.shade800),
 onPressed: () {
-final turns = _selectedFlag == 'RED_1' ? 1 : (_selectedFlag == 'RED_2' ? 2 : 0);
+final turns = __selectedFlag == 'RED_1' ? 1 : (__selectedFlag == 'RED_2' ? 2 : 0);
 s.sendRaceCommand('UMPIRE_DECISION', {
 'sail_number': _sailCtrl.text.trim().toUpperCase(),
 'flag': _selectedFlag,
@@ -417,7 +417,7 @@ child: const Text('Отправить решение ампайра в эфир'
 ),
 ];
 }
-List _buildMeasurerPanel(TelemetryService s) {
+List<Widget> _buildMeasurerPanel(TelemetryService s) {
 return [
 const Text('Чек-лист Мерителя (Контрольный и внезапный обмер)', style: TextStyle(fontWeight: FontWeight.bold)),
 const SizedBox(height: 8),
@@ -452,7 +452,7 @@ child: const Text('Нарушение обмера'),
 ),
 ];
 }
-List _buildShoreJudgePanel(TelemetryService s) {
+List<Widget> _buildShoreJudgePanel(TelemetryService s) {
 return [
 const Text('Журнал Берегового судьи (Выход на воду / На берегу)', style: TextStyle(fontWeight: FontWeight.bold)),
 const SizedBox(height: 8),

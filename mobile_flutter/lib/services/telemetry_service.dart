@@ -277,7 +277,7 @@ tackCount = 0;
 gybeCount = 0;
 await WakelockPlus.enable();
 final dir = await getApplicationDocumentsDirectory();
-trackFile = File('${dir.path}/parus${boatId}_${DateTime.now().millisecondsSinceEpoch}.jsonl');
+_trackFile = File('${dir.path}/parus${boatId}_${DateTime.now().millisecondsSinceEpoch}.jsonl');
 // 1. GPS 2 Гц
 var perm = await Geolocator.checkPermission();
 if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
@@ -297,16 +297,16 @@ _recalcTactics();
 });
 // 2. Нативный канал Sensor.TYPE_ROTATION_VECTOR + remapCoordinateSystem
 try {
-_nativeSensorSub = sensorStream.receiveBroadcastStream().listen((event) {
+_nativeSensorSub = _sensorStream.receiveBroadcastStream().listen((event) {
 if (event is Map) {
 heelDeg = (event['heel'] as num?)?.toDouble() ?? heelDeg;
 pitchDeg = (event['pitch'] as num?)?.toDouble() ?? pitchDeg;
 compassDeg = (event['azimuth'] as num?)?.toDouble() ?? compassDeg;
 if (sogKnots <= 0.4) cogDeg = compassDeg;
 }
-}, onError: () => startFallbackSensors());
-} catch () {
-_startFallbackSensors();
+}, onError: () => _startFallbackSensors());
+} catch (_) {
+__startFallbackSensors();
 }
 // 3. Прием UDP 8888 (Signal K JSON и NMEA 0183) от ESP32-S
 try {
@@ -319,12 +319,12 @@ parseBoardBusPacket(utf8.decode(dg.data, allowMalformed: true));
 }
 }
 });
-} catch () {}
+} catch (_) {}
 _connectWebSocket();
-tickTimer = Timer.periodic(const Duration(seconds: 1), () => _onSecondTick());
+_tickTimer = Timer.periodic(const Duration(seconds: 1), (_) => _onSecondTick());
 notifyListeners();
 }
-void _startFallbackSensors() {
+void __startFallbackSensors() {
 _fallbackAccelSub = accelerometerEventStream().listen((ev) {
 final deg = atan2(ev.x, sqrt(ev.y * ev.y + ev.z * ev.z)) * 180.0 / pi;
 heelDeg = double.parse((heelDeg * 0.8 + deg * 0.2).toStringAsFixed(1));
@@ -355,7 +355,7 @@ _prevCog = newCog;
 }
 void parseBoardBusPacket(String raw) {
 final trimmed = raw.trim();
-if (trimmed.startsWith('$')) {
+if (trimmed.startsWith(r'$')) {
 // NMEA 0183 ($--MWV, $--RSA, $--RPM)
 final parts = trimmed.split('*').first.split(',');
 if (parts.isNotEmpty && parts[0].endsWith('MWV') && parts.length >= 4) {
@@ -382,7 +382,7 @@ if (path == 'rigging.sheetLoad') sheetLoadKg = val;
 if (path == 'propulsion.main.revolutions') engineRpm = (val * 60.0).round();
 }
 }
-} catch () {}
+} catch (_) {}
 }
 void _recalcTactics() {
 final rc = marks['rc_boat'];
@@ -453,8 +453,8 @@ FlutterRingtonePlayer().playAlarm();
 notifyListeners();
 }
 }
-}, onDone: onWsDisconnected, onError: () => onWsDisconnected());
-} catch () {
+}, onDone: _onWsDisconnected, onError: (_) => _onWsDisconnected());
+} catch (_) {
 _onWsDisconnected();
 }
 }
@@ -470,8 +470,8 @@ Future _onSecondTick() async {
 if (!isRunning || isSleeping) return;
 if (recordedPoints % 15 == 0) {
 try {
-batteryLevel = await battery.batteryLevel;
-} catch () {}
+batteryLevel = await _battery.batteryLevel;
+} catch (_) {}
 }
 final pt = {
 'ts': DateTime.now().millisecondsSinceEpoch,
@@ -494,7 +494,7 @@ recordedPoints++;
 }
 if (isConnected && _ws != null) {
 try {
-ws!.sink.add(jsonEncode({
+_ws!.sink.add(jsonEncode({
 'type': 'TELEMETRY',
 'sail_number': sailNumber,
 'helm_name': helmName,
@@ -503,13 +503,13 @@ ws!.sink.add(jsonEncode({
 'battery': batteryLevel,
 ...pt,
 }));
-} catch () {}
+} catch (_) {}
 }
 notifyListeners();
 }
 void pingMark(String key, {String? name}) {
 if (isConnected && _ws != null) {
-_ws!.sink.add(jsonEncode({'type': 'PING_MARK', 'key': key, 'name': name ?? key, 'lat': lat, 'lon': lon}));
+__ws!.sink.add(jsonEncode({'type': 'PING_MARK', 'key': key, 'name': name ?? key, 'lat': lat, 'lon': lon}));
 }
 }
 Future sendRaceCommand(String action, [Map<String, dynamic>? val]) async {
@@ -531,17 +531,17 @@ body: jsonEncode({'role': role, 'race_number': raceNumber, ...payload}),
 } catch (_) {}
 }
 Future uploadTrackAndSleep() async {
-if (_trackFile == null || !await _trackFile!.exists()) return;
+if (__trackFile == null || !await _trackFile!.exists()) return;
 try {
 final gz = gzip.encode(await _trackFile!.readAsBytes());
 final req = http.MultipartRequest('POST', Uri.parse('http://$serverHost:$serverPort/upload_track/$boatId'))
 ..files.add(http.MultipartFile.fromBytes('file', gz, filename: 'track.jsonl.gz'));
 if ((await req.send()).statusCode == 200) {
 isSleeping = true;
-ws?.sink.close();
+_ws?.sink.close();
 isConnected = false;
 }
-} catch () {}
+} catch (_) {}
 notifyListeners();
 }
 Future emergencyExitWithDnf() async {
@@ -559,7 +559,7 @@ await _nativeSensorSub?.cancel();
 await _fallbackAccelSub?.cancel();
 await _fallbackMagSub?.cancel();
 _udpSocket?.close();
-await _ws?.sink.close();
+await __ws?.sink.close();
 isConnected = false;
 await WakelockPlus.disable();
 notifyListeners();

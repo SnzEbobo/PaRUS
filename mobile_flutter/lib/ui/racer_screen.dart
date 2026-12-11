@@ -229,10 +229,42 @@ class _RacerScreenState extends State<RacerScreen> {
                 const SizedBox(height: 6),
                 Text(
                   _formatStartTimer(),
-                  style: const TextStyle(fontSize: 64, fontWeight: FontWeight.w900, fontFamily: 'monospace'),
+                  style: const TextStyle(fontSize: 68, fontWeight: FontWeight.w900, fontFamily: 'monospace', color: Color(0xFF38BDF8)),
                 ),
-                const SizedBox(height: 12),
-                Text('Подготовительный флаг: ${s.prepFlag}', style: const TextStyle(fontSize: 18, color: Colors.amber)),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(color: Colors.amber.withOpacity(0.18), borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.amber)),
+                  child: Text('Подготовительный флаг: ${s.prepFlag} · Гонка #${s.raceNumber}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.amber)),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: const Color(0xFF111827), borderRadius: BorderRadius.circular(10), border: Border.all(color: s.distToStartLineM < 0 ? Colors.red : const Color(0xFF0284C7))),
+                        child: Column(children: [
+                          Text(s.distToStartLineM < 0 ? 'OCS (ЗА ЛИНИЕЙ)' : 'ДО ЛИНИИ СТАРТА', style: const TextStyle(fontSize: 11, color: Colors.white60)),
+                          const SizedBox(height: 4),
+                          Text('${s.distToStartLineM.abs().toStringAsFixed(1)} м', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: s.distToStartLineM < 0 ? Colors.redAccent : Colors.white)),
+                        ]),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: const Color(0xFF111827), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFF16A34A))),
+                        child: Column(children: [
+                          const Text('СКОРОСТЬ (SOG)', style: TextStyle(fontSize: 11, color: Colors.white60)),
+                          const SizedBox(height: 4),
+                          Text('${s.sogKmh.toStringAsFixed(1)} км/ч', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF4ADE80))),
+                        ]),
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 28),
                 Container(
                   padding: const EdgeInsets.all(14),
@@ -370,7 +402,7 @@ body: _showMiniMap
 ? FlutterMap(
 options: MapOptions(initialCenter: LatLng(s.lat, s.lon), initialZoom: 15.5),
 children: [
-TileLayer(urlTemplate: 'openstreetmap.org{z}/{x}/{y}.png', userAgentPackageName: 'ru.parus.app'),
+TileLayer(urlTemplate: 'https://openstreetmap.org{z}/{x}/{y}.png', userAgentPackageName: 'ru.parus.app'),
 MarkerLayer(markers: mapMarkers),
 ],
 )
