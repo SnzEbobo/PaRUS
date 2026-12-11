@@ -814,7 +814,7 @@ async function loadOfficeData() {
     if (!box) return;
     box.innerHTML = "";
     try {
-        const regListRes = await apiJson("/api/regattas/list");
+        const regListRes = await apiJson("/api/all_regattas");
         const regList = regListRes.regattas || new Array();
         if (regList.length && !regList.some(function (r) { return r.id === activeRegattaId; })) {
             activeRegattaId = regList.at(0).id;

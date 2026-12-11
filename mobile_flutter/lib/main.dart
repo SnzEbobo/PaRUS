@@ -86,10 +86,13 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
     await _service.saveProfile(
       host: _hostCtrl.text.trim(),
       port: _portCtrl.text.trim(),
-      sail: _sailCtrl.text.trim().toUpperCase(),
       helm: _helmCtrl.text.trim(),
+      vfps: '',
+      school: '',
+      coach: '',
+      sail: _sailCtrl.text.trim().toUpperCase(),
       bClass: _selectedClass,
-      coach: '', mount: 'DECK',
+      mount: 'DECK',
     );
   }
 

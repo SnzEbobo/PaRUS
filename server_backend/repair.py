@@ -1,11 +1,15 @@
-﻿with open("app.js", "r", encoding="utf-8") as f:
+﻿with open("server.py", "r", encoding="utf-8") as f:
+    srv = f.read()
+
+srv = srv.replace('@app.get("/api/regattas/list")', '@app.get("/api/all_regattas")')
+with open("server.py", "w", encoding="utf-8") as f:
+    f.write(srv)
+
+with open("app.js", "r", encoding="utf-8") as f:
     js = f.read()
 
-# Исправляем неэкранированные переносы строк внутри join("\n") в таблице пересадок
-js = js.replace('.join("\n")', '.join(String.fromCharCode(10))')
-js = js.replace('alert("ТАБЛИЦА ПЕРЕСАДОК (6 гонок):\n\n"', 'alert("ТАБЛИЦА ПЕРЕСАДОК (6 гонок):" + String.fromCharCode(10) +')
-
+js = js.replace('"/api/regattas/list"', '"/api/all_regattas"')
 with open("app.js", "w", encoding="utf-8") as f:
     f.write(js)
 
-print("APP_JS_LINE_953_FIXED")
+print("OFFICE_ROUTE_FIXED_OK")
