@@ -130,6 +130,38 @@ class TelemetryService extends ChangeNotifier {
     return delta > 0 ? 'ПРИВЕСТИСЬ (+${delta.round()}°)' : 'УВАЛИТЬСЯ (${delta.round()}°)';
   }
 
+
+  Uri buildHttpUri(String path) {
+    final cleanHost = serverHost.replaceAll('https://', '').replaceAll('http://', '').trim();
+    final isHttps = serverHost.startsWith('https://') || serverPort == '443' || (!RegExp(r'^[0-9.]+$').hasMatch(cleanHost) && serverPort.isEmpty);
+    if (isHttps) {
+      return Uri.parse('https://$cleanHost$path');
+    }
+    return Uri.parse('http://$cleanHost:${serverPort.isEmpty ? '8000' : serverPort}$path');
+  }
+
+  Uri buildWsUri(String path) {
+    final cleanHost = serverHost.replaceAll('https://', '').replaceAll('http://', '').trim();
+    final isHttps = serverHost.startsWith('https://') || serverPort == '443' || (!RegExp(r'^[0-9.]+$').hasMatch(cleanHost) && serverPort.isEmpty);
+    if (isHttps) {
+      return Uri.parse('wss://$cleanHost$path');
+    }
+    return Uri.parse('ws://$cleanHost:${serverPort.isEmpty ? '8000' : serverPort}$path');
+  }
+
+  Future<bool> pingServer() async {
+    try {
+      final res = await http.get(buildHttpUri('/api/tracks')).timeout(const Duration(seconds: 4));
+      statusMessage = res.statusCode == 200 ? 'Связь с сервером отличная (OK)' : 'Сервер ответил: ${res.statusCode}';
+      notifyListeners();
+      return res.statusCode == 200;
+    } catch (_) {
+      statusMessage = 'Сервер недоступен ($serverHost)';
+      notifyListeners();
+      return false;
+    }
+  }
+
   Future<void> loadProfile() async {
     final p = await SharedPreferences.getInstance();
     serverHost = p.getString('serverHost') ?? serverHost;
@@ -206,7 +238,7 @@ class TelemetryService extends ChangeNotifier {
       serverHost = customHost.trim();
     }
     try {
-      final uri = Uri.parse('http://$serverHost:$serverPort/api/auth/pin');
+      final uri = buildHttpUri('/api/auth/pin');
       final res = await http
           .post(uri, headers: {'Content-Type': 'application/json'}, body: jsonEncode({'pin': pin.trim()}))
           .timeout(const Duration(seconds: 6));
@@ -304,9 +336,9 @@ pitchDeg = (event['pitch'] as num?)?.toDouble() ?? pitchDeg;
 compassDeg = (event['azimuth'] as num?)?.toDouble() ?? compassDeg;
 if (sogKnots <= 0.4) cogDeg = compassDeg;
 }
-}, onError: () => _startFallbackSensors());
+}, onError: () => startFallbackSensors());
 } catch (_) {
-__startFallbackSensors();
+_startFallbackSensors();
 }
 // 3. Прием UDP 8888 (Signal K JSON и NMEA 0183) от ESP32-S
 try {
@@ -324,7 +356,7 @@ _connectWebSocket();
 _tickTimer = Timer.periodic(const Duration(seconds: 1), (_) => _onSecondTick());
 notifyListeners();
 }
-void __startFallbackSensors() {
+void startFallbackSensors() {
 _fallbackAccelSub = accelerometerEventStream().listen((ev) {
 final deg = atan2(ev.x, sqrt(ev.y * ev.y + ev.z * ev.z)) * 180.0 / pi;
 heelDeg = double.parse((heelDeg * 0.8 + deg * 0.2).toStringAsFixed(1));
@@ -411,7 +443,7 @@ vmgKnots = SailingMath.calcVmgKnots(sogKnots: sogKnots, cogDeg: cogDeg, targetDe
 void _connectWebSocket() {
 if (!isRunning || isSleeping) return;
 try {
-final uri = Uri.parse('ws://$serverHost:$serverPort/ws/$role/$boatId');
+final uri = buildWsUri('/ws/$role/$boatId');
 _ws = WebSocketChannel.connect(uri);
 isConnected = true;
 notifyListeners();
@@ -509,13 +541,13 @@ notifyListeners();
 }
 void pingMark(String key, {String? name}) {
 if (isConnected && _ws != null) {
-__ws!.sink.add(jsonEncode({'type': 'PING_MARK', 'key': key, 'name': name ?? key, 'lat': lat, 'lon': lon}));
+_ws!.sink.add(jsonEncode({'type': 'PING_MARK', 'key': key, 'name': name ?? key, 'lat': lat, 'lon': lon}));
 }
 }
 Future sendRaceCommand(String action, [Map<String, dynamic>? val]) async {
 try {
 await http.post(
-Uri.parse('http://$serverHost:$serverPort/api/race/command'),
+buildHttpUri('/api/race/command'),
 headers: {'Content-Type': 'application/json'},
 body: jsonEncode({'action': action, 'value': val}),
 );
@@ -524,17 +556,17 @@ body: jsonEncode({'action': action, 'value': val}),
 Future sendJudgeLog(Map<String, dynamic> payload) async {
 try {
 await http.post(
-Uri.parse('http://$serverHost:$serverPort/api/judge/log'),
+buildHttpUri('/api/judge/log'),
 headers: {'Content-Type': 'application/json'},
 body: jsonEncode({'role': role, 'race_number': raceNumber, ...payload}),
 );
 } catch (_) {}
 }
 Future uploadTrackAndSleep() async {
-if (__trackFile == null || !await _trackFile!.exists()) return;
+if (_trackFile == null || !await _trackFile!.exists()) return;
 try {
 final gz = gzip.encode(await _trackFile!.readAsBytes());
-final req = http.MultipartRequest('POST', Uri.parse('http://$serverHost:$serverPort/upload_track/$boatId'))
+final req = http.MultipartRequest('POST', buildHttpUri('/upload_track/$boatId'))
 ..files.add(http.MultipartFile.fromBytes('file', gz, filename: 'track.jsonl.gz'));
 if ((await req.send()).statusCode == 200) {
 isSleeping = true;
@@ -559,7 +591,7 @@ await _nativeSensorSub?.cancel();
 await _fallbackAccelSub?.cancel();
 await _fallbackMagSub?.cancel();
 _udpSocket?.close();
-await __ws?.sink.close();
+await _ws?.sink.close();
 isConnected = false;
 await WakelockPlus.disable();
 notifyListeners();

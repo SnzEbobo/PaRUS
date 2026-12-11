@@ -364,6 +364,29 @@ padding: const EdgeInsets.only(top: 6),
 child: Text('Распознано: $_voiceTranscript', style: const TextStyle(color: Colors.cyanAccent)),
 ),
 const SizedBox(height: 8),
+Wrap(
+spacing: 4,
+runSpacing: 4,
+children: [
+  ...['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].map((d) => SizedBox(
+    width: 44,
+    height: 38,
+    child: OutlinedButton(
+      style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
+      onPressed: () => setState(() => _sailCtrl.text += d),
+      child: Text(d, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+    ),
+  )),
+  SizedBox(
+    height: 38,
+    child: OutlinedButton(
+      onPressed: () => setState(() => _sailCtrl.clear()),
+      child: const Text('Сброс'),
+    ),
+  ),
+],
+),
+const SizedBox(height: 8),
 ElevatedButton(
 style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700, padding: const EdgeInsets.symmetric(vertical: 14)),
 onPressed: _recordFinishTap,
@@ -401,7 +424,7 @@ const SizedBox(height: 8),
 ElevatedButton(
 style: ElevatedButton.styleFrom(backgroundColor: Colors.amber.shade800),
 onPressed: () {
-final turns = __selectedFlag == 'RED_1' ? 1 : (__selectedFlag == 'RED_2' ? 2 : 0);
+final turns = _selectedFlag == 'RED_1' ? 1 : (_selectedFlag == 'RED_2' ? 2 : 0);
 s.sendRaceCommand('UMPIRE_DECISION', {
 'sail_number': _sailCtrl.text.trim().toUpperCase(),
 'flag': _selectedFlag,

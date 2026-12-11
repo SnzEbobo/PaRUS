@@ -1,3 +1,4 @@
+import 'package:flutter_ringtone_player/flutter_ringtone_player.dart';
 ﻿import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -16,6 +17,7 @@ class _RacerScreenState extends State<RacerScreen> {
   bool _showMiniMap = false;
   double _tileScale = 1.0;
   Timer? _uiTimer;
+  int _lastBeepSec = -999;
 
   final Map<String, bool> _visibleTiles = {
     'timer': true,
@@ -36,6 +38,14 @@ class _RacerScreenState extends State<RacerScreen> {
   void initState() {
     super.initState();
     _uiTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      final target = widget.service.startTimestamp;
+      if (target > 0) {
+        final rem = (target - DateTime.now().millisecondsSinceEpoch / 1000.0).round();
+        if (rem != _lastBeepSec && (rem == 10 || (rem >= 1 && rem <= 5) || rem == 0)) {
+          _lastBeepSec = rem;
+          FlutterRingtonePlayer().playNotification();
+        }
+      }
       if (mounted) setState(() {});
     });
   }
@@ -266,6 +276,34 @@ class _RacerScreenState extends State<RacerScreen> {
                   ],
                 ),
                 const SizedBox(height: 28),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFB91C1C), padding: const EdgeInsets.symmetric(vertical: 14)),
+                        onPressed: () {
+                          s.sendJudgeLog({'sail_number': s.sailNumber, 'event': 'PROTEST_INTENT', 'lat': s.lat, 'lon': s.lon, 'note': 'Заявление о протесте с воды'});
+                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Метка ПРОТЕСТА отправлена в ГК')));
+                        },
+                        icon: const Icon(Icons.flag),
+                        label: const Text('ПРОТЕСТ', style: TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFD97706), padding: const EdgeInsets.symmetric(vertical: 14)),
+                        onPressed: () {
+                          s.sendJudgeLog({'sail_number': s.sailNumber, 'event': 'PENALTY_TAKEN', 'lat': s.lat, 'lon': s.lon, 'note': 'Выполнен штрафной оборот (Пр. 44)'});
+                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Выполнение штрафа зафиксировано')));
+                        },
+                        icon: const Icon(Icons.rotate_right),
+                        label: const Text('ШТРАФ 360°', style: TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(

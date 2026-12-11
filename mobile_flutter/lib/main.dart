@@ -299,6 +299,18 @@ children: [
 Expanded(flex: 3, child: TextField(controller: _hostCtrl, decoration: const InputDecoration(labelText: 'Адрес сервера / Туннель', border: OutlineInputBorder(), isDense: true))),
 const SizedBox(width: 8),
 Expanded(child: TextField(controller: _portCtrl, decoration: const InputDecoration(labelText: 'Порт', border: OutlineInputBorder(), isDense: true))),
+const SizedBox(width: 8),
+ElevatedButton(
+  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0284C7), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14)),
+  onPressed: () async {
+    await _persistProfile();
+    await widget.service.pingServer();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(widget.service.statusMessage)));
+    }
+  },
+  child: const Text('Ping', style: TextStyle(fontWeight: FontWeight.bold)),
+),
 ],
 ),
 const SizedBox(height: 10),
