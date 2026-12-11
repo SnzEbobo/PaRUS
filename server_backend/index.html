@@ -1,65 +1,51 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PaRUS v3.0 — Телеметрия, Трансляция SailGP и Офис Регаты</title>
-    <link href="https://unpkg.com" rel="stylesheet" />
-    <script src="https://unpkg.com"></script>
-    <script src="https://unpkg.com"></script>
+    <title>PaRUS v3.0 - Телеметрия, Трансляция SailGP и Офис Регаты</title>
+    <link rel="stylesheet" href="/leaflet.css" />
+    <script src="/leaflet.js"></script>
     <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-    <!-- ВЕРХНИЙ КОМАНДНЫЙ МОСТИК -->
     <header class="topbar">
         <div class="brand">
             <span class="logo-dot" id="ws-dot"></span>
             <strong>PaRUS <span class="ver-tag">3.0</span></strong>
             <span class="badge" id="fleet-count">Флот: 0</span>
         </div>
-
-        <!-- КНОПКА ЗАПУСКА РЕГАТЫ И PIN-КОДЫ -->
         <div class="control-group regatta-life-box">
-            <button id="btn-regatta-toggle" class="btn btn-start-regatta" onclick="toggleRegattaLifecycle()">
-                ▶ Запустить Регату
-            </button>
-            <div id="pins-strip" class="pins-strip hidden" title="PIN-коды доступа для спортсменов и судей">
+            <button id="btn-regatta-toggle" class="btn btn-start-regatta" onclick="toggleRegattaLifecycle()">▶ Запустить Регату</button>
+            <div id="pins-strip" class="pins-strip hidden">
                 <span>Гонщик: <b id="pin-racer">----</b></span>
-                <button class="btn btn-secondary btn-xs" onclick="openPinsModal()">Все PIN / QR</button>
+                <button class="btn btn-secondary btn-xs" onclick="openPinsModal()">Все PIN</button>
             </div>
         </div>
-
-        <!-- ВИДЖЕТ ВЕТРА -->
         <div class="control-group wind-box">
             <span>Ветер:</span>
             <select id="wind-mode" onchange="updateWind()">
-                <option value="AUTO">АВТО (Флот / Знаки)</option>
+                <option value="AUTO">АВТО</option>
                 <option value="MANUAL">РУЧНОЙ</option>
             </select>
             <input type="number" id="wind-dir" min="0" max="359" value="180" onchange="updateWind()">°
             <input type="number" id="wind-spd" min="0" max="60" step="0.5" value="8.5" onchange="updateWind()">уз
-            <label class="mini-chk" title="Учитывать датчики судейских катеров и ESP32-S">
-                <input type="checkbox" id="wind-sensor-ovr" onchange="updateWind()"> ESP/ГК
-            </label>
+            <label class="mini-chk"><input type="checkbox" id="wind-sensor-ovr" onchange="updateWind()"> ESP/ГК</label>
         </div>
-
-        <!-- СТАРТОВЫЙ ТАЙМЕР И ПРАВИЛО 30 -->
         <div class="control-group timer-box">
             <span id="race-timer" class="timer-display">05:00</span>
-            <select id="prep-flag" title="Подготовительный флаг (ППГ Пр. 30)">
+            <select id="prep-flag">
                 <option value="P">Флаг P</option>
                 <option value="I">Флаг I</option>
-                <option value="Z">Флаг Z (20%)</option>
+                <option value="Z">Флаг Z</option>
                 <option value="U">Флаг U</option>
                 <option value="BLACK">Black Flag</option>
             </select>
             <button class="btn btn-primary" onclick="startRaceTimer(300)">5м</button>
             <button class="btn btn-primary" onclick="startRaceTimer(180)">3м</button>
-            <button class="btn btn-danger" onclick="sendRaceCmd('GENERAL_RECALL')" title="Общий отзыв">Отзыв</button>
+            <button class="btn btn-danger" onclick="sendRaceCmd('GENERAL_RECALL')">Отзыв</button>
             <button class="btn btn-secondary" onclick="sendRaceCmd('RESET_RACE')">Сброс</button>
         </div>
-
-        <!-- НАВИГАЦИЯ ПО КОНТУРАМ -->
         <nav class="control-group nav-tabs">
             <button class="tab-btn active" data-tab="live" onclick="switchTab('live')">Эфир / SailGP</button>
             <button class="tab-btn" data-tab="judge" onclick="switchTab('judge')">Дистанция и ППГ</button>
@@ -67,54 +53,42 @@
             <button class="tab-btn" data-tab="replay" onclick="switchTab('replay')">Разбор (Replay)</button>
         </nav>
     </header>
-
-    <!-- ОСНОВНАЯ РАБОЧАЯ ОБЛАСТЬ -->
     <div class="workspace">
-        <!-- ЛЕВАЯ ПАНЕЛЬ ИНСТРУМЕНТОВ -->
         <aside class="sidebar" id="main-sidebar">
-            <!-- ВКЛАДКА 1: ЭФИР / ТРЕНЕР / СЛОИ SAILGP -->
             <div id="tab-live" class="tab-content active">
                 <div class="panel-section">
-                    <h3>Камера, Фон и Хромакей (Эфир)</h3>
+                    <h3>Камера, Фон и Хромакей</h3>
                     <div class="btn-row">
-                        <button class="btn btn-primary" id="btn-pitch" onclick="toggle3DPitch()">3D Наклон (Pitch)</button>
+                        <button class="btn btn-primary" id="btn-pitch" onclick="toggle3DPitch()">3D Наклон</span></button>
                         <button class="btn btn-secondary" id="btn-follow" onclick="toggleFollowLeader()">Следить за лидером</button>
                     </div>
-                    <div class="row-inline" style="margin-top:8px;">
+                    <div class="row-inline" style="margin-top:8bpx;">
                         <select id="bg-mode" onchange="applyMapBackground()">
                             <option value="SATELLITE">Спутник + Вода</option>
-                            <option value="DARK">Темная тактическая</option>
+                            <option value="DARK">Тёмная тактическая</option>
                             <option value="CHROMA">Хромакей (#00FF00)</option>
-                            <option value="SOLID">Однотонный фон (без карты)</option>
+                            <option value="SOLID">Однотонный фон</option>
                         </select>
-                        <input type="color" id="solid-bg-color" value="#0a2540" onchange="applyMapBackground()" title="Цвет однотонного фона">
+                        <input type="color" id="solid-bg-color" value="#0a2540" onchange="applyMapBackground()">
                     </div>
                 </div>
-
                 <div class="panel-section">
-                    <h3>Слои AR-графики (LiveLine)</h3>
+                    <h3>Слои AR-�рафики (LiveLine)</h3>
                     <div class="layers-grid">
-                        <label class="checkbox-row"><input type="checkbox" id="lyr-boundary" checked onchange="redrawAllLayers()"> Границы зоны (BOUNDARY)</label>
-                        <label class="checkbox-row"><input type="checkbox" id="lyr-wind" checked onchange="redrawAllLayers()"> Сетка ветра (1 Гц)</label>
-                        <label class="checkbox-row"><input type="checkbox" id="lyr-laylines" checked onchange="redrawAllLayers()"> Лейнлайны и сетка старта</label>
-                        <label class="checkbox-row"><input type="checkbox" id="lyr-zones" checked onchange="redrawAllLayers()"> Зоны знаков 3×LOA (Пр. 18)</label>
-                        <label class="checkbox-row"><input type="checkbox" id="lyr-rrs" checked onchange="redrawAllLayers()"> Подсветка ППГ (Галсы/Связ.)</label>
+                        <label class="checkbox-row"><input type="checkbox" id="lyr-boundary" checked onchange="redrawAllLayers()"> Границы BOUNDARY</label>
+                        <label class="checkbox-row"><input type="checkbox" id="lyr-wind" checked onchange="redrawAllLayers()"> Сетка ветра</label>
+                        <label class="checkbox-row"><input type="checkbox" id="lyr-laylines" checked onchange="redrawAllLayers()"> Лейнлайны и старт</label>
+                        <label class="checkbox-row"><input type="checkbox" id="lyr-zones" checked onchange="redrawAllLayers()"> Зоны 3×LOA (Пр. 18)</label>
+                        <label class="checkbox-row"><input type="checkbox" id="lyr-rrs" checked onchange="redrawAllLayers()"> Подсветка ППГ</label>
                         <label class="checkbox-row"><input type="checkbox" id="lyr-trails" checked onchange="redrawAllLayers()"> Шлейфы треков</label>
                         <label class="checkbox-row"><input type="checkbox" id="lyr-labels" checked onchange="redrawAllLayers()"> Выноски над лодками</label>
                         <label class="checkbox-row"><input type="checkbox" id="lyr-hud" checked onchange="toggleHudVisibility()"> Виджеты эфира (HUD)</label>
                     </div>
-                    <div class="row-inline" style="margin-top:6px;">
-                        <span class="hint-lbl">Плотность сетки ветра:</span>
-                        <input type="range" id="wind-grid-density" min="3" max="10" value="5" oninput="redrawAllLayers()">
-                    </div>
                 </div>
-
                 <div class="panel-section">
                     <h3>Цепочка дистанций и Флот</h3>
                     <div class="row-inline" style="margin-bottom:6px;">
-                        <select id="chain-target-filter" onchange="renderFleetAndHud()">
-                            <option value="LEADER">Цепочка от лидера</option>
-                        </select>
+                        <select id="chain-target-filter" onchange="renderFleetAndHud()"><option value="LEADER">Цепочка от лидера</option></select>
                         <select id="chain-units" onchange="renderFleetAndHud()">
                             <option value="M">Метры (м)</option>
                             <option value="LOA">Корпуса (LOA)</option>
@@ -122,27 +96,21 @@
                         </select>
                     </div>
                     <div class="btn-row" style="margin-bottom:8px;">
-                        <button class="btn btn-success btn-sm" onclick="sendRaceCmd('REQUEST_ALL_TRACKS')">📥 Собрать треки</button>
-                        <button class="btn btn-secondary btn-sm" onclick="sendRaceCmd('WAKE_ALL_BOATS')">🔔 Разбудить</button>
+                        <button class="btn btn-success btn-sm" onclick="sendRaceCmd('REQUEST_ALL_TRACKS')">Собрать треки</button>
+                        <button class="btn btn-secondary btn-sm" onclick="sendRaceCmd('WAKE_ALL_BOATS')">Разбудить</button>
                     </div>
-                    <div id="fleet-list" class="fleet-list">
-                        <div class="empty-hint">Ожидание телеметрии яхт...</div>
-                    </div>
+                    <div id="fleet-list" class="fleet-list"><div class="empty-hint">Ожидание телеметрии яхт...</div></div>
                 </div>
             </div>
-
-            <!-- ВКЛАДКА 2: УСТАНОВКА ДИСТАНЦИИ, BOUNDARY И АМПАЙРЫ -->
             <div id="tab-judge" class="tab-content">
                 <div class="panel-section">
                     <h3>Конструктор дистанции (Клик по карте)</h3>
                     <div class="btn-row" style="margin-bottom:6px;">
                         <button class="btn btn-success btn-sm" onclick="cfgCourse({add_mark:true})">+ Знак</button>
                         <button class="btn btn-secondary btn-sm" onclick="removeLastMark()">- Знак</button>
-                        <button class="btn btn-warn btn-sm" id="btn-draw-boundary" onclick="toggleBoundaryDraw()">⬡ Граница зоны</button>
+                        <button class="btn btn-warn btn-sm" id="btn-draw-boundary" onclick="toggleBoundaryDraw()">Граница зоны</button>
                     </div>
-                    <label class="checkbox-row" style="margin-bottom:6px;">
-                        <input type="checkbox" id="chk-split-rc" onchange="cfgCourse({split_rc:this.checked})"> Раздельное финишное судно ГК
-                    </label>
+                    <label class="checkbox-row" style="margin-bottom:6px;"><input type="checkbox" id="chk-split-rc" onchange="cfgCourse({split_rc:this.checked})"> Раздельное финишное судно ГК</label>
                     <div id="mark-buttons" class="mark-buttons"></div>
                     <div id="pick-status" class="pick-hint">Нажмите кнопку знака и кликните точку на воде</div>
                     <div style="margin-top:8px;">
@@ -150,79 +118,103 @@
                         <input type="text" id="course-seq-input" class="dark-input" value="mark_1,mark_2,finish" onchange="saveCourseRoute()">
                     </div>
                 </div>
-
                 <div class="panel-section">
                     <h3>Контроль старта (OCS / UFD / BFD)</h3>
                     <div id="ocs-alerts-box" class="rrs-box">Нарушений линии старта нет.</div>
                 </div>
-
                 <div class="panel-section">
                     <h3>Инспектор ППГ 2025–2028 и Пульт Ампайра</h3>
-                    <div class="rrs-selectors">Яхта А...
-Яхта Б...
-
-Выберите две яхты для анализа правил 10, 11/12/17 и зоны 3×LOA (Пр. 18).
-Красный (1 оборот)
-Красный (2 оборота)
-Желтый (Пр. 42)
-Зелено-белый (Нет наруш.)
-Синий флаг
-
-
-
-
-Выдать в эфир
-
-
-
-Офис регаты и Секретариат
-Полноэкранный модуль управления регатой, 4 протоколами гонки, гандикапами ORC/RS-2000/УПО/РПО/PY, флотами, пересадками и экспортом в SailingRaces / MS Word.
-📋 Открыть Офис Регаты
-
-
-Быстрый статус безопасности и обмера
-Загрузка журнала выхода на воду...
-
-Архив треков гоночного дня
-🔄 Обновить
-
-Нажмите «Обновить»...
-▶ Загрузить выбранные треки
-
-
-Сравнение скорости и поворотов
-Выберите 2 или более треков для дебрифинга.
-
-
-RACE 1 · LEG 1/3
-💨 15.7 км/ч · 180°
-
-
-▶ Старт
-
-1x
-2x
-5x
-10x
-
-
-00:00:00
-✕
-
-
-Коды доступа к активной регате (4G / Wi-Fi)
-✕
-
-
-
-Офис регаты и Судейский движок (ППГ 2025–2028)
-
-+ Новая регата
-
-✕ Закрыть
-
-1. Параметры и Классы
-2. Участники и Заявки
-3. Гонки и 4 Протокола
-4. Результаты и Печать
-5. Справочники / SailingRaces
+                    <div class="rrs-selectors">
+                        <select id="rrs-boat-a" class="dark-input" onchange="updateRrsAnalysis()"><option value="">Яхта А...</option></select>
+                        <select id="rrs-boat-b" class="dark-input" onchange="updateRrsAnalysis()"><option value="">Яхта Б...</option></select>
+                    </div>
+                    <div id="rrs-output" class="rrs-box" style="margin-bottom:8px;">Выберите две яхты для анализа правил 10, 11/12/17 и зоны 3�]1=A (Пр. 18).</div>
+                    <div class="row-inline" style="margin-bottom:6px;">
+                        <input type="text" id="ump-sail" class="dark-input" placeholder="Парус (RUS 101)">
+                        <select id="ump-flag" class="dark-input">
+                            <option value="RED_1">Красный (1 оборот)</option>
+                            <option value="RED_2">Красный (2 оборота)</option>
+                            <option value="YEKLOW">Желтый (Пр. 42)</option>
+                            <option value="GREEN_WHITE">Зелено-белый )Нет наруш.)</option>
+                            <option value="BLUE">Синий флаг</option>
+                        </select>
+                    </div>
+                    <div class="row-inline" style="margin-bottom:6px;">
+                        <input type="text" id="ump-rule" class="dark-input" placeholder="Правило / комментарий">
+                        <button class="btn btn-warn" onclick="sendUmpireDecision()">Выдать в эфир</button>
+                    </div>
+                </div>
+            </div>
+            <div id="tab-office" class="tab-content">
+                <div class="panel-section">
+                    <h3>Офис регаты и Секретариат</h3>
+                    <p style="font-size:12px;color:#94a3b8;margin-bottom:10px;">Полноэкранный модуль управления регатой, 4 протоколами гонки, экспортом в SailingRaces / MS Word.</p>
+                    <button class="btn btn-primary full-width" onclick="openOfficeModal()">Открыть Офис Регаты</button>
+                </div>
+            </div>
+            <div id="tab-replay" class="tab-content">
+                <div class="panel-section">
+                    <div class="section-header">
+                        <h3>Архив треков гоночного дня</h3>
+                        <button class="btn btn-secondary btn-sm" onclick="refreshTrackList()">Обновить</button>
+                    </div>
+                    <div id="track-list-box" class="tracks-archive">Нажмите Обновить...</div>
+                    <button class="btn btn-primary full-width" onclick="loadSelectedTracks()">Загрузить выбранные треки</button>
+                </div>
+            </div>
+        </aside>
+        <main class="map-container">
+            <div id="map"></div>
+            <div class="sailgp-hud-top broadcast-hud">
+                <div class="hud-header">
+                    <span id="hud-race-info">RACE 1 · PREP</span>
+                    <span id="hud-wind-info">15.7 км/ч ° 180°</span>
+                </div>
+                <div id="hud-leaderboard" class="hud-leaderboard"></div>
+            </div>
+            <div id="broadcast-cards" class="broadcast-cards broadcast-hud"></div>
+            <div id="replay-bar" class="replay-bar hidden">
+                <button class="btn btn-primary" id="replay-play-btn" onclick="toggleReplayPlay()">Сеарт</button>
+                <select id="replay-speed" class="dark-input" style="width:auto;">
+                    <option value="1">1x</option>
+                    <option value="2">2x</option>
+                    <option value="5" selected>5x</option>
+                    <option value="10">10x</option>
+                </select>
+                <input type="range" id="replay-slider" min="0" max="100" value="0" onninput="seekReplay(this.value)">
+                <span id="replay-time" class="replay-time">00:00:00</span>
+                <button class="btn btn-secondary btn-sm" onclick="closeReplay()">X</button>
+            </div>
+        </main>
+    </div>
+    <div id="pins-modal" class="modal-backdrop hidden">
+        <div class="modal-box" style="max-width:620px;">
+            <div class="modal-header">
+                <strong>Коды доступа к активной регате (3G / Wi-Fi)</strong>
+                <button class="btn btn-secondary btn-sm" onclick="closePinsModal()">X</button>
+            </div>
+            <div id="pins-modal-body" class="modal-body"></div>
+        </div>
+    </div>
+    <div id="office-modal" class="modal-backdrop hidden">
+        <div class="modal-box office-box">
+            <div class="modal-header">
+                <strong>Офис регаты и Судейский движок (ППГ 2025–2028)</strong>
+                <div class="btn-row">
+                    <button class="btn btn-success btn-sm" onclick="createNewRegatta()">+ Новая регата</button>
+                    <button class="btn btn-secondary btn-sm" onclick="closeOfficeModal()">Закрыть</button>
+                </div>
+            </div>
+            <div class="office-subtabs">
+                <button class="otab-btn office-tab-btn active" data-sub="params" onclick="switchOfficeTab('params')">1. Параметры и Классы</button>
+                <button class="otab-btn office-tab-btn" data-sub="entries" onclick="switchOfficeTab('entries')">2. Участники и Заявки</button>
+                <button class="otab-btn office-tab-btn" data-sub="protocols" onclick="switchOfficeTab('protocols')">3. Гонки и 4 Протокола</button>
+                <button class="otab-btn office-tab-btn" data-sub="standings" onclick="switchOfficeTab('standings')">4. Результаты и Печать</button>
+                <button class="otab-btn office-tab-btn" data-sub="catalogs" onclick="switchOfficeTab('catalogs')">5. Справочники / SailingRaces</button>
+            </div>
+            <div id="office-body" class="office-content"></div>
+        </div>
+    </div>
+    <script src="/app.js"></script>
+</body>
+</html>

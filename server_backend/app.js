@@ -1,1178 +1,995 @@
-﻿// === ГЛОБАЛЬНОЕ СОСТОЯНИЕ И КОНСТАНТЫ ===
-let appState = null;
-let boatClasses = {};
+const WS_PROTO = location.protocol === "https:" ? "wss:" : "ws:";
+const CLIENT_ID = "DIRECTOR_" + Math.floor(1000 + Math.random() * 9000);
+
 let ws = null;
-let pickingMarkKey = null;
+let lastState = null;
+let activeTab = "live";
+let pickMarkKey = null;
 let drawingBoundary = false;
-let boundaryDraft = [];
+let tempBoundaryPoints = new Array();
 let followLeader = false;
 let is3DPitch = false;
-let courseSeq = ["mark_1", "mark_2", "finish"];
-const boatLeg = {};
-const boatStats = {};
-const liveTrails = {};
-const boatCalloutMarkers = {};
-const markMarkers = {};
-const R_EARTH = 6371000;
-const BOAT_PALETTE = ["#38bdf8", "#a855f7", "#22c55e", "#f43f5e", "#eab308", "#14b8a6", "#f97316", "#ec4899"];
+let replayTimer = null;
+let replayIdx = 0;
+let replayPlaying = false;
+let replayTracks = new Array();
+let activeRegattaId = 1;
+let activeOfficeSubTab = "params";
+let selectedClassId = null;
+let selectedRaceId = null;
+let selectedProtocolType = "FINISH";
 
-const toRad = (d) => (d * Math.PI) / 180;
-const toDeg = (r) => ((r * 180) / Math.PI + 360) % 360;
-
-function calcDistance(lat1, lon1, lat2, lon2) {
-    const dLat = toRad(lat2 - lat1);
-    const dLon = toRad(lon2 - lon1);
-    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-    return R_EARTH * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-function calcBearing(lat1, lon1, lat2, lon2) {
-    const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
-    const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) - Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
-    return toDeg(Math.atan2(y, x));
-}
-
-function destinationPoint(lat, lon, distMeters, bearingDeg) {
-    const ad = distMeters / R_EARTH;
-    const brng = toRad(bearingDeg);
-    const l1 = toRad(lat);
-    const n1 = toRad(lon);
-    const l2 = Math.asin(Math.sin(l1) * Math.cos(ad) + Math.cos(l1) * Math.sin(ad) * Math.cos(brng));
-    const n2 = n1 + Math.atan2(Math.sin(brng) * Math.sin(ad) * Math.cos(l1), Math.cos(ad) - Math.sin(l1) * Math.sin(l2));
-    return [((n2 * 180) / Math.PI + 540) % 360 - 180, toDeg(l2) > 180 ? toDeg(l2) - 360 : toDeg(l2)];
-}
-
-// === ИНИЦИАЛИЗАЦИЯ MAPLIBRE GL JS ===
-const map = new maplibregl.Map({
-    container: "map",
-    center: [60.7302, 56.0915],
-    zoom: 15,
-    pitch: 0,
-    bearing: 0,
-    antialias: true,
-    style: {
-        version: 8,
-        sources: {
-            satellite: {
-                type: "raster",
-                tiles: ["https://arcgisonline.com{z}/{y}/{x}"],
-                tileSize: 256,
-            },
-            osm: {
-                type: "raster",
-                tiles: ["https://openstreetmap.org{z}/{x}/{y}.png"],
-                tileSize: 256,
-            },
-        },
-        layers: [
-            { id: "bg-solid", type: "background", paint: { "background-color": "#0a2540" } },
-            { id: "layer-sat", type: "raster", source: "satellite", layout: { visibility: "visible" } },
-            { id: "layer-osm", type: "raster", source: "osm", layout: { visibility: "none" } },
-        ],
-    },
-});
-
-// === THREE.JS CUSTOM LAYER ДЛЯ 3D-СИЛУЭТОВ ЯХТ С ПАРУСАМИ ===
-const threeYachtLayer = {
-    id: "three-yachts",
-    type: "custom",
-    renderingMode: "3d",
-    onAdd: function (mapInstance, gl) {
-        this.camera = new THREE.Camera();
-        this.scene = new THREE.Scene();
-        const light = new THREE.DirectionalLight(0xffffff, 1.2);
-        light.position.set(0.5, -0.5, 1).normalize();
-        this.scene.add(light);
-        this.scene.add(new THREE.AmbientLight(0xffffff, 0.65));
-        this.renderer = new THREE.WebGLRenderer({ canvas: mapInstance.getCanvas(), context: gl, antialias: true });
-        this.renderer.autoClear = false;
-        this.meshes = {};
-    },
-    render: function (gl, matrix) {
-        if (!appState || !appState.boats || !this.renderer) return;
-        const twd = getEffectiveWindDir();
-        const activeIds = new Set();
-
-        Object.values(appState.boats).forEach((b, idx) => {
-            const t = b.telemetry || {};
-            if (!t.lat || !t.lon) return;
-            activeIds.add(b.boat_id);
-
-            const spec = boatClasses[b.boat_class] || boatClasses["Оптимист"] || { loa: 2.31, beam: 1.13 };
-            const mc = maplibregl.MercatorCoordinate.fromLngLat([t.lon, t.lat], 0);
-            const scale = mc.meterInMercatorCoordinateUnits();
-
-            let grp = this.meshes[b.boat_id];
-            if (!grp) {
-                grp = new THREE.Group();
-                const col = new THREE.Color(BOAT_PALETTE[idx % BOAT_PALETTE.length]);
-                const hullShape = new THREE.Shape();
-                hullShape.moveTo(0, 0.5);
-                hullShape.quadraticCurveTo(0.5, 0.1, 0.42, -0.5);
-                hullShape.lineTo(-0.42, -0.5);
-                hullShape.quadraticCurveTo(-0.5, 0.1, 0, 0.5);
-                const hullGeo = new THREE.ExtrudeGeometry(hullShape, { depth: 0.18, bevelEnabled: false });
-                const hullMat = new THREE.MeshLambertMaterial({ color: col });
-                const hullMesh = new THREE.Mesh(hullGeo, hullMat);
-                grp.add(hullMesh);
-
-                const sailGeo = new THREE.PlaneGeometry(0.06, 0.85);
-                const sailMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
-                const sailMesh = new THREE.Mesh(sailGeo, sailMat);
-                sailMesh.position.set(0, -0.05, 0.45);
-                sailMesh.rotation.x = Math.PI / 2;
-                sailMesh.name = "sail";
-                grp.add(sailMesh);
-
-                this.scene.add(grp);
-                this.meshes[b.boat_id] = grp;
-            }
-
-            grp.position.set(mc.x, mc.y, mc.z);
-            grp.scale.set(spec.beam * scale, spec.loa * scale, spec.loa * scale);
-            const cogRad = toRad(t.cog || 0);
-            grp.rotation.z = -cogRad;
-
-            const sail = grp.getObjectByName("sail");
-            if (sail) {
-                const relWind = (((t.cog || 0) - twd + 540) % 360) - 180;
-                sail.rotation.y = relWind >= 0 ? -0.45 : 0.45;
-            }
-        });
-
-        Object.keys(this.meshes).forEach((id) => {
-            if (!activeIds.has(id)) {
-                this.scene.remove(this.meshes[id]);
-                delete this.meshes[id];
-            }
-        });
-
-        this.camera.projectionMatrix = new THREE.Matrix4().fromArray(matrix);
-        this.renderer.resetState();
-        this.renderer.render(this.scene, this.camera);
-        map.triggerRepaint();
-    },
+const BOAT_LOA_MAP = {
+    "Оптимист": 2.31, "Кадет": 3.22, "Луч": 4.00, "420": 4.20,
+    "ILCA 4": 4.23, "ILCA 6": 4.23, "ILCA 7": 4.23, "29er": 4.40,
+    "Финн": 4.50, "470": 4.70, "Микро": 5.50, "SB20": 6.15,
+    "MX700": 6.93, "Open 800": 8.00
 };
 
-map.on("load", () => {
-    map.addSource("ar-lines", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-    map.addSource("ar-polys", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-    map.addSource("ar-points", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+function mk(tag, cls, txt, css) {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (txt !== undefined && txt !== null) el.textContent = String(txt);
+    if (css) el.style.cssText = css;
+    return el;
+}
 
-    map.addLayer({
-        id: "ar-polys-fill",
-        type: "fill",
-        source: "ar-polys",
-        paint: { "fill-color": ["get", "color"], "fill-opacity": ["get", "opacity"] },
-    });
-    map.addLayer({
-        id: "ar-lines-stroke",
-        type: "line",
-        source: "ar-lines",
-        paint: {
-            "line-color": ["get", "color"],
-            "line-width": ["get", "width"],
-            "line-dasharray":,
-        },
-    });
-    map.addLayer({
-        id: "ar-points-circle",
-        type: "circle",
-        source: "ar-points",
-        paint: {
-            "circle-radius": ["get", "radius"],
-            "circle-color": ["get", "color"],
-            "circle-stroke-width": 2,
-            "circle-stroke-color": "#ffffff",
-        },
-    });
-    map.addLayer({
-        id: "ar-text-labels",
-        type: "symbol",
-        source: "ar-points",
-        layout: {
-            "text-field": ["get", "label"],
-            "text-size": 12,
-            "text-offset": [0, -1.4],
-            "text-anchor": "bottom",
-        },
-        paint: { "text-color": "#ffffff", "text-halo-color": "#090d16", "text-halo-width": 1.5 },
-    });
+const map = L.map("map").setView([56.0910, 60.7302], 15); document.getElementById("map").style.background = "#0a2540";
+const satUrl = new Array("https://arcgisonline.com", "ArcGIS", "rest", "services", "World_Imagery", "MapServer", "tile", "{z}", "{y}", "{x}").join("/");
+const tileSat = L.tileLayer(satUrl, { maxZoom: 19 });
+const osmUrl = new Array("https://openstreetmap.org", "{z}", "{x}", "{y}.png").join("/");
+const tileOsm = L.tileLayer(osmUrl, { maxZoom: 19 });
 
-    map.addLayer(threeYachtLayer);
-    connectWS();
+const boatTrails = {};
+const arLayerGroup = L.layerGroup().addTo(map);
+const replayLayerGroup = L.layerGroup().addTo(map);
+
+map.on("click", function (e) {
+    const lat = Number(e.latlng.lat.toFixed(6));
+    const lon = Number(e.latlng.lng.toFixed(6));
+    if (drawingBoundary) {
+        tempBoundaryPoints.push([lat, lon]);
+        setPickStatus("Точек границы: " + tempBoundaryPoints.length);
+        redrawAllLayers();
+        return;
+    }
+    if (pickMarkKey) {
+        sendRaceCmd("UPDATE_MARK", { key: pickMarkKey, lat: lat, lon: lon });
+        setPickStatus("Знак " + pickMarkKey + " установлен: " + lat + ", " + lon);
+        pickMarkKey = null;
+        renderMarkButtons();
+    }
 });
 
-// === УПРАВЛЕНИЕ ФОНОМ, КАМЕРОЙ И ХРОМАКЕЕМ ===
-function applyMapBackground() {
-    const mode = document.getElementById("bg-mode").value;
-    const solidCol = document.getElementById("solid-bg-color").value;
-    if (mode === "SATELLITE") {
-        map.setLayoutProperty("layer-sat", "visibility", "visible");
-        map.setLayoutProperty("layer-osm", "visibility", "none");
-        map.setPaintProperty("bg-solid", "background-color", "#0a2540");
-    } else if (mode === "DARK") {
-        map.setLayoutProperty("layer-sat", "visibility", "none");
-        map.setLayoutProperty("layer-osm", "visibility", "visible");
-        map.setPaintProperty("bg-solid", "background-color", "#090d16");
-    } else if (mode === "CHROMA") {
-        map.setLayoutProperty("layer-sat", "visibility", "none");
-        map.setLayoutProperty("layer-osm", "visibility", "none");
-        map.setPaintProperty("bg-solid", "background-color", "#00FF00");
-    } else if (mode === "SOLID") {
-        map.setLayoutProperty("layer-sat", "visibility", "none");
-        map.setLayoutProperty("layer-osm", "visibility", "none");
-        map.setPaintProperty("bg-solid", "background-color", solidCol);
+function setPickStatus(txt) {
+    const el = document.getElementById("pick-status");
+    if (el) el.textContent = txt;
+}
+
+function connectWS() {
+    ws = new WebSocket(WS_PROTO + "//" + location.host + "/ws/judge/" + CLIENT_ID);
+    ws.onopen = function () {
+        const dot = document.getElementById("ws-dot");
+        if (dot) dot.classList.add("online");
+    };
+    ws.onclose = function () {
+        const dot = document.getElementById("ws-dot");
+        if (dot) dot.classList.remove("online");
+        setTimeout(connectWS, 2000);
+    };
+    ws.onmessage = function (ev) {
+        try {
+            const msg = JSON.parse(ev.data);
+            if (msg.type === "STATE_UPDATE") {
+                lastState = msg;
+                if (msg.race && msg.race.active_regatta_id) {
+                    activeRegattaId = msg.race.active_regatta_id;
+                }
+                recordTrails(msg.boats || {});
+                syncTopbar(msg);
+                syncRrsSelectors();
+                renderFleetAndHud();
+                renderMarkButtons();
+                renderOcsAlerts();
+                updateRrsAnalysis();
+                redrawAllLayers();
+            } else if (msg.type === "UMPIRE_EVENT" && msg.event) {
+                pushBroadcastCard(
+                    "РЕШЕНИЕ АМПАЙРА · " + (msg.event.sail_number || ""),
+                    (msg.event.flag || "") + " (" + (msg.event.rule || "ППГ") + ") " + (msg.event.note || ""),
+                    "penalty"
+                );
+            }
+        } catch (err) {
+            console.error("WS parse error", err);
+        }
+    };
+}
+
+function pushBroadcastCard(title, body, kind) {
+    const box = document.getElementById("broadcast-cards");
+    if (!box) return;
+    const card = mk("div", "bcast-card" + (kind === "velocity" ? " velocity" : ""));
+    card.appendChild(mk("div", "bcast-title", title));
+    card.appendChild(mk("div", "bcast-body", body));
+    box.appendChild(card);
+    setTimeout(function () {
+        if (card.parentNode) card.parentNode.removeChild(card);
+    }, 9000);
+}
+
+function recordTrails(boats) {
+    Object.values(boats).forEach(function (b) {
+        const t = b.telemetry || {};
+        if (!t.lat || !t.lon) return;
+        if (!boatTrails[b.client_id]) boatTrails[b.client_id] = new Array();
+        const arr = boatTrails[b.client_id];
+        const last = arr.length ? arr[arr.length - 1] : null;
+        if (!last || Math.abs(last[0] - t.lat) > 1e-6 || Math.abs(last[1] - t.lon) > 1e-6) {
+            arr.push([t.lat, t.lon]);
+            if (arr.length > 180) arr.shift();
+        }
+    });
+}
+
+function syncTopbar(st) {
+    const race = st.race || {};
+    const boats = Object.values(st.boats || {});
+    const fc = document.getElementById("fleet-count");
+    if (fc) fc.textContent = "Флот: " + boats.length;
+
+    const btnLife = document.getElementById("btn-regatta-toggle");
+    const pinsStrip = document.getElementById("pins-strip");
+    if (btnLife) {
+        if (race.is_running) {
+            btnLife.textContent = "⏹ Завершить Регату";
+            btnLife.className = "btn btn-danger btn-regatta-live";
+            if (pinsStrip) pinsStrip.classList.remove("hidden");
+            const pr = document.getElementById("pin-racer");
+            if (pr) pr.textContent = (race.pins && race.pins.racer) || "----";
+        } else {
+            btnLife.textContent = "▶ Запустить Регату";
+            btnLife.className = "btn btn-start-regatta";
+            if (pinsStrip) pinsStrip.classList.add("hidden");
+        }
     }
+
+    const wDir = document.getElementById("wind-dir");
+    const wSpd = document.getElementById("wind-spd");
+    const wMode = document.getElementById("wind-mode");
+    if (wDir && document.activeElement !== wDir) wDir.value = Math.round(race.wind_dir_deg || 180);
+    if (wSpd && document.activeElement !== wSpd) wSpd.value = Number(race.wind_speed_kts || 8.5).toFixed(1);
+    if (wMode && document.activeElement !== wMode) wMode.value = race.wind_mode || "AUTO";
+
+    const hudRace = document.getElementById("hud-race-info");
+    if (hudRace) hudRace.textContent = "RACE " + (race.race_number || 1) + " · " + (race.status || "PREP");
+    const hudWind = document.getElementById("hud-wind-info");
+    if (hudWind) {
+        const kmh = ((race.wind_speed_kts || 0) * 1.852).toFixed(1);
+        hudWind.textContent = "💨 " + kmh + " км/ч · " + Math.round(race.wind_dir_deg || 180) + "°";
+    }
+}
+
+setInterval(function () {
+    const el = document.getElementById("race-timer");
+    if (!el || !lastState || !lastState.race) return;
+    const ts = Number(lastState.race.start_timestamp || 0);
+    if (!ts) {
+        el.textContent = "05:00";
+        el.style.color = "#e2e8f0";
+        return;
+    }
+    const diff = Math.round(ts - Date.now() / 1000);
+    const abs = Math.abs(diff);
+    const mm = String(Math.floor(abs / 60)).padStart(2, "0");
+    const ss = String(abs % 60).padStart(2, "0");
+    if (diff > 0) {
+        el.textContent = "-" + mm + ":" + ss;
+        el.style.color = diff <= 60 ? "#f59e0b" : "#38bdf8";
+    } else {
+        el.textContent = "+" + mm + ":" + ss;
+        el.style.color = "#10b981";
+    }
+}, 250);
+
+async function apiJson(url, opts) {
+    const options = opts || {};
+    const res = await fetch(url, {
+        headers: { "Content-Type": "application/json" },
+        method: options.method || "GET",
+        body: options.body
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+}
+
+async function toggleRegattaLifecycle() {
+    const running = lastState && lastState.race && lastState.race.is_running;
+    if (running) {
+        if (!confirm("Остановить активную регату?")) return;
+        await apiJson("/api/regatta/stop", { method: "POST" });
+    } else {
+        const res = await apiJson("/api/regatta/start", {
+            method: "POST",
+            body: JSON.stringify({ regatta_id: activeRegattaId })
+        });
+        openPinsModal(res);
+    }
+}
+
+function openPinsModal(overrideData) {
+    const modal = document.getElementById("pins-modal");
+    const body = document.getElementById("pins-modal-body");
+    if (!modal || !body) return;
+    body.innerHTML = "";
+    const pins = (overrideData && overrideData.pins) || (lastState && lastState.race && lastState.race.pins) || {};
+    const ip = (overrideData && overrideData.lan_ip) || (lastState && lastState.lan_ip) || location.hostname;
+    const port = location.port || "8000";
+    const labels = {
+        racer: "Спортсмены (Яхты)", chief_judge: "Главный судья (ГК)",
+        course_setter: "Установщик дистанции", start_judge: "Стартовое судно ГК",
+        finish_judge: "Финишное судно ГК", umpire: "Ампайры (Вода)",
+        measurer: "Меритель (Обмер)", shore_judge: "Береговой судья"
+    };
+    body.appendChild(mk("p", "", "Адрес сервера в Wi-Fi / LAN: http://" + ip + ":" + port, "margin-bottom:10px;color:#38bdf8;font-weight:700;"));
+    const grid = mk("div", "pin-grid");
+    Object.entries(labels).forEach(function (pair) {
+        const card = mk("div", "pin-card");
+        card.appendChild(mk("span", "", pair[1]));
+        card.appendChild(mk("span", "pin-code-val", pins[pair[0]] || "----"));
+        grid.appendChild(card);
+    });
+    body.appendChild(grid);
+    modal.classList.remove("hidden");
+}
+
+function closePinsModal() {
+    const m = document.getElementById("pins-modal");
+    if (m) m.classList.add("hidden");
+}
+
+async function sendRaceCmd(action, value) {
+    await apiJson("/api/race/command", {
+        method: "POST",
+        body: JSON.stringify({ action: action, value: value || null })
+    });
+}
+
+function startRaceTimer(seconds) {
+    const flagEl = document.getElementById("prep-flag");
+    sendRaceCmd("START_TIMER", { seconds: seconds, prep_flag: flagEl ? flagEl.value : "P" });
+}
+
+function updateWind() {
+    const mode = document.getElementById("wind-mode").value || "AUTO";
+    const dir = Number(document.getElementById("wind-dir").value || 180);
+    const speed = Number(document.getElementById("wind-spd").value || 8.5);
+    const sensor_override = Boolean(document.getElementById("wind-sensor-ovr").checked);
+    sendRaceCmd("SET_WIND", { mode: mode, dir: dir, speed: speed, sensor_override: sensor_override });
+}
+
+function switchTab(tabName) {
+    activeTab = tabName;
+    document.querySelectorAll(".tab-btn").forEach(function (b) {
+        b.classList.toggle("active", b.dataset.tab === tabName);
+    });
+    document.querySelectorAll(".tab-content").forEach(function (c) {
+        c.classList.toggle("active", c.id === "tab-" + tabName);
+    });
+    if (tabName === "replay") refreshTrackList();
+    if (tabName === "office") openOfficeModal();
 }
 
 function toggle3DPitch() {
     is3DPitch = !is3DPitch;
-    map.easeTo({ pitch: is3DPitch ? 54 : 0, duration: 500 });
-    document.getElementById("btn-pitch").classList.toggle("btn-success", is3DPitch);
+    const mapEl = document.getElementById("map");
+    if (mapEl) {
+        mapEl.style.transformOrigin = "50% 60%";
+        mapEl.style.transform = is3DPitch ? "perspective(1050px) rotateX(40deg) scale(1.28)" : "none";
+        mapEl.style.transition = "transform 0.4s cubic-bezier(0.22, 1, 0.36, 1)";
+    }
+    const btn = document.getElementById("btn-pitch");
+    if (btn) btn.classList.toggle("active", is3DPitch);
+    setTimeout(function () { map.invalidateSize(); }, 420);
 }
 
 function toggleFollowLeader() {
     followLeader = !followLeader;
-    document.getElementById("btn-follow").classList.toggle("btn-success", followLeader);
+    const btn = document.getElementById("btn-follow");
+    if (btn) btn.classList.toggle("active", followLeader);
+}
+
+function applyMapBackground() {
+    const mode = document.getElementById("bg-mode").value;
+    const mapDiv = document.getElementById("map");
+    const solidCol = document.getElementById("solid-bg-color").value || "#0a2540";
+    map.removeLayer(tileSat);
+    map.removeLayer(tileOsm);
+    if (mode === "SATELLITE") {
+        tileSat.addTo(map);
+        mapDiv.style.background = "#0a2540";
+    } else if (mode === "DARK") {
+        tileOsm.addTo(map);
+        mapDiv.style.background = "#0f172a";
+    } else if (mode === "CHROMA") {
+        mapDiv.style.background = "#00FF00";
+    } else {
+        mapDiv.style.background = solidCol;
+    }
 }
 
 function toggleHudVisibility() {
     const show = document.getElementById("lyr-hud").checked;
-    document.getElementById("sailgp-hud-top").classList.toggle("hidden", !show);
+    document.querySelectorAll(".broadcast-hud").forEach(function (el) {
+        el.style.display = show ? "" : "none";
+    });
 }
 
-// === РАСЧЕТ ВЕТРА ПО ФЛОТУ И ДАТЧИКАМ ===
-function getEffectiveWindDir() {
-    if (!appState || !appState.race) return 180;
-    const r = appState.race;
-    if (r.wind_mode === "MANUAL") return r.wind_dir_deg || 180;
+async function cfgCourse(payload) {
+    await apiJson("/api/course/config", { method: "POST", body: JSON.stringify(payload) });
+}
 
-    // Авто-интерполяция по углам галсов всех идущих яхт флота
-    const boats = Object.values(appState.boats || {});
-    let sinSum = 0;
-    let cosSum = 0;
-    let cnt = 0;
-    boats.forEach((b) => {
-        const t = b.telemetry || {};if ((t.sog || 0) > 1.2 && t.cog !== undefined) {
-sinSum += Math.sin(toRad(t.cog));
-cosSum += Math.cos(toRad(t.cog));
-cnt++;
-}
-});
-if (cnt >= 2) {
-return Math.round(toDeg(Math.atan2(sinSum / cnt, cosSum / cnt)));
-}
-if (r.marks && r.marks.mark_1 && r.marks.mark_2) {
-return Math.round(calcBearing(r.marks.mark_1.lat, r.marks.mark_1.lon, r.marks.mark_2.lat, r.marks.mark_2.lon));
-}
-return r.wind_dir_deg || 180;
-}
-// === ОТРИСОВКА AR-СЛОЕВ (BOUNDARY, START, ZONES, RRS, WIND GRID) ===
-let ocsFlashState = false;
-setInterval(() => {
-ocsFlashState = !ocsFlashState;
-if (appState) redrawAllLayers();
-}, 600);
-function redrawAllLayers() {
-if (!appState || !appState.race || !map.getSource("ar-lines")) return;
-const r = appState.race;
-const marks = r.marks || {};
-const twd = getEffectiveWindDir();
-const lines = [];
-const polys = [];
-const points = [];
-// 1. Виртуальные границы зоны (BOUNDARY)
-if (document.getElementById("lyr-boundary").checked && r.boundary && r.boundary.length >= 3) {
-const ring = r.boundary.map((p) => [p[1], p[0]]);
-ring.push(ring[0]);
-polys.push({
-type: "Feature",
-properties: { color: "#0284c7", opacity: 0.08 },
-geometry: { type: "Polygon", coordinates: [ring] },
-});
-lines.push({
-type: "Feature",
-properties: { color: "#38bdf8", width: 3 },
-geometry: { type: "LineString", coordinates: ring },
-});
-}
-// 2. Буи и знаки дистанции + зона 3xLOA (Пр. 18)
-const showZones = document.getElementById("lyr-zones").checked;
-Object.entries(marks).forEach(([k, m]) => {
-const col = k === "start_pin" ? "#ef4444" : k === "finish_pin" ? "#3b82f6" : k.includes("rc") ? "#38bdf8" : "#eab308";
-points.push({
-type: "Feature",
-properties: { color: col, radius: 7, label: m.name || k },
-geometry: { type: "Point", coordinates: [m.lon, m.lat] },
-});
-if (showZones && k.startsWith("mark_")) {
-const zoneRadiusM = 6.93;
-const circleCoords = [];
-for (let a = 0; a <= 360; a += 15) {
-circleCoords.push(destinationPoint(m.lat, m.lon, zoneRadiusM, a));
-}
-polys.push({
-type: "Feature",
-properties: { color: "#f59e0b", opacity: 0.16 },
-geometry: { type: "Polygon", coordinates: [circleCoords] },
-});
-}
-});
-// 3. Стартовый створ (Красный -> Зеленый -> Мигающий OCS) и сетка 50..250м
-if (marks.rc_boat && marks.start_pin) {
-const ocsBoats = Object.values(appState.boats || {}).filter((b) => b.auto_ocs_flag);
-const now = Date.now() / 1000;
-const started = r.start_timestamp > 0 && now >= r.start_timestamp;
-let lineCol = "#ef4444";
-let startLbl = "START";
-if (ocsBoats.length > 0) {
-lineCol = ocsFlashState ? "#ef4444" : "#ffffff";
-startLbl = "EARLY START PENALTY (" + ocsBoats.map((b) => b.sail_number).join(", ") + ")";
-} else if (started) {
-lineCol = "#22c55e";
-}
-lines.push({
-type: "Feature",
-properties: { color: lineCol, width: 4 },
-geometry: {
-type: "LineString",
-coordinates: [
-[marks.rc_boat.lon, marks.rc_boat.lat],
-[marks.start_pin.lon, marks.start_pin.lat],
-],
-},
-});
-points.push({
-type: "Feature",
-properties: { color: lineCol, radius: 1, label: startLbl },
-geometry: {
-type: "Point",
-coordinates: [(marks.rc_boat.lon + marks.start_pin.lon) / 2, (marks.rc_boat.lat + marks.start_pin.lat) / 2],
-},
-});
-if (document.getElementById("lyr-laylines").checked) {
-[50, 100, 150, 200, 250].forEach((dist) => {
-const p1 = destinationPoint(marks.rc_boat.lat, marks.rc_boat.lon, dist, (twd + 180) % 360);
-const p2 = destinationPoint(marks.start_pin.lat, marks.start_pin.lon, dist, (twd + 180) % 360);
-lines.push({
-type: "Feature",
-properties: { color: "#94a3b8", width: 1.5 },
-geometry: { type: "LineString", coordinates: [p1, p2] },
-});
-});
-if (marks.mark_1) {
-lines.push({
-type: "Feature",
-properties: { color: "#22c55e", width: 2 },
-geometry: {
-type: "LineString",
-coordinates: [[marks.mark_1.lon, marks.mark_1.lat], destinationPoint(marks.mark_1.lat, marks.mark_1.lon, 650, (twd - 45 + 360) % 360)],
-},
-});
-lines.push({
-type: "Feature",
-properties: { color: "#ef4444", width: 2 },
-geometry: {
-type: "LineString",
-coordinates: [[marks.mark_1.lon, marks.mark_1.lat], destinationPoint(marks.mark_1.lat, marks.mark_1.lon, 650, (twd + 45) % 360)],
-},
-});
-}
-}
-}
-// 4. Финишный створ
-const frc = marks.finish_rc || marks.rc_boat;
-if (frc && marks.finish_pin) {
-lines.push({
-type: "Feature",
-properties: { color: "#3b82f6", width: 4 },
-geometry: {
-type: "LineString",
-coordinates: [[frc.lon, frc.lat], [marks.finish_pin.lon, marks.finish_pin.lat]],
-},
-});
-points.push({
-type: "Feature",
-properties: { color: "#3b82f6", radius: 1, label: "FINISH" },
-geometry: {
-type: "Point",
-coordinates: [(frc.lon + marks.finish_pin.lon) / 2, (frc.lat + marks.finish_pin.lat) / 2],
-},
-});
-}
-// 5. Сетка ветра на верхнем слое карты (1 Гц)
-if (document.getElementById("lyr-wind").checked) {
-const bnds = map.getBounds();
-const dens = parseInt(document.getElementById("wind-grid-density").value) || 5;
-const w = bnds.getWest();
-const e = bnds.getEast();
-const s = bnds.getSouth();
-const n = bnds.getNorth();
-for (let ix = 1; ix < dens; ix++) {
-for (let iy = 1; iy < dens; iy++) {
-const glon = w + ((e - w) * ix) / dens;
-const glat = s + ((n - s) * iy) / dens;
-const tip = destinationPoint(glat, glon, 35, (twd + 180) % 360);
-lines.push({
-type: "Feature",
-properties: { color: "#38bdf8", width: 2 },
-geometry: { type: "LineString", coordinates: [[glon, glat], tip] },
-});
-}
-}
-}
-// 6. Шлейфы треков, галсы ППГ и выноски над яхтами
-const showTrails = document.getElementById("lyr-trails").checked;
-const showRrs = document.getElementById("lyr-rrs").checked;
-const showLabels = document.getElementById("lyr-labels").checked;
-const activeSet = new Set();
-Object.values(appState.boats || {}).forEach((b, idx) => {
-const t = b.telemetry || {};
-if (!t.lat || !t.lon) return;
-activeSet.add(b.boat_id);
-const col = BOAT_PALETTE[idx % BOAT_PALETTE.length];
-if (!liveTrails[b.boat_id]) liveTrails[b.boat_id] = [];
-const tr = liveTrails[b.boat_id];
-const last = tr[tr.length - 1];
-if (!last || last[0] !== t.lon || last[1] !== t.lat) {
-tr.push([t.lon, t.lat]);
-if (tr.length > 200) tr.shift();
-}
-if (showTrails && tr.length > 1) {
-lines.push({
-type: "Feature",
-properties: { color: col, width: 2.5 },
-geometry: { type: "LineString", coordinates: tr },
-});
-}
-if (showRrs) {
-const diff = (((t.cog || 0) - twd + 540) % 360) - 180;
-const tackCol = diff < 0 ? "#22c55e" : "#ef4444";
-lines.push({
-type: "Feature",
-properties: { color: tackCol, width: 3 },
-geometry: {
-type: "LineString",
-coordinates: [[t.lon, t.lat], destinationPoint(t.lat, t.lon, 28, t.cog || 0)],
-},
-});
-}
-const kmh = ((t.sog || 0) * 1.852).toFixed(1);
-let mk = boatCalloutMarkers[b.boat_id];
-if (!mk) {
-const elDiv = document.createElement("div");
-elDiv.className = "boat-callout";
-mk = new maplibregl.Marker({ element: elDiv, anchor: "bottom", offset: [0, -14] })
-.setLngLat([t.lon, t.lat])
-.addTo(map);
-boatCalloutMarkers[b.boat_id] = mk;
-}
-mk.setLngLat([t.lon, t.lat]);
-const elDiv = mk.getElement();
-elDiv.style.display = showLabels ? "block" : "none";
-const penBadge = b.auto_ocs_flag ?  [${b.auto_ocs_flag}] : b.active_penalty_turns > 0 ?  [P:${b.active_penalty_turns}] : "";
-elDiv.textContent = ${b.sail_number} · ${kmh} км/ч${penBadge};
-elDiv.classList.toggle("penalty", Boolean(b.auto_ocs_flag || b.active_penalty_turns > 0));
-});
-Object.keys(boatCalloutMarkers).forEach((id) => {
-if (!activeSet.has(id)) {
-boatCalloutMarkers[id].remove();
-delete boatCalloutMarkers[id];
-}
-});
-map.getSource("ar-polys").setData({ type: "FeatureCollection", features: polys });
-map.getSource("ar-lines").setData({ type: "FeatureCollection", features: lines });
-map.getSource("ar-points").setData({ type: "FeatureCollection", features: points });
-}
-// === ЦЕПОЧКА ДИСТАНЦИЙ, ЛИДЕРБОРД ЭФИРА И ФЛОТ ===
-function renderFleetAndHud() {
-if (!appState || !appState.boats) return;
-const marks = appState.race?.marks || {};
-const units = document.getElementById("chain-units").value;
-const twd = getEffectiveWindDir();
-const spdKmh = ((appState.race.wind_speed_kts || 8.5) * 1.852).toFixed(1);
-document.getElementById("hud-race-leg").textContent = RACE ${appState.race.race_number || 1} · LEG 1/${courseSeq.length};
-document.getElementById("hud-wind-badge").textContent = 💨 ${spdKmh} км/ч · ${twd}°;
-const ranked = Object.values(appState.boats)
-.map((b) => {
-const t = b.telemetry || {};
-if (boatLeg[b.boat_id] === undefined) boatLeg[b.boat_id] = 0;
-const targetKey = courseSeq[boatLeg[b.boat_id]] || "mark_1";
-const tm = marks[targetKey] || marks.mark_1;
-const distM = tm && t.lat && t.lon ? calcDistance(t.lat, t.lon, tm.lat, tm.lon) : 99999;
-if (distM <= 10 && boatLeg[b.boat_id] < courseSeq.length - 1) boatLeg[b.boat_id]++;
-return { ...b, distM, leg: boatLeg[b.boat_id], targetName: tm ? tm.name : targetKey };
-})
-.sort((a, b) => b.leg - a.leg || a.distM - b.distM);
-if (followLeader && ranked.length > 0 && ranked[0].telemetry?.lat) {
-map.easeTo({ center: [ranked[0].telemetry.lon, ranked[0].telemetry.lat], duration: 600 });
-}
-const fmtChain = (meters, boat) => {
-const spec = boatClasses[boat.boat_class] || { loa: 2.31 };
-const spdMs = Math.max(0.5, (boat.telemetry?.sog || 1) * 0.5144);
-if (units === "LOA") return ${(meters / spec.loa).toFixed(1)} корп.;
-if (units === "SEC") return ${Math.round(meters / spdMs)} с;
-return ${Math.round(meters)} м;
-};
-const hudBox = document.getElementById("hud-leaderboard");
-hudBox.innerHTML = ranked
-.slice(0, 8)
-.map((b, i) => {
-const gapTxt =
-i === 0
-? fmtChain(b.distM, b)
-: "+" + fmtChain(calcDistance(b.telemetry?.lat || 0, b.telemetry?.lon || 0, ranked[i - 1].telemetry?.lat || 0, ranked[i - 1].telemetry?.lon || 0), b);
-const pen = b.auto_ocs_flag ? <span class="hud-pen">${b.auto_ocs_flag}</span> : b.active_penalty_turns > 0 ? <span class="hud-pen">P</span> : "";
-return <div class="hud-row"><span class="hud-pos">${i + 1}</span><span class="hud-sail">${b.sail_number}</span>${pen}<span class="hud-gap">${gapTxt}</span></div>;
-})
-.join("");
-const listBox = document.getElementById("fleet-list");
-listBox.innerHTML = ranked
-.map((b, i) => {
-const t = b.telemetry || {};
-const kmh = ((t.sog || 0) * 1.852).toFixed(1);
-const chain =
-i === 0
-? До ${b.targetName}: ${fmtChain(b.distM, b)}
-: До #${i}: ${fmtChain(calcDistance(t.lat || 0, t.lon || 0, ranked[i - 1].telemetry?.lat || 0, ranked[i - 1].telemetry?.lon || 0), b)};
-const ocsBtn = b.auto_ocs_flag
-? <button class="btn btn-danger btn-xs" onclick="sendRaceCmd('CLEAR_OCS',{boat_id:'${b.boat_id}'})">Снять ${b.auto_ocs_flag}</button>
-: "";
-return  <div class="boat-card ${b.auto_ocs_flag ? "ocs-card" : ""}"> <div class="boat-card-top"> <div class="boat-title"> <span class="status-dot status-${b.connection_status}"></span> <span>#${i + 1} · ${b.sail_number}</span> <small style="color:#94a3b8;">(${b.boat_class})</small> </div> <div>${ocsBtn} <span style="font-size:11px;">🔋${b.battery}%</span></div> </div> <div class="boat-metrics"> <div><span>СКОРОСТЬ</span>${kmh} км/ч</div> <div><span>КУРС</span>${Math.round(t.cog || 0)}°</div> <div><span>КРЕН / РУЛЬ</span>${Math.round(t.heel || 0)}° / ${Math.round(t.rudder || 0)}°</div> <div><span>ДИСТАНЦИЯ</span>${chain}</div> </div> </div>;
-})
-.join("");
-const ocsList = ranked.filter((b) => b.auto_ocs_flag);
-const ocsBox = document.getElementById("ocs-alerts-box");
-ocsBox.innerHTML = ocsList.length
-? ocsList
-.map(
-(b) =>
-<div style="display:flex;justify-content:space-between;margin-bottom:4px;"><b>${b.sail_number} — ${b.auto_ocs_flag}</b><button class="btn btn-secondary btn-xs" onclick="sendRaceCmd('CLEAR_OCS',{boat_id:'${b.boat_id}'})">Оправдать</button></div>
-)
-.join("")
-: "Нарушений линии старта нет.";
-}
-// === WEBSOCKET И УПРАВЛЕНИЕ РЕГАТОЙ ===
-function connectWS() {
-const proto = location.protocol === "https:" ? "wss:" : "ws:";
-ws = new WebSocket(${proto}//${location.host}/ws/chief_judge/web_console);
-ws.onopen = () => document.getElementById("ws-dot").classList.add("online");
-ws.onclose = () => {
-document.getElementById("ws-dot").classList.remove("online");
-setTimeout(connectWS, 2000);
-};
-ws.onmessage = (evt) => {
-const msg = JSON.parse(evt.data);
-if (msg.type === "STATE_UPDATE") {
-appState = msg;
-syncTopbarState();
-redrawAllLayers();
-renderFleetAndHud();
-rebuildMarkButtons();
-updateRrsSelectors();
-} else if (msg.type === "UMPIRE_EVENT") {
-showBroadcastCard("UMPIRE STUDIO MESSAGE", ${msg.event.sail_number}: ${msg.event.flag} (${msg.event.note || msg.event.rule}));
-}
-};
-}
-function showBroadcastCard(title, body, isVelocity = false) {
-const box = document.getElementById("broadcast-cards");
-const card = document.createElement("div");
-card.className = "bcast-card" + (isVelocity ? " velocity" : "");
-card.innerHTML = <div class="bcast-title">${title}</div><div class="bcast-body">${body}</div>;
-box.appendChild(card);
-setTimeout(() => card.remove(), 7000);
-}
-function syncTopbarState() {
-if (!appState || !appState.race) return;
-const r = appState.race;
-const btn = document.getElementById("btn-regatta-toggle");
-const pinsStrip = document.getElementById("pins-strip");
-if (r.is_running) {
-btn.textContent = "■ ИДЁТ РЕГАТА! (Стоп)";
-btn.classList.add("btn-regatta-live");
-pinsStrip.classList.remove("hidden");
-document.getElementById("pin-racer").textContent = r.pins?.racer || "----";
-} else {
-btn.textContent = "▶ Запустить Регату";
-btn.classList.remove("btn-regatta-live");
-pinsStrip.classList.add("hidden");
-}
-document.getElementById("fleet-count").textContent = Флот: ${Object.keys(appState.boats || {}).length};
-const dirInp = document.getElementById("wind-dir");
-if (document.activeElement !== dirInp) dirInp.value = getEffectiveWindDir();
-dirInp.disabled = r.wind_mode === "AUTO";
-}
-async function toggleRegattaLifecycle() {
-if (appState?.race?.is_running) {
-if (!confirm("Остановить регату и разблокировать смартфоны спортсменов?")) return;
-await fetch("/api/regatta/stop", { method: "POST" });
-} else {
-const res = await fetch("/api/regatta/start", {
-method: "POST",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify({ regatta_id: activeOfficeRegattaId }),
-});
-const data = await res.json();
-if (data.pins) openPinsModal();
-}
-}
-function openPinsModal() {
-const r = appState?.race;
-if (!r) return;
-const roleNames = {
-racer: "Спортсмены (Яхты)",
-chief_judge: "Главный судья (Председатель ГК)",
-course_setter: "Установщик дистанции",
-start_judge: "Стартовый судья",
-finish_judge: "Судья на финише",
-umpire: "Ампайр (Umpire)",
-measurer: "Меритель",
-shore_judge: "Береговой судья",
-};
-const grid = document.getElementById("pins-modal-grid");
-grid.innerHTML = Object.entries(roleNames)
-.map(([k, title]) => <div class="pin-card"><span>${title}</span><span class="pin-code-val">${r.pins?.[k] || "----"}</span></div>)
-.join("");
-document.getElementById("pins-connect-url").textContent = http://${appState.lan_ip}:8000;
-document.getElementById("pins-modal").classList.remove("hidden");
-}
-function closePinsModal() {
-document.getElementById("pins-modal").classList.add("hidden");
-}
-async function sendRaceCmd(action, value = null) {
-await fetch("/api/race/command", {
-method: "POST",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify({ action, value }),
-});
-}
-function startRaceTimer(sec) {
-const flag = document.getElementById("prep-flag").value;
-sendRaceCmd("START_TIMER", { seconds: sec, prep_flag: flag });
-}
-function updateWind() {
-sendRaceCmd("SET_WIND", {
-mode: document.getElementById("wind-mode").value,
-dir: parseFloat(document.getElementById("wind-dir").value) || 180,
-speed: parseFloat(document.getElementById("wind-spd").value) || 8.5,
-sensor_override: document.getElementById("wind-sensor-ovr").checked,
-});
-}
-// === УСТАНОВКА ЗНАКОВ, BOUNDARY И АМПАЙРЫ ===
-async function cfgCourse(body) {
-await fetch("/api/course/config", {
-method: "POST",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify(body),
-});
-}
 function removeLastMark() {
-const ks = Object.keys(appState?.race?.marks || {}).filter((k) => k.startsWith("mark_"));
-if (ks.length > 1) cfgCourse({ del_mark: ks[ks.length - 1] });
+    const marks = Object.keys((lastState && lastState.race && lastState.race.marks) || {}).filter(function (k) {
+        return k.indexOf("mark_") === 0;
+    });
+    if (marks.length) cfgCourse({ del_mark: marks[marks.length - 1] });
 }
-function rebuildMarkButtons() {
-const box = document.getElementById("mark-buttons");
-if (!box || !appState?.race?.marks) return;
-box.innerHTML = Object.entries(appState.race.marks)
-.map(([k, m]) => <button class="btn btn-mark ${pickingMarkKey === k ? "picking" : ""}" onclick="startPickMark('${k}')">📍 ${m.name}</button>)
-.join("");
-}
-function startPickMark(k) {
-pickingMarkKey = k;
-drawingBoundary = false;
-document.getElementById("pick-status").textContent = "Кликните точку на воде для установки знака...";
-rebuildMarkButtons();
-}
+
 function toggleBoundaryDraw() {
-drawingBoundary = !drawingBoundary;
-pickingMarkKey = null;
-if (drawingBoundary) {
-boundaryDraft = [];
-document.getElementById("pick-status").textContent = "Кликайте углы акватории на карте. Нажмите кнопку снова для сохранения.";
+    const btn = document.getElementById("btn-draw-boundary");
+    if (!drawingBoundary) {
+        drawingBoundary = true;
+        tempBoundaryPoints = new Array();
+        if (btn) btn.textContent = "✔ Сохранить границу";
+        setPickStatus("Кликайте углы акватории на карте...");
+    } else {
+        drawingBoundary = false;
+        if (btn) btn.textContent = "⬡ Граница зоны";
+        sendRaceCmd("SET_BOUNDARY", { points: tempBoundaryPoints });
+        setPickStatus("Граница сохранена (" + tempBoundaryPoints.length + " точек)");
+    }
+}
+
+function saveCourseRoute() {
+    const seq = document.getElementById("course-seq-input").value || "";
+    apiJson("/api/course/routes", { method: "POST", body: JSON.stringify({ sequence: seq }) });
+}
+
+function renderMarkButtons() {
+    const box = document.getElementById("mark-buttons");
+    if (!box) return;
+    box.innerHTML = "";
+    const marks = (lastState && lastState.race && lastState.race.marks) || {};
+    Object.entries(marks).forEach(function (pair) {
+        const k = pair[0], m = pair[1];
+        const btn = mk("button", pickMarkKey === k ? "btn btn-mark picking btn-sm" : "btn btn-mark btn-sm", "📍 " + (m.name || k));
+        btn.onclick = function () { startPickMark(k); };
+        box.appendChild(btn);
+    });
+}
+
+function startPickMark(key) {
+    pickMarkKey = key;
+    setPickStatus("Кликните на воде точку для установки: " + key);
+    renderMarkButtons();
+}
+
+function renderOcsAlerts() {
+    const box = document.getElementById("ocs-alerts-box");
+    if (!box) return;
+    box.innerHTML = "";
+    const boats = Object.values((lastState && lastState.boats) || {}).filter(function (b) { return Boolean(b.auto_ocs_flag); });
+    if (!boats.length) {
+        box.textContent = "Нарушений линии старта нет.";
+        return;
+    }
+    boats.forEach(function (b) {
+        const row = mk("div", "", "", "display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid #334155;");row.appendChild(mk("span", "", b.auto_ocs_flag + " · " + b.sail_number + " (" + b.helm_name + ")", "color:#f87171;font-weight:700;"));
+const clrBtn = mk("button", "btn btn-secondary btn-xs", "Снять");
+clrBtn.onclick = function () { sendRaceCmd("CLEAR_OCS", { boat_id: b.client_id }); };
+row.appendChild(clrBtn);
+box.appendChild(row);
+});
+}
+
+
+function haversineM(lat1, lon1, lat2, lon2) {
+    const R = 6371000.0;
+    const p1 = lat1 * Math.PI / 180.0, p2 = lat2 * Math.PI / 180.0;
+    const dp = (lat2 - lat1) * Math.PI / 180.0, dl = (lon2 - lon1) * Math.PI / 180.0;
+    const a = Math.sin(dp / 2) * Math.sin(dp / 2) + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function destLatLon(lat, lon, brngDeg, distM) {
+    const R = 6371000.0, p1 = lat * Math.PI / 180.0, l1 = lon * Math.PI / 180.0, t = brngDeg * Math.PI / 180.0;
+    const p2 = Math.asin(Math.sin(p1) * Math.cos(distM / R) + Math.cos(p1) * Math.sin(distM / R) * Math.cos(t));
+    const l2 = l1 + Math.atan2(Math.sin(t) * Math.sin(distM / R) * Math.cos(p1), Math.cos(distM / R) - Math.sin(p1) * Math.sin(p2));
+    return [p2 * 180.0 / Math.PI, l2 * 180.0 / Math.PI];
+}
+
+function rankFleet(boats) {
+    const m1 = lastState && lastState.race && lastState.race.marks && lastState.race.marks.mark_1;
+    return boats.slice().sort(function (a, b) {
+        const ta = a.telemetry || {}, tb = b.telemetry || {};
+        if (m1 && ta.lat && tb.lat) return haversineM(ta.lat, ta.lon, m1.lat, m1.lon) - haversineM(tb.lat, tb.lon, m1.lat, m1.lon);
+        return Number(tb.sog || tb.sog_kts || 0) - Number(ta.sog || ta.sog_kts || 0);
+    });
+}
+
+function formatGap(meters, sogKts, boatClass) {
+    const unit = (document.getElementById("chain-units") && document.getElementById("chain-units").value) || "M";
+    if (meters < 0.5) return "LEADER";
+    if (unit === "LOA") return "+" + (meters / (BOAT_LOA_MAP[boatClass] || 2.31)).toFixed(1) + " LOA";
+    if (unit === "SEC") return "+" + (meters / Math.max(0.5, sogKts * 0.5144)).toFixed(1) + " с";
+    return "+" + Math.round(meters) + " м";
+}
+
+function renderFleetAndHud() {
+    const list = document.getElementById("fleet-list");
+    const hudLb = document.getElementById("hud-leaderboard");
+    if (!list) return;
+    list.innerHTML = "";
+    if (hudLb) hudLb.innerHTML = "";
+    const rawBoats = Object.values((lastState && lastState.boats) || {});
+    if (!rawBoats.length) {
+        list.appendChild(mk("div", "empty-hint", "Ожидание телеметрии яхт..."));
+        return;
+    }
+    const ranked = rankFleet(rawBoats);
+    const lt = ranked[0].telemetry || {};
+    if (followLeader && lt.lat && lt.lon) map.panTo([lt.lat, lt.lon]);
+
+    ranked.forEach(function (b, idx) {
+        const t = b.telemetry || {};
+        const sog = Number(t.sog || t.sog_kts || 0);
+        const dist = (idx === 0 || !lt.lat || !t.lat) ? 0 : haversineM(lt.lat, lt.lon, t.lat, t.lon);
+        const gapStr = formatGap(dist, sog, b.boat_class);
+
+        if (hudLb && idx < 8) {
+            const hrow = mk("div", "hud-row");
+            hrow.appendChild(mk("span", "hud-pos", idx + 1));
+            hrow.appendChild(mk("span", "hud-sail", b.sail_number));
+            if (b.auto_ocs_flag) hrow.appendChild(mk("span", "hud-pen", b.auto_ocs_flag));
+            else if (b.active_penalty_turns > 0) hrow.appendChild(mk("span", "hud-pen", "P:" + b.active_penalty_turns));
+            hrow.appendChild(mk("span", "hud-gap", gapStr));
+            hudLb.appendChild(hrow);
+        }
+
+        const card = mk("div", "boat-card" + (b.auto_ocs_flag ? " ocs-card" : ""));
+        const top = mk("div", "boat-card-top");
+        const title = mk("div", "boat-title");
+        title.appendChild(mk("span", "status-dot status-" + b.connection_status));
+        title.appendChild(mk("span", "", "#" + (idx + 1) + " " + b.sail_number));
+        if (b.auto_ocs_flag) title.appendChild(mk("span", "hud-pen", b.auto_ocs_flag));
+        top.appendChild(title);
+        top.appendChild(mk("span", "", gapStr));
+        card.appendChild(top);
+        card.appendChild(mk("div", "", b.helm_name + " · " + b.boat_class + " · 🔋" + b.battery + "%", "font-size:11px;color:#94a3b8;margin-bottom:5px;"));
+        const mgrid = mk("div", "boat-metrics");
+        const m1 = mk("div", "", sog.toFixed(1) + " уз"); m1.prepend(mk("span", "", "СКОР."));
+        const m2 = mk("div", "", (sog * 1.852).toFixed(1)); m2.prepend(mk("span", "", "КМ/Ч"));
+        const m3 = mk("div", "", Math.round(t.cog || t.cog_deg || 0) + "°"); m3.prepend(mk("span", "", "КУРС"));
+        const m4 = mk("div", "", Math.round(t.heel || 0) + "°"); m4.prepend(mk("span", "", "КРЕН"));
+        mgrid.appendChild(m1); mgrid.appendChild(m2); mgrid.appendChild(m3); mgrid.appendChild(m4);
+        card.appendChild(mgrid);
+        list.appendChild(card);
+    });
+}
+
+function buildBoatSvgIcon(boat, rankIdx, color, windDir, gapText) {
+    const t = boat.telemetry || {};
+    const cog = Number(t.cog || t.cog_deg || 0);
+    const kmh = (Number(t.sog || t.sog_kts || 0) * 1.852).toFixed(1);
+    const diff = ((cog - windDir + 540) % 360) - 180;
+    const isPort = diff >= 0;
+    const sailAngle = isPort ? -28 : 28;
+    const tackEdge = isPort ? "#ef4444" : "#22c55e";
+    const isPen = Boolean(boat.auto_ocs_flag || boat.active_penalty_turns > 0);
+    const badgeBg = isPen ? "#b91c1c" : (rankIdx === 0 ? "#064e3b" : "#0b1324");
+    const borderCol = isPen ? "#fca5a5" : (rankIdx === 0 ? "#facc15" : color);
+    const star = rankIdx === 0 ? "★ " : "";
+    const penTxt = boat.auto_ocs_flag ? " " + boat.auto_ocs_flag : (boat.active_penalty_turns > 0 ? " P:" + boat.active_penalty_turns : "");
+
+    const svgHull = "<svg width='44' height='44' viewBox='-22 -22 44 44' style='overflow:visible;display:block;'>" +
+        "<g transform='rotate(" + cog + ")'>" +
+        "<path d='M 0,-19 C 7,-10 8,6 5,16 L -5,16 C -8,6 -7,-10 0,-19 Z' fill='" + color + "' stroke='#ffffff' stroke-width='1.8'/>" +
+        "<path d='M 0,-6 Q " + (sailAngle > 0 ? "8" : "-8") + ",5 0,15' fill='rgba(255,255,255,0.92)' stroke='" + tackEdge + "' stroke-width='2' transform='rotate(" + sailAngle + " 0 -6)'/>" +
+        "</g></svg>";
+
+    const mastTag = "<div style='position:absolute;left:22px;bottom:24px;display:flex;flex-direction:column;align-items:flex-start;pointer-events:none;'>" +
+        "<div style='background:" + badgeBg + ";border:1.5px solid " + borderCol + ";border-radius:4px;padding:3px 7px;color:#fff;font-size:11px;line-height:1.25;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.85);'>" +
+        "<div style='font-weight:900;'><span style='color:#38bdf8;margin-right:4px;'>" + star + (rankIdx + 1) + "</span>" + boat.sail_number + penTxt + "</div>" +
+        "<div style='font-family:Consolas,monospace;font-size:10px;color:#a7f3d0;'>" + kmh + " км/ч · <span style='color:#cbd5e1;'>" + (gapText || "LEADER") + "</span></div>" +
+        "</div>" +
+        "<div style='width:2px;height:15px;background:" + borderCol + ";margin-left:4px;'></div>" +
+        "</div>";
+
+    return L.divIcon({
+        className: "",
+        html: "<div style='position:relative;width:44px;height:44px;'>" + svgHull + mastTag + "</div>",
+        iconSize: new Array(44, 44),
+        iconAnchor: new Array(22, 22)
+    });
+}
+
+function buildRcFlagsHtml(race) {
+    const ts = Number(race.start_timestamp || 0);
+    if (!ts) return "";
+    const rem = ts - Date.now() / 1000.0;
+    const pFlag = String(race.prep_flag || "P").toUpperCase();
+    const showClass = rem > 0 && rem <= 300;
+    const showPrep = rem > 60 && rem <= 240;
+    if (!showClass && !showPrep) return "";
+    const prepColors = {
+        "P": "background:#1d4ed8;border:3px solid #fff;color:#fff;",
+        "I": "background:#facc15;color:#000;",
+        "Z": "background:linear-gradient(135deg,#facc15 50%,#111 50%);color:#fff;",
+        "U": "background:repeating-conic-gradient(#dc2626 0% 25%,#fff 0% 50%) 50%/10px 10px;color:#000;",
+        "BLACK": "background:#090d16;border:1px solid #fff;color:#fff;"
+    };
+    let h = "<div style='position:absolute;left:16px;bottom:14px;display:flex;flex-direction:column;gap:3px;pointer-events:none;'>";
+    if (showClass) {
+        h += "<div style='background:#ffffff;color:#0f172a;font-weight:900;font-size:10px;padding:2px 6px;border-radius:2px;border:1px solid #334155;box-shadow:0 2px 6px rgba(0,0,0,0.8);'>КЛАСС OPT</div>";
+    }
+    if (showPrep) {
+        h += "<div style='" + (prepColors[pFlag] || prepColors["P"]) + "font-weight:900;font-size:10px;padding:2px 6px;border-radius:2px;box-shadow:0 2px 6px rgba(0,0,0,0.8);'>ФЛАГ " + pFlag + "</div>";
+    }
+    h += "</div>";
+    return h;
+}
+
+function buildZoneArrowIcon(roundSide) {
+    const rot = roundSide === "STBD" ? "scale(-1,1)" : "";
+    const svg = "<svg width='56' height='56' viewBox='-28 -28 56 56' style='transform:" + rot + ";opacity:0.9;'>" +
+        "<path d='M -16,-8 A 18,18 0 1,0 14,-11' fill='none' stroke='#00f5d4' stroke-width='2.6' stroke-linecap='round'/>" +
+        "<polygon points='14,-16 20,-9 11,-7' fill='#00f5d4'/>" +
+        "</svg>";
+    return L.divIcon({ className: "", html: svg, iconSize: new Array(44, 44), iconAnchor: [28, 28] });
+}
+
+function redrawAllLayers() {
+    if (!lastState) return;
+    arLayerGroup.clearLayers();
+    const race = lastState.race || {};
+    const marks = race.marks || {};
+    const boats = rankFleet(Object.values(lastState.boats || {}));
+    const chk = function (id) { const el = document.getElementById(id); return el ? el.checked : true; };
+    const wDir = Number(race.wind_dir_deg || 0);
+
+    // 1. Бирюзовая эфирная граница акватории SailGP Boundary + метки дистанции по бортам
+    const bnd = drawingBoundary ? tempBoundaryPoints : (race.boundary || new Array());
+    if (chk("lyr-boundary") && bnd.length >= 2) {
+        L.polygon(bnd, { color: "#00f5d4", weight: 4, opacity: 0.92, fillColor: "#00f5d4", fillOpacity: 0.04 }).addTo(arLayerGroup);
+        if (bnd.length >= 4) {
+            [100, 200, 300, 400, 500].forEach(function (d) {
+                const pL = destLatLon(bnd[0][0], bnd[0][1], wDir, d);
+                const pR = destLatLon(bnd[3][0], bnd[3][1], wDir, d);
+                if (haversineM(bnd[0][0], bnd[0][1], pL[0], pL[1]) < haversineM(bnd[0][0], bnd[0][1], bnd[1][0], bnd[1][1])) {
+                    L.marker(pL, { icon: L.divIcon({ className: "", html: "<span style='color:#00f5d4;font-weight:800;font-size:10px;text-shadow:0 1px 3px #000;'>" + d + "</span>", iconSize: [28, 12] }) }).addTo(arLayerGroup);
+                    L.marker(pR, { icon: L.divIcon({ className: "", html: "<span style='color:#00f5d4;font-weight:800;font-size:10px;text-shadow:0 1px 3px #000;'>" + d + "</span>", iconSize: [28, 12] }) }).addTo(arLayerGroup);
+                }
+            });
+        }
+    }
+
+    // 2. Стартовая линия + поперечная сетка дистанции (50м, 100м, 150м, 200м)
+    if (marks.rc_boat && marks.start_pin) {
+        const hasOcs = boats.some(function (b) { return Boolean(b.auto_ocs_flag); });
+        const lineCol = hasOcs ? "#ef4444" : "#00f5d4";
+        L.polyline([[marks.rc_boat.lat, marks.rc_boat.lon], [marks.start_pin.lat, marks.start_pin.lon]], { color: lineCol, weight: 5 }).addTo(arLayerGroup);
+        const len = Math.round(haversineM(marks.rc_boat.lat, marks.rc_boat.lon, marks.start_pin.lat, marks.start_pin.lon));
+        const midLat = (marks.rc_boat.lat + marks.start_pin.lat) / 2;
+        const midLon = (marks.rc_boat.lon + marks.start_pin.lon) / 2;
+        L.marker([midLat, midLon], {
+            icon: L.divIcon({ className: "", html: "<div style='color:rgba(0,245,212,0.45);font-weight:900;font-size:22px;letter-spacing:6px;text-shadow:0 2px 10px rgba(0,0,0,0.6);'>START</div><div class='boat-callout'>ЛИНИЯ · " + len + " м</div>", iconSize: new Array(130, 44), iconAnchor: new Array(65, 22) })
+        }).addTo(arLayerGroup);
+
+        if (chk("lyr-laylines")) {
+            [50, 100, 150, 200].forEach(function (distStep) {
+                const pA = destLatLon(marks.rc_boat.lat, marks.rc_boat.lon, (wDir + 180) % 360, distStep);
+                const pB = destLatLon(marks.start_pin.lat, marks.start_pin.lon, (wDir + 180) % 360, distStep);
+                L.polyline([pA, pB], { color: "#ffffff", weight: 1.5, dashArray: "6,8", opacity: 0.5 }).addTo(arLayerGroup);
+                L.marker([(pA[0] + pB[0]) / 2, (pA[1] + pB[1]) / 2], {
+                    icon: L.divIcon({ className: "", html: "<span style='color:rgba(255,255,255,0.75);font-size:10px;font-weight:700;'>" + distStep + " м</span>", iconSize: [44, 14] })
+                }).addTo(arLayerGroup);
+            });
+        }
+    }
+
+    // 3. Шашечная финишная линия SailGP FINISH
+    if (marks.finish_rc && marks.finish_pin) {
+        const fPts = [[marks.finish_rc.lat, marks.finish_rc.lon], [marks.finish_pin.lat, marks.finish_pin.lon]];
+        L.polyline(fPts, { color: "#ffffff", weight: 7, opacity: 0.95 }).addTo(arLayerGroup);
+        L.polyline(fPts, { color: "#0f172a", weight: 7, dashArray: "8,8", opacity: 0.95 }).addTo(arLayerGroup);
+        L.marker([(marks.finish_rc.lat + marks.finish_pin.lat) / 2, (marks.finish_rc.lon + marks.finish_pin.lon) / 2], {
+            icon: L.divIcon({ className: "", html: "<div style='background:#dc2626;color:#fff;font-weight:900;font-size:11px;padding:2px 10px;border-radius:3px;letter-spacing:1px;box-shadow:0 2px 8px rgba(0,0,0,0.8);'>FINISH</div>", iconSize: [70, 20] })
+        }).addTo(arLayerGroup);
+    }
+
+    // 4. Лейнлайны на верхний знак
+    if (chk("lyr-laylines") && marks.mark_1) {
+        const m1 = [marks.mark_1.lat, marks.mark_1.lon];
+        L.polyline([m1, destLatLon(m1[0], m1[1], (wDir + 135) % 360, 650)], { color: "#ef4444", weight: 2.2, dashArray: "6,6", opacity: 0.85 }).addTo(arLayerGroup);
+        L.polyline([m1, destLatLon(m1[0], m1[1], (wDir + 225) % 360, 650)], { color: "#22c55e", weight: 2.2, dashArray: "6,6", opacity: 0.85 }).addTo(arLayerGroup);
+    }
+
+    // 5. Наглядная сетка ветра со стрелками (TWD)
+    if (chk("lyr-wind") && marks.mark_1) {
+        const flowDeg = (wDir + 180) % 360;
+        for (let r = -3; r <= 2; r++) {
+            for (let c = -2; c <= 2; c++) {
+                const glat = marks.mark_1.lat - 0.0015 + r * 0.0014;
+                const glon = marks.mark_1.lon + c * 0.0022;
+                const wSvg = "<svg width='28' height='28' viewBox='-14 -14 28 28' style='opacity:0.65;'>" +
+                    "<g transform='rotate(" + flowDeg + ")'>" +
+                    "<line x1='0' y1='10' x2='0' y2='-10' stroke='#38bdf8' stroke-width='2' stroke-linecap='round'/>" +
+                    "<polygon points='0,-13 -4,-6 4,-6' fill='#38bdf8'/>" +
+                    "</g></svg>";
+                L.marker([glat, glon], { icon: L.divIcon({ className: "", html: wSvg, iconSize: new Array(28, 28), iconAnchor: new Array(14, 14) }), interactive: false }).addTo(arLayerGroup);
+            }
+        }
+    }
+
+    // 6. Знаки и бирюзовые зоны 3xLOA со стрелкой огибания (Пр. 18 ППГ)
+    Object.entries(marks).forEach(function (pair) {
+        const k = pair[0], m = pair[1];
+        if (!m || !m.lat || !m.lon) return;
+        const fillCol = k.indexOf("rc") >= 0 ? "#3b82f6" : (k === "finish_pin" ? "#06b6d4" : "#facc15");
+        const buoyIcon = L.divIcon({
+            className: "",
+            html: "<div style='width:18px;height:18px;border-radius:50%;background:" + fillCol + ";border:2.5px solid #fff;box-shadow:0 0 10px " + fillCol + ";cursor:grab;'></div>",
+            iconSize: new Array(18, 18),
+            iconAnchor: new Array(9, 9)
+        });
+        const mMarker = L.marker([m.lat, m.lon], { icon: buoyIcon, draggable: true }).bindTooltip(m.name || k).addTo(arLayerGroup);
+        mMarker.on("dragend", function (ev) {
+            const pos = ev.target.getLatLng();
+            sendRaceCmd("UPDATE_MARK", { key: k, lat: Number(pos.lat.toFixed(6)), lon: Number(pos.lng.toFixed(6)) });
+        });
+        if (chk("lyr-zones") && k.indexOf("mark_") === 0) {
+            const zRad = 3 * 2.31;
+            const inZone = boats.some(function (b) {
+                const t = b.telemetry || {};
+                return t.lat && t.lon && haversineM(t.lat, t.lon, m.lat, m.lon) <= zRad * 2.5;
+            });
+            L.circle([m.lat, m.lon], {
+                radius: zRad * 2.2,
+                color: inZone ? "#facc15" : "#00f5d4",
+                weight: inZone ? 3.5 : 2.5,
+                fillColor: "#00f5d4",
+                fillOpacity: inZone ? 0.22 : 0.12
+            }).addTo(arLayerGroup);
+            L.marker([m.lat, m.lon], { icon: buildZoneArrowIcon(m.round || "PORT"), interactive: false }).addTo(arLayerGroup);
+        }
+    });
+
+    // 7. Яхты (SVG с парусом + выноска-флаг на мачте + шлейф)
+    const palette = ["#00f5d4", "#22c55e", "#facc15", "#e879f9", "#fb7185", "#38bdf8"];
+    boats.forEach(function (b, idx) {
+        const t = b.telemetry || {};
+        if (!t.lat || !t.lon) return;
+        const col = b.auto_ocs_flag ? "#ef4444" : palette[idx % palette.length];
+        if (chk("lyr-trails") && boatTrails[b.client_id] && boatTrails[b.client_id].length > 1) {
+            L.polyline(boatTrails[b.client_id], { color: col, weight: 3.5, opacity: 0.78 }).addTo(arLayerGroup);
+        }
+        if (chk("lyr-labels")) {const lt0 = boats.at(0) && boats.at(0).telemetry; const d0 = (idx === 0 || !lt0 || !lt0.lat) ? 0 : haversineM(lt0.lat, lt0.lon, t.lat, t.lon); const gStr = formatGap(d0, Number(t.sog || 0), b.boat_class); L.marker([t.lat, t.lon], { icon: buildBoatSvgIcon(b, idx, col, wDir, gStr) }).addTo(arLayerGroup);
 } else {
-sendRaceCmd("SET_BOUNDARY", { points: boundaryDraft });
-document.getElementById("pick-status").textContent = "Граница акватории BOUNDARY сохранена!";
-}
-}
-map.on("click", (e) => {
-if (pickingMarkKey) {
-sendRaceCmd("UPDATE_MARK", { key: pickingMarkKey, lat: e.lngLat.lat, lon: e.lngLat.lng });
-pickingMarkKey = null;
-document.getElementById("pick-status").textContent = "Знак установлен!";
-} else if (drawingBoundary) {
-boundaryDraft.push([e.lngLat.lat, e.lngLat.lng]);
-document.getElementById("pick-status").textContent = Точек границы: ${boundaryDraft.length};
+L.circleMarker([t.lat, t.lon], { radius: 7, color: "#fff", weight: 2, fillColor: col, fillOpacity: 1 }).addTo(arLayerGroup);
 }
 });
-async function saveCourseRoute() {
-courseSeq = document
-.getElementById("course-seq-input")
-.value.split(",")
-.map((s) => s.trim())
-.filter(Boolean);
-await fetch("/api/course/routes", {
-method: "POST",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify({ ALL: courseSeq }),
-});
 }
-function updateRrsSelectors() {
-if (!appState?.boats) return;
-const boats = Object.values(appState.boats);
-["rrs-boat-a", "rrs-boat-b", "umpire-sail-select"].forEach((selId) => {
-const sel = document.getElementById(selId);
-if (!sel) return;
-const cur = sel.value;
-sel.innerHTML = <option value="">Выбрать яхту...</option> + boats.map((b) => <option value="${b.sail_number}">${b.sail_number}</option>).join("");
-sel.value = cur;
+function syncRrsSelectors() {
+const selA = document.getElementById("rrs-boat-a"), selB = document.getElementById("rrs-boat-b");
+if (!selA || !selB) return;
+const boats = Object.values((lastState && lastState.boats) || {});
+if (selA.options.length - 1 === boats.length) return;
+const curA = selA.value, curB = selB.value;
+[selA, selB].forEach(function (s) {
+s.innerHTML = "";
+const def = mk("option", "", "Выбрать яхту..."); def.value = "";
+s.appendChild(def);
+boats.forEach(function (b) {
+const o = mk("option", "", b.sail_number + " (" + b.boat_class + ")"); o.value = b.client_id;
+s.appendChild(o);
 });
+});
+selA.value = curA; selB.value = curB;
 }
 function updateRrsAnalysis() {
 const out = document.getElementById("rrs-output");
-if (!appState?.boats) return;
-const snA = document.getElementById("rrs-boat-a").value;
-const snB = document.getElementById("rrs-boat-b").value;
-const bA = Object.values(appState.boats).find((x) => x.sail_number === snA);
-const bB = Object.values(appState.boats).find((x) => x.sail_number === snB);
-if (!bA || !bB || !bA.telemetry?.lat || !bB.telemetry?.lat) return;
-const twd = getEffectiveWindDir();
-const dist = calcDistance(bA.telemetry.lat, bA.telemetry.lon, bB.telemetry.lat, bB.telemetry.lon);
-const spec = boatClasses[bA.boat_class] || { loa: 2.31 };
-const tackA = (((bA.telemetry.cog || 0) - twd + 540) % 360) - 180 < 0 ? "Правый галс" : "Левый галс";
-const tackB = (((bB.telemetry.cog || 0) - twd + 540) % 360) - 180 < 0 ? "Правый галс" : "Левый галс";
-out.innerHTML = Дистанция: <b>${dist.toFixed(1)} м</b> (${(dist / spec.loa).toFixed(1)} LOA)<br>${snA}: <b>${tackA}</b> | ${snB}: <b>${tackB}</b>;
-}
-function sendUmpireDecision() {
-const sn = document.getElementById("umpire-sail-select").value;
-const flag = document.getElementById("umpire-flag-select").value;
-const rule = document.getElementById("umpire-rule-input").value;
-const turns = flag === "RED_1" ? 1 : flag === "RED_2" ? 2 : 0;
-sendRaceCmd("UMPIRE_DECISION", { sail_number: sn, flag, turns, rule, note: rule });
-}
-setInterval(() => {
-const el = document.getElementById("race-timer");
-if (!appState?.race?.start_timestamp) {
-el.textContent = "05:00";
-el.classList.remove("ocs-alert");
+const selA = document.getElementById("rrs-boat-a"), selB = document.getElementById("rrs-boat-b");
+if (!out || !selA || !selB || !lastState) return;
+const boats = lastState.boats || {};
+const a = boats[selA.value], b = boats[selB.value];
+if (!a || !b || !a.telemetry || !b.telemetry) {
+out.textContent = "Выберите две яхты для анализа правил 10, 11/12/17 и зоны 3×LOA (Пр. 18).";
 return;
 }
-const diff = Math.round(appState.race.start_timestamp - Date.now() / 1000);
-const abs = Math.abs(diff);
-el.textContent = ${diff > 0 ? "-" : "+"}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")};
-el.classList.toggle("ocs-alert", diff <= 0);
-}, 500);
-function switchTab(t) {
-document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === t));
-document.querySelectorAll(".tab-content").forEach((c) => c.classList.toggle("active", c.id === tab-${t}));
-if (t === "replay") loadTrackList();
+const distM = haversineM(a.telemetry.lat, a.telemetry.lon, b.telemetry.lat, b.telemetry.lon);
+const loa = BOAT_LOA_MAP[a.boat_class] || 2.31;
+const wDir = Number((lastState.race && lastState.race.wind_dir_deg) || 180);
+const tack = function (c) { return (((c - wDir + 540) % 360) - 180) >= 0 ? "ЛЕВЫЙ ГАЛС" : "ПРАВЫЙ ГАЛС"; };
+const tA = tack(Number(a.telemetry.cog || 0)), tB = tack(Number(b.telemetry.cog || 0));
+const rule = tA !== tB ? "Пр. 10 ППГ: яхта левого галса сторонится правого." : "Пр. 11/12 ППГ: подветренная или чисто впереди идущая имеет право дороги.";
+out.textContent = "Дистанция: " + distM.toFixed(1) + " м (" + (distM / loa).toFixed(1) + " LOA) | " + a.sail_number + ": " + tA + " · " + b.sail_number + ": " + tB + " | " + rule;
 }
-// === РЕПЛЕЙ ТРЕКОВ ===
-let replayTracks = [];
-let replayPlaying = false;
-let replayIdx = 0;
-let replayTmr = null;
-async function loadTrackList() {
-const res = await fetch("/api/tracks");
-const data = await res.json();
-const box = document.getElementById("tracks-archive");
-box.innerHTML = (data.tracks || [])
-.map((f) => <label class="track-item"><input type="checkbox" class="track-chk" value="${f}"><span>${f}</span></label>)
-.join("");
+async function sendUmpireDecision() {
+const sail = (document.getElementById("ump-sail").value || "").trim().toUpperCase();
+const flag = document.getElementById("ump-flag").value || "RED_1";
+const rule = document.getElementById("ump-rule").value || "ППГ";
+if (!sail) return;
+const turns = flag === "RED_1" ? 1 : (flag === "RED_2" ? 2 : 0);
+await sendRaceCmd("UMPIRE_DECISION", { sail_number: sail, flag: flag, turns: turns, rule: rule });
+document.getElementById("ump-sail").value = "";
+}
+function openOfficeModal() {
+const m = document.getElementById("office-modal");
+if (m) m.classList.remove("hidden");
+loadOfficeData();
+}
+function closeOfficeModal() {
+const m = document.getElementById("office-modal");
+if (m) m.classList.add("hidden");
+}
+function switchOfficeTab(sub) {
+activeOfficeSubTab = sub;
+document.querySelectorAll(".office-tab-btn").forEach(function (b) { b.classList.toggle("active", b.dataset.sub === sub); });
+loadOfficeData();
+}
+async function createNewRegatta() {
+const name = prompt("Название новой регаты:", "Кубок оз. Синара 2026");
+if (!name) return;
+const res = await apiJson("/api/regattas", { method: "POST", body: JSON.stringify({ name: name }) });
+activeRegattaId = res.regatta_id;
+loadOfficeData();
+}
+async function loadOfficeData() {
+    const box = document.getElementById("office-body");
+    if (!box) return;
+    box.innerHTML = "";
+    try {
+        const full = await apiJson("/api/regattas/" + activeRegattaId + "/full");
+        const reg = full.regatta || {};
+        const classes = full.classes || new Array();
+        const entries = full.entries || new Array();
+        const races = full.races || new Array();
+        if (!selectedClassId && classes.length) selectedClassId = classes.at(0).id;
+        if (!selectedRaceId && races.length) selectedRaceId = races.at(0).id;
+
+        if (activeOfficeSubTab === "params") {
+            const wrap = mk("div", "", "", "display:grid;grid-template-columns:1fr 1fr;gap:16px;");
+            const left = mk("div", "panel-section");
+            left.appendChild(mk("h3", "", "1. Паспорт регаты и Система очков (ППГ)"));
+            const addInp = function (id, lbl, val) {
+                left.appendChild(mk("label", "hint-lbl", lbl));
+                const inp = mk("input", "dark-input", "", "margin-bottom:8px;");
+                inp.id = id; inp.value = val || "";
+                left.appendChild(inp);
+            };
+            addInp("off-name", "Название соревнования:", reg.name);
+            addInp("off-place", "Акватория / Город:", reg.place);
+            addInp("off-dates", "Даты проведения:", reg.dates);
+            addInp("off-cj", "Председатель ГК:", reg.chief_judge_name);
+            addInp("off-cs", "Главный секретарь:", reg.chief_secretary_name);
+            const sbtn = mk("button", "btn btn-primary", "Сохранить паспорт регаты");
+            sbtn.onclick = async function () {
+                await apiJson("/api/regattas/" + activeRegattaId, {
+                    method: "PATCH",
+                    body: JSON.stringify({
+                        name: document.getElementById("off-name").value,
+                        place: document.getElementById("off-place").value,
+                        dates: document.getElementById("off-dates").value,
+                        chief_judge_name: document.getElementById("off-cj").value,
+                        chief_secretary_name: document.getElementById("off-cs").value
+                    })
+                });
+                pushBroadcastCard("ОФИС РЕГАТЫ", "Паспорт регаты обновлён", "velocity");
+            };
+            left.appendChild(sbtn);
+
+            const right = mk("div", "panel-section");
+            right.appendChild(mk("h3", "", "2. Дивизионы и Классы яхт"));
+            const addRow = mk("div", "row-inline", "", "margin-bottom:10px;");
+            const cinp = mk("input", "dark-input"); cinp.placeholder = "Класс (Луч / 420 / ILCA 4 / ORC)";
+            const cbtn = mk("button", "btn btn-success btn-sm", "+ Добавить класс");
+            cbtn.onclick = async function () {
+                if (!cinp.value) return;
+                await apiJson("/api/regattas/" + activeRegattaId + "/classes", { method: "POST", body: JSON.stringify({ name: cinp.value }) });
+                loadOfficeData();
+            };
+            addRow.appendChild(cinp); addRow.appendChild(cbtn); right.appendChild(addRow);
+            classes.forEach(function (c) {
+                const r = mk("div", "", "", "display:flex;justify-content:space-between;align-items:center;padding:7px;border-bottom:1px solid #1e293b;");
+                r.appendChild(mk("b", "", c.name));
+                const db = mk("button", "btn btn-danger btn-xs", "Удалить");
+                db.onclick = async function () { await apiJson("/api/classes/" + c.id, { method: "DELETE" }); loadOfficeData(); };
+                r.appendChild(db); right.appendChild(r);
+            });
+            wrap.appendChild(left); wrap.appendChild(right); box.appendChild(wrap);
+        } else if (activeOfficeSubTab === "entries") {
+            const bar = mk("div", "row-inline", "", "margin-bottom:12px;");
+            const sel = mk("select", "dark-input");
+            classes.forEach(function (c) { const o = mk("option", "", c.name); o.value = c.id; sel.appendChild(o); });
+            const iSail = mk("input", "dark-input"); iSail.placeholder = "Парус (RUS 101)";
+            const iHelm = mk("input", "dark-input"); iHelm.placeholder = "ФИО Рулевого";
+            const iCity = mk("input", "dark-input"); iCity.placeholder = "Город / СШОР";
+            const bAdd = mk("button", "btn btn-success", "+ Заявить экипаж");
+            bAdd.onclick = async function () {
+                if (!iSail.value) return;
+                await apiJson("/api/regattas/" + activeRegattaId + "/entries", {
+                    method: "POST",
+                    body: JSON.stringify({ class_id: Number(sel.value || selectedClassId), sail_number: iSail.value, helm_name: iHelm.value, city: iCity.value })
+                });
+                loadOfficeData();
+            };
+            bar.appendChild(sel); bar.appendChild(iSail); bar.appendChild(iHelm); bar.appendChild(iCity); bar.appendChild(bAdd);
+            box.appendChild(bar);
+            const tbl = mk("table", "sr-table");
+            const thead = mk("tr");
+            thead.appendChild(mk("th", "", "№"));
+            thead.appendChild(mk("th", "", "Парус"));
+            thead.appendChild(mk("th", "", "Рулевой"));
+            thead.appendChild(mk("th", "", "Клуб / Город"));
+            thead.appendChild(mk("th", "", "Действие"));
+            tbl.appendChild(thead);
+            entries.forEach(function (e, idx) {
+                const tr = mk("tr");
+                tr.appendChild(mk("td", "", idx + 1));
+                tr.appendChild(mk("td", "", e.sail_number));
+                tr.appendChild(mk("td", "", e.helm_name));
+                tr.appendChild(mk("td", "", e.city || "-"));
+                const td = mk("td");
+                const db = mk("button", "btn btn-danger btn-xs", "Удалить");
+                db.onclick = async function () { await apiJson("/api/entries/" + e.id, { method: "DELETE" }); loadOfficeData(); };
+                td.appendChild(db); tr.appendChild(td); tbl.appendChild(tr);
+            });
+            box.appendChild(tbl);
+        } else if (activeOfficeSubTab === "protocols") {
+            const pdata = await apiJson("/api/races/" + selectedRaceId + "/protocols");
+            const rows = (pdata.protocols && pdata.protocols[selectedProtocolType]) || new Array();
+            const bar = mk("div", "row-inline", "", "margin-bottom:10px;");
+            const rSel = mk("select", "dark-input");
+            races.forEach(function (r) { const o = mk("option", "", r.name); o.value = r.id; if (r.id === selectedRaceId) o.selected = true; rSel.appendChild(o); });
+            rSel.onchange = function () { selectedRaceId = Number(rSel.value); loadOfficeData(); };
+            const pSel = mk("select", "dark-input");
+            new Array(
+                new Array("FINISH", "1. Финишный протокол"),
+                new Array("START", "2. Стартовый (OCS / UFD / BFD)"),
+                new Array("ZONE", "3. Протокол на знаке (Зона)"),
+                new Array("PROTEST", "4. Протесты (DSQ / RDG / SCP)")
+            ).forEach(function (pair) {
+                const o = mk("option", "", pair.at(1)); o.value = pair.at(0); if (pair.at(0) === selectedProtocolType) o.selected = true; pSel.appendChild(o);
+            });
+            pSel.onchange = function () { selectedProtocolType = pSel.value; loadOfficeData(); };
+            const bRace = mk("button", "btn btn-secondary btn-sm", "+ Новая гонка");
+            bRace.onclick = async function () { await apiJson("/api/regattas/" + activeRegattaId + "/races", { method: "POST", body: "{}" }); loadOfficeData(); };
+            bar.appendChild(rSel); bar.appendChild(pSel); bar.appendChild(bRace); box.appendChild(bar);
+            box.appendChild(mk("p", "hint-lbl", "Список парусов в порядке прихода (через пробел код штрафа: RUS 101 OCS):"));
+            const ta = mk("textarea", "dark-input"); ta.rows = 10;
+            ta.value = rows.map(function (r) { return (r.sail_number + " " + (r.penalty_code || "")).trim(); }).join(String.fromCharCode(10));
+            box.appendChild(ta);
+            const bSave = mk("button", "btn btn-primary", "Сохранить протокол в БД", "margin-top:8px;");
+            bSave.onclick = async function () {
+                const parsed = ta.value.split(String.fromCharCode(10)).map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) {
+                    const parts = l.split(" ");if (parts.length >= 2 && new Array("OCS", "UFD", "BFD", "DNF", "DNS", "DSQ", "RET", "RDG", "ZFP", "SCP").indexOf(parts.at(-1).toUpperCase()) >= 0) {
+const code = parts.pop().toUpperCase();
+return { sail_number: parts.join(" "), penalty_code: code };
+}
+return { sail_number: l, penalty_code: "" };
+});
+await apiJson("/api/races/" + selectedRaceId + "/protocols/" + selectedProtocolType, { method: "POST", body: JSON.stringify({ rows: parsed }) });
+pushBroadcastCard("ПРОТОКОЛ", "Протокол " + selectedProtocolType + " сохранён", "velocity");
+};
+box.appendChild(bSave);
+} else if (activeOfficeSubTab === "standings") {
+const st = await apiJson("/api/regattas/" + activeRegattaId + "/standings/" + selectedClassId);
+const bar = mk("div", "row-inline", "", "margin-bottom:10px;");
+const cSel = mk("select", "dark-input");
+classes.forEach(function (c) { const o = mk("option", "", c.name); o.value = c.id; if (c.id === selectedClassId) o.selected = true; cSel.appendChild(o); });
+cSel.onchange = function () { selectedClassId = Number(cSel.value); loadOfficeData(); };
+const aCsv = mk("a", "btn btn-secondary btn-sm", "Экспорт CSV"); aCsv.href = "/api/regattas/" + activeRegattaId + "/export/" + selectedClassId + "?fmt=csv_utf8"; aCsv.target = "_blank";
+const aHtml = mk("a", "btn btn-secondary btn-sm", "Печать (HTML)"); aHtml.href = "/api/regattas/" + activeRegattaId + "/export/" + selectedClassId + "?fmt=html"; aHtml.target = "_blank";
+const aDoc = mk("a", "btn btn-primary btn-sm", "Протокол MS Word (.docx)"); aDoc.href = "/api/regattas/" + activeRegattaId + "/export/" + selectedClassId + "?fmt=docx"; aDoc.target = "_blank";
+bar.appendChild(cSel); bar.appendChild(aCsv); bar.appendChild(aHtml); bar.appendChild(aDoc); box.appendChild(bar);
+const tbl = mk("table", "sr-table");
+const th = mk("tr");
+th.appendChild(mk("th", "", "Место"));
+th.appendChild(mk("th", "", "Парус"));
+th.appendChild(mk("th", "", "Рулевой"));
+th.appendChild(mk("th", "", "Приходы по гонкам (выброс в скобках)"));
+th.appendChild(mk("th", "", "Очки (Чистые)"));
+tbl.appendChild(th);
+(st.standings || new Array()).forEach(function (r) {
+const tr = mk("tr");
+tr.appendChild(mk("td", "", r.place));
+tr.appendChild(mk("td", "", r.sail_number));
+tr.appendChild(mk("td", "", r.helm_name));
+tr.appendChild(mk("td", "", (r.race_cells || new Array()).join("  |  ")));
+tr.appendChild(mk("td", "", r.net_points));
+tbl.appendChild(tr);
+});
+box.appendChild(tbl);
+} else {
+box.appendChild(mk("div", "rrs-box", "Справочники классов ВФПС (Оптимист, Кадет, Луч, 420, ILCA 4/6/7, 29er, Финн, 470, SB20, MX700, Open 800), коды штрафов ППГ 2025–2028 (OCS, UFD, BFD, ZFP, DSQ, DNF, DNS, RDG, SCP) и расчёт очков с выбросом активны."));
+}
+} catch (e) {
+box.textContent = "Ошибка загрузки: " + e.message;
+}
+}
+async function refreshTrackList() {
+const box = document.getElementById("track-list-box");
+if (!box) return;
+box.innerHTML = "";
+const res = await apiJson("/api/tracks");
+(res.tracks || new Array()).forEach(function (fn) {
+const lbl = mk("label", "track-item");
+const cb = mk("input"); cb.type = "checkbox"; cb.className = "trk-chk"; cb.value = fn; cb.checked = true;
+lbl.appendChild(cb); lbl.appendChild(mk("span", "", fn));
+box.appendChild(lbl);
+});
 }
 async function loadSelectedTracks() {
-const ch = Array.from(document.querySelectorAll(".track-chk:checked")).map((c) => c.value);
-if (!ch.length) return;
-replayTracks = [];
-for (let i = 0; i < ch.length; i++) {
-const res = await fetch(/api/tracks/${encodeURIComponent(ch[i])});
-const js = await res.json();
-const pts = js.points || [];
-if (pts.length) replayTracks.push({ name: js.boat_id || ch[i], color: BOAT_PALETTE[i % BOAT_PALETTE.length], points: pts });
+const chks = Array.from(document.querySelectorAll(".trk-chk:checked")).map(function (el) { return el.value; });
+if (!chks.length) return;
+replayTracks = new Array();
+const colors = ["#00f5d4", "#22c55e", "#facc15", "#e879f9", "#ef4444"];
+for (let i = 0; i < chks.length; i++) {
+const data = await apiJson("/api/tracks/" + encodeURIComponent(chks[i]));
+replayTracks.push({ name: chks[i].replace(".json", ""), color: colors[i % colors.length], points: data.points || new Array() });
 }
-if (replayTracks.length) {
-const mx = Math.max(...replayTracks.map((t) => t.points.length));
-const sl = document.getElementById("replay-slider");
-sl.max = mx - 1;
-sl.value = 0;
+const maxLen = Math.max.apply(null, replayTracks.map(function (t) { return t.points.length; }));
+const slider = document.getElementById("replay-slider");
+if (slider) { slider.max = Math.max(0, maxLen - 1); slider.value = 0; }
 replayIdx = 0;
-document.getElementById("replay-bar").classList.remove("hidden");
-renderReplayFrame(0);
+const bar = document.getElementById("replay-bar");
+if (bar) bar.classList.remove("hidden");
+if (replayTracks[0] && replayTracks[0].points[0]) map.setView([replayTracks[0].points[0].lat, replayTracks[0].points[0].lon], 15);
+drawReplayFrame();
 }
+function drawReplayFrame() {
+replayLayerGroup.clearLayers();
+replayTracks.forEach(function (trk) {
+if (!trk.points.length) return;
+const coords = trk.points.map(function (p) { return [p.lat, p.lon]; });
+L.polyline(coords, { color: trk.color, weight: 2, opacity: 0.3 }).addTo(replayLayerGroup);
+const idx = Math.min(replayIdx, trk.points.length - 1);
+const sub = coords.slice(0, idx + 1);
+if (sub.length > 1) L.polyline(sub, { color: trk.color, weight: 4, opacity: 0.95 }).addTo(replayLayerGroup);
+const cur = trk.points[idx];
+if (cur) {
+L.circleMarker([cur.lat, cur.lon], { radius: 7, color: "#fff", fillColor: trk.color, fillOpacity: 1 }).addTo(replayLayerGroup);
+L.marker([cur.lat, cur.lon], {
+icon: L.divIcon({ className: "boat-callout", html: trk.name + " · " + (Number(cur.sog || 0) * 1.852).toFixed(1) + " км/ч", iconAnchor: [-10, 10] })
+}).addTo(replayLayerGroup);
 }
-function renderReplayFrame(idx) {
-const lines = [];
-const points = [];
-replayTracks.forEach((tr) => {
-const sl = tr.points.slice(0, idx + 1).filter((p) => p.lat && p.lon);
-if (!sl.length) return;
-lines.push({
-type: "Feature",
-properties: { color: tr.color, width: 3 },
-geometry: { type: "LineString", coordinates: sl.map((p) => [p.lon, p.lat]) },
 });
-const cur = sl[sl.length - 1];
-points.push({
-type: "Feature",
-properties: { color: tr.color, radius: 7, label: ${tr.name} · ${((cur.sog || 0) * 1.852).toFixed(1)} км/ч },
-geometry: { type: "Point", coordinates: [cur.lon, cur.lat] },
-});
-if (cur.ts) document.getElementById("replay-time").textContent = new Date(cur.ts).toLocaleTimeString();
-});
-map.getSource("ar-lines").setData({ type: "FeatureCollection", features: lines });
-map.getSource("ar-points").setData({ type: "FeatureCollection", features: points });
+const tEl = document.getElementById("replay-time");
+if (tEl) tEl.textContent = "00:" + String(Math.floor(replayIdx / 60)).padStart(2, "0") + ":" + String(replayIdx % 60).padStart(2, "0");
 }
 function toggleReplayPlay() {
-replayPlaying = !replayPlaying;
-document.getElementById("replay-play-btn").textContent = replayPlaying ? "⏸ Пауза" : "▶ Старт";
+const btn = document.getElementById("replay-play-btn");
 if (replayPlaying) {
-replayTmr = setInterval(() => {
-const sl = document.getElementById("replay-slider");
-replayIdx += parseInt(document.getElementById("replay-speed").value) || 1;
-if (replayIdx >= parseInt(sl.max)) {
-replayIdx = parseInt(sl.max);
-toggleReplayPlay();
-}
-sl.value = replayIdx;
-renderReplayFrame(replayIdx);
-}, 400);
+replayPlaying = false; clearInterval(replayTimer);
+if (btn) btn.textContent = "▶ Старт";
 } else {
-clearInterval(replayTmr);
+replayPlaying = true;
+if (btn) btn.textContent = "⏸ Пауза";
+const spd = Number((document.getElementById("replay-speed") && document.getElementById("replay-speed").value) || 5);
+replayTimer = setInterval(function () {
+const slider = document.getElementById("replay-slider");
+if (replayIdx >= (slider ? Number(slider.max) : 0)) { toggleReplayPlay(); return; }
+replayIdx++;
+if (slider) slider.value = replayIdx;
+drawReplayFrame();
+}, Math.max(40, Math.round(1000 / spd)));
 }
 }
-function seekReplay(v) {
-replayIdx = parseInt(v) || 0;
-renderReplayFrame(replayIdx);
-}
+function seekReplay(val) { replayIdx = Number(val); drawReplayFrame(); }
 function closeReplay() {
-if (replayPlaying) toggleReplayPlay();
-document.getElementById("replay-bar").classList.add("hidden");
-redrawAllLayers();
+replayPlaying = false; clearInterval(replayTimer); replayLayerGroup.clearLayers();
+const bar = document.getElementById("replay-bar");
+if (bar) bar.classList.add("hidden");
 }
-// === ОФИС РЕГАТЫ (SAILINGRACES 1.13.96 + ППГ 2025-2028) ===
-let activeOfficeRegattaId = 1;
-let officeData = null;
-let officeSubTab = "params";
-let selectedOfficeClassId = null;
-let selectedOfficeRaceId = null;
-async function openRegattaOffice() {
-document.getElementById("office-modal").classList.remove("hidden");
-await loadOfficeRegattasList();
-await loadOfficeRegattaData(activeOfficeRegattaId);
-}
-function closeRegattaOffice() {
-document.getElementById("office-modal").classList.add("hidden");
-}
-async function loadOfficeRegattasList() {
-const res = await fetch("/api/regattas");
-const d = await res.json();
-const sel = document.getElementById("office-regatta-select");
-sel.innerHTML = (d.regattas || []).map((r) => <option value="${r.id}">${r.name} (${r.regatta_type})</option>).join("");
-sel.value = activeOfficeRegattaId;
-}
-async function loadOfficeRegattaData(regId) {
-activeOfficeRegattaId = parseInt(regId) || 1;
-const res = await fetch(/api/regattas/${activeOfficeRegattaId}/full);
-officeData = await res.json();
-document.getElementById("office-lang-chk").checked = officeData.regatta.lang === "EN";
-if (!selectedOfficeClassId && officeData.classes.length) selectedOfficeClassId = officeData.classes[0].id;
-if (!selectedOfficeRaceId && officeData.races.length) selectedOfficeRaceId = officeData.races[0].id;
-renderOfficeSubTab();
-}
-async function createNewRegattaPrompt() {
-const name = prompt("Название новой регаты:", "Первенство города по парусному спорту");
-if (!name) return;
-const type = prompt("Тип регаты: SPORT (Спортивная), OFFSHORE (Крейсерская), CUP (Кубок класса):", "SPORT");
-const res = await fetch("/api/regattas", {
-method: "POST",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify({ name, regatta_type: (type || "SPORT").toUpperCase() }),
-});
-const d = await res.json();
-await loadOfficeRegattasList();
-await loadOfficeRegattaData(d.regatta_id);
-}
-async function toggleOfficeLang() {
-const lang = document.getElementById("office-lang-chk").checked ? "EN" : "RU";
-await fetch(/api/regattas/${activeOfficeRegattaId}, {
-method: "PATCH",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify({ lang }),
-});
-await loadOfficeRegattaData(activeOfficeRegattaId);
-}
-function switchOfficeSubTab(tab) {
-officeSubTab = tab;
-document.querySelectorAll(".otab-btn").forEach((b) => b.classList.toggle("active", b.dataset.otab === tab));
-renderOfficeSubTab();
-}
-async function renderOfficeSubTab() {
-const box = document.getElementById("office-content");
-if (!officeData) return;
-const reg = officeData.regatta;
-if (officeSubTab === "params") {
-box.innerHTML = `
-
-Параметры соревнования
-
-Название:
-Место проведения:
-Даты:
-Председатель ГК:
-Главный секретарь:
-Повторный финиш (ППГ):
-
-<option value="FIRST" ${reg.finish_multi_rule === "FIRST" ? "selected" : ""}>По первой записи
-<option value="LAST" ${reg.finish_multi_rule === "LAST" ? "selected" : ""}>По последней записи
-
-
-
-Сохранить параметры
-
-
-
-Классы и Зачетные группы
-+ Добавить класс / группу
-${officeData.classes
-.map(
-(c) => `
-</tr>`
-    )
-    .join("")}
-
-Класс    Сокр.    Система зачета    Гандикап    Подзачеты (до 4)    Действия
-${c.name}    ${c.short_codes}    \(c.scoring_{s}ystem\){c.bonus_first ? "(-0.25)" : ""}    ${c.handicap_formula}    ${[c.sub_1, c.sub_2, c.sub_3, c.sub_4].filter(Boolean).join(", ")}    
-
-; } else if (officeSubTab === "entries") { const clsOpts = officeData.classes.map((c) => <option value="${c.id}" ${c.id === selectedOfficeClassId ? "selected" : ""}>${c.name}).join(""); const filtered = officeData.entries.filter((e) => e.class_id === selectedOfficeClassId); box.innerHTML = 
-
-${clsOpts}
-+ Добавить участника / яхту
-🐍 Флоты «змейкой»
-🔄 Таблица пересадок
-📂 Импорт CSV/Excel 
-${filtered
-.map(
-(e, idx) => `
-</tr>`
-    )
-    .join("")}
-
-№    Страна    Парус    Яхта / Тип    Рулевой (ФИО)    Год р.    Разряд    ID ВФПС    Команда / Город    Флот    Статус    
-${idx + 1}                                    ${e.fleet_color || "—"}    {e.status === "PENDING" ? `<button class="btn btn-success btn-xs" onclick="patchEntry({e.id},{status:'APPROVED'})">Одобрить` : "✅ Допущен"}    
-
-`;
-} else if (officeSubTab === "races") {
-const raceOpts = officeData.races.map((r) => <option value="${r.id}" ${r.id === selectedOfficeRaceId ? "selected" : ""}>${r.name}</option>).join("");
-const pRes = await fetch(/api/races/${selectedOfficeRaceId}/protocols);
-const pData = await pRes.json();
-const errHtml = (pData.errors || []).length
-? <div class="rrs-box" style="border-left-color:#ef4444;margin-bottom:8px;"><b>Ошибки протоколов:</b><br>${pData.errors.map((x) => [${x.protocol}] ${x.message}).join("<br>")}</div>
-: "";
-const renderProtoCol = (ptype, title) => {
-const rows = pData.protocols[ptype] || [];
-return  <div class="panel-section"> <div class="section-header"> <h3>${title} (${rows.length})</h3> <button class="btn btn-primary btn-xs" onclick="saveProtocolFromTextarea('${ptype}')">💾 Сохранить</button> </div> <span class="hint-lbl">${ ptype === "PROTEST" ? "Формат: ПАРУС;КОД;ОЧКИ_ИЛИ_% (напр. 101;OCS или 205;ZFP;20%)" : ptype === "FINISH" ? "Формат: ПАРУС;ВРЕМЯ_ФИНИША_ЧЧ:ММ:СС (для крейсеров)" : "Формат: ПАРУС (по одному на строку)" }</span> <textarea id="proto-txt-${ptype}" class="dark-input" rows="12" style="font-family:Consolas,monospace;">${rows .map((r) => [r.sail_number, r.penalty_code || r.finish_time_str, r.penalty_value].filter(Boolean).join(";")) .join("\n")}</textarea> </div>;
-};
-box.innerHTML =  <div class="row-inline" style="margin-bottom:8px;"> <select onchange="selectedOfficeRaceId=parseInt(this.value);renderOfficeSubTab()">${raceOpts}</select> <button class="btn btn-success btn-sm" onclick="addOfficeRace()">+ Добавить гонку</button> <button class="btn btn-warn btn-sm" onclick="toggleMedalRace(${selectedOfficeRaceId}, ${pData.race.is_medal_race ? 0 : 1})"> ${pData.race.is_medal_race ? "🏅 Медальная (ВКЛ)" : "Обычная гонка"} </button> </div> ${errHtml} <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;"> ${renderProtoCol("ZONE", "1. Зона старта")} ${renderProtoCol("START", "2. Стартовый")} ${renderProtoCol("FINISH", "3. Финишный")} ${renderProtoCol("PROTEST", "4. Протестовый")} </div>;
-} else if (officeSubTab === "standings") {
-const clsOpts = officeData.classes.map((c) => <option value="${c.id}" ${c.id === selectedOfficeClassId ? "selected" : ""}>${c.name}</option>).join("");
-const sRes = await fetch(/api/regattas/${activeOfficeRegattaId}/standings/${selectedOfficeClassId});
-const sData = await sRes.json();
-const races = sData.races || [];
-box.innerHTML = `
-
-${clsOpts}
-🖨 Печать (Браузер)
-📄 MS Word (.docx)
-📊 CSV (SailingRaces Win-1251)
-📊 CSV (UTF-8)
-
-Выбросов худших гонок: ${sData.num_discards || 0}. Кликните на ячейку гонки для ручной корректировки с защитой символом .
-${races.map((r) => <th>r.name{r.is_medal_race ? " (M)" : ""}</th>).join("")}
-{(sData.standings || [])
-.map((row) => {
-const e = row.entry;
-const raceCells = races
-.map((r) => {
-const c = row.races[r.id] || {};
-const clsCss = c.discarded ? "discarded-cell" : c.locked ? "locked-cell" : "";
-const txt = `\({c.display \vert{}\vert{} ""} (\){c.points ?? 0})`;
-return `<td class="\${clsCss}" style="cursor:pointer;" onclick="editManualCell(e.id, {r.id}, 'c.points ?? 0')">{c.discarded ? `[{txt}] : txt}</td>;
-})
-.join("");
-return `
-){raceCells}
-`;})
-.join("")}
-
-Место    Парус    Рулевой / Яхта    Год р.    ID ВФПС    Команда    Сумма    Очки
-${row.place || "—"}    e.country {e.sail_number}    ${e.helm_name || e.boat_name}    ${e.helm_birth_year}    ${e.vfps_id}    ${e.team} ({e.city}    ${row.gross_points}    ${row.excluded_note || row.net_points}
-
-`;
-} else if (officeSubTab === "catalogs") {
-const cRes = await fetch("/api/catalogs");
-const cData = await cRes.json();
-box.innerHTML = `
-
-💾 Скачать справочники sailors.list и offshore.list для SailingRaces
-
-
-Справочник яхтсменов (${(cData.sailors || []).length})
-${(cData.sailors || [])
-.map((s) => <tr><td>${s.vfps_id}</td><td>${s.full_name}</td><td>${s.birth_year}</td><td>${s.sport_rank}</td><td>${s.team} ${s.city}</td><td>${s.coach}</td><td>${s.default_sail}</td></tr>)
-.join("")}
-
-ID ВФПС    ФИО    Год р.    Разряд    Команда / Город    Тренер    Парус
-
-`;
-}
-}
-async function saveRegattaParams() {
-await fetch(/api/regattas/${activeOfficeRegattaId}, {
-method: "PATCH",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify({
-name: document.getElementById("of-name").value,
-place: document.getElementById("of-place").value,
-dates: document.getElementById("of-dates").value,
-chief_judge_name: document.getElementById("of-cj").value,
-chief_secretary_name: document.getElementById("of-cs").value,
-finish_multi_rule: document.getElementById("of-fmulti").value,
-}),
-});
-await loadOfficeRegattaData(activeOfficeRegattaId);
-}
-async function addClassPrompt() {
-const name = prompt("Название класса (напр. Оптимист, Кадет, Луч, ORC-1):", "Кадет");
-if (!name) return;
-const hcap = prompt("Гандикап (NONE, ORC_TOT, ORC_TOD, ORC_TRIPLE_TOT, RS2000, UPO_TOTD, RPO, PORTSMOUTH):", "NONE");
-await fetch(/api/regattas/${activeOfficeRegattaId}/classes, {
-method: "POST",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify({ name, short_codes: name.slice(0, 3).toUpperCase(), handicap_formula: (hcap || "NONE").toUpperCase() }),
-});
-await loadOfficeRegattaData(activeOfficeRegattaId);
-}
-async function deleteOfficeClass(cid) {
-if (!confirm("Удалить класс и все его результаты?")) return;
-await fetch(/api/classes/${cid}, { method: "DELETE" });
-selectedOfficeClassId = null;
-await loadOfficeRegattaData(activeOfficeRegattaId);
-}
-async function addEntryPrompt() {
-const sail = prompt("Номер на парусе (напр. 1045):", "");
-if (!sail) return;
-const helm = prompt("ФИО рулевого (или название яхты):", "");
-const year = prompt("Год рождения:", "2012");
-const vfps = prompt("ID ВФПС (если есть):", "");
-await fetch(/api/regattas/${activeOfficeRegattaId}/entries, {
-method: "POST",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify({ class_id: selectedOfficeClassId, sail_number: sail, helm_name: helm, helm_birth_year: year, vfps_id: vfps }),
-});
-await loadOfficeRegattaData(activeOfficeRegattaId);
-}
-async function patchEntry(eid, patch) {
-await fetch(/api/entries/${eid}, {
-method: "PATCH",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify(patch),
-});
-await loadOfficeRegattaData(activeOfficeRegattaId);
-}
-async function deleteEntry(eid) {
-await fetch(/api/entries/${eid}, { method: "DELETE" });
-await loadOfficeRegattaData(activeOfficeRegattaId);
-}
-async function importEntriesCsv(file) {
-if (!file) return;
-const fd = new FormData();
-fd.append("class_id", selectedOfficeClassId);
-fd.append("file", file);
-await fetch(/api/regattas/${activeOfficeRegattaId}/import_entries, { method: "POST", body: fd });
-await loadOfficeRegattaData(activeOfficeRegattaId);
-}
-async function autoFleetsSnake() {
-const n = parseInt(prompt("Количество флотов (2–6):", "2")) || 2;
-await fetch(/api/regattas/${activeOfficeRegattaId}/classes/${selectedOfficeClassId}/fleets_snake, {
-method: "POST",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify({ num_fleets: n }),
-});
-await loadOfficeRegattaData(activeOfficeRegattaId);
-}
-async function showCrewSwapModal() {
-const n = parseInt(prompt("Число гонок для таблицы пересадок:", "6")) || 6;
-const res = await fetch(/api/regattas/${activeOfficeRegattaId}/classes/${selectedOfficeClassId}/crew_swap, {
-method: "POST",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify({ num_races: n }),
-});
-const d = await res.json();
-alert("Таблица пересадок сформирована:\n" + JSON.stringify(d.schedule, null, 2));
-}
-async function addOfficeRace() {
-await fetch(/api/regattas/${activeOfficeRegattaId}/races, {
-method: "POST",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify({}),
-});
-await loadOfficeRegattaData(activeOfficeRegattaId);
-}
-async function toggleMedalRace(rid, val) {
-await fetch(/api/races/${rid}, {
-method: "PATCH",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify({ is_medal_race: val }),
-});
-await renderOfficeSubTab();
-}
-async function saveProtocolFromTextarea(ptype) {
-const raw = document.getElementById(proto-txt-${ptype}).value;
-const rows = raw
-.split("\n")
-.map((l) => l.trim())
-.filter(Boolean)
-.map((line) => {
-const parts = line.split(";").map((s) => s.trim());
-if (ptype === "PROTEST") {
-return { sail_number: parts[0], penalty_code: parts[1] || "DSQ", penalty_value: parts[2] || "" };
-}
-if (ptype === "FINISH") {
-return { sail_number: parts[0], finish_time_str: parts[1] || "" };
-}
-return { sail_number: parts[0] };
-});
-await fetch(/api/races/${selectedOfficeRaceId}/protocols/${ptype}, {
-method: "POST",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify({ rows }),
-});
-await renderOfficeSubTab();
-}
-async function editManualCell(eid, rid, curPts) {
-const val = prompt("Введите ручное значение очков (защита символом !):", curPts);
-if (val === null) return;
-const ent = officeData.entries.find((x) => x.id === eid);
-const ov = JSON.parse(ent.manual_override_json || "{}");
-ov[String(rid)] = { points: parseFloat(val.replace("!", "")) || 0, display: val };
-await patchEntry(eid, { manual_override: ov });
-}
-async function downloadSailingRacesLists() {
-const res = await fetch("/api/sailingraces/lists");
-const d = await res.json();
-const dl = (name, txt) => {
-const a = document.createElement("a");
-a.href = URL.createObjectURL(new Blob([txt], { type: "text/plain;charset=windows-1251" }));
-a.download = name;
-a.click();
-};
-dl("sailors.list", d.sailors_list_b64 || "");
-dl("offshore.list", d.offshore_list_b64 || "");
-}
-// Загрузка справочника классов при старте
-fetch("/api/classes")
-.then((r) => r.json())
-.then((d) => {
-boatClasses = d || {};
-});
+connectWS();
