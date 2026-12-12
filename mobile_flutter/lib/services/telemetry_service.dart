@@ -23,7 +23,7 @@ class TelemetryService extends ChangeNotifier {
   static const Map<String, Map<String, double>> defaultBoatClasses = {
     'Оптимист': {'loa': 2.31, 'beam': 1.13, 'opt': 45.0, 'target_kmh': 7.4},
     'Кадет': {'loa': 3.22, 'beam': 1.27, 'opt': 43.0, 'target_kmh': 8.9},
-    'Луч': {'loa': 4.00, 'beam': 1.37, 'opt': 42.0, 'target_kmh': 10.2},
+    'Луч': {'loa': 4.23, 'beam': 1.37, 'opt': 42.0, 'target_kmh': 10.2},
     '420': {'loa': 4.20, 'beam': 1.64, 'opt': 41.0, 'target_kmh': 11.1},
     'ILCA 4': {'loa': 4.23, 'beam': 1.39, 'opt': 43.0, 'target_kmh': 9.6},
     'ILCA 6': {'loa': 4.23, 'beam': 1.39, 'opt': 42.0, 'target_kmh': 10.1},
@@ -98,6 +98,10 @@ class TelemetryService extends ChangeNotifier {
   String activeAlertBanner = '';
 
   double distToStartLineM = 0.0;
+  String lineBiasLabel = 'Линия ровная';
+  double timeToLineSec = 0.0;
+  double burnTimeSec = 0.0;
+  int timerSyncOffsetSec = 0;
   double distToMark1M = 0.0;
   double vmgKnots = 0.0;
   double? _prevCog;
@@ -112,6 +116,7 @@ class TelemetryService extends ChangeNotifier {
   Timer? _reconnectTimer;
   File? _trackFile;
   final Battery _battery = Battery();
+  final List<String> _offlineQueue = <String>[];
 
   String get boatId => '${sailNumber.replaceAll(' ', '_')}_${vfpsId.isNotEmpty ? vfpsId : 'BOAT'}';
   double get sogKmh => sogKnots * 1.852;
@@ -295,7 +300,24 @@ class TelemetryService extends ChangeNotifier {
     notifyListeners();
   }
 
-  void adjustWindDir(double delta) {targetWindDirDeg = SailingMath.normalizeAngle(targetWindDirDeg + delta);
+  void syncStartTimerToNearestMinute() {
+  if (startTimestamp <= 0) return;
+  final now = DateTime.now().millisecondsSinceEpoch / 1000.0;
+  final rem = (startTimestamp + timerSyncOffsetSec) - now;
+  final targetRem = (rem / 60.0).round() * 60.0;
+  timerSyncOffsetSec += (targetRem - rem).round();
+  notifyListeners();
+}
+
+Future<Map<String, dynamic>?> fetchPostRaceDebrief() async {
+  try {
+    final res = await http.get(buildHttpUri('/api/analytics/live/$boatId')).timeout(const Duration(seconds: 6));
+    if (res.statusCode == 200) return jsonDecode(res.body) as Map<String, dynamic>;
+  } catch (_) {}
+  return null;
+}
+
+void adjustWindDir(double delta) {targetWindDirDeg = SailingMath.normalizeAngle(targetWindDirDeg + delta);
 notifyListeners();
 }
 Future startSession({required bool lockForRace}) async {
@@ -420,16 +442,39 @@ final rc = marks['rc_boat'];
 final pin = marks['start_pin'];
 final m1 = marks['mark_1'];
 if (rc != null && pin != null && m1 != null) {
+final rcLat = (rc['lat'] as num).toDouble(), rcLon = (rc['lon'] as num).toDouble();
+final pinLat = (pin['lat'] as num).toDouble(), pinLon = (pin['lon'] as num).toDouble();
 distToStartLineM = SailingMath.distanceToStartLine(
 boatLat: lat,
 boatLon: lon,
-rcLat: (rc['lat'] as num).toDouble(),
-rcLon: (rc['lon'] as num).toDouble(),
-pinLat: (pin['lat'] as num).toDouble(),
-pinLon: (pin['lon'] as num).toDouble(),
+rcLat: rcLat,
+rcLon: rcLon,
+pinLat: pinLat,
+pinLon: pinLon,
 mark1Lat: (m1['lat'] as num).toDouble(),
 mark1Lon: (m1['lon'] as num).toDouble(),
 );
+final lineBrg = SailingMath.bearingDeg(pinLat, pinLon, rcLat, rcLon);
+final lineLen = SailingMath.distanceMeters(pinLat, pinLon, rcLat, rcLon);
+final normWind = SailingMath.normalizeAngle(lineBrg - 90.0);
+final biasDeg = SailingMath.angleDiffSigned(targetWindDirDeg, normWind);
+final gainM = (lineLen * sin(biasDeg * pi / 180.0)).abs();
+if (biasDeg.abs() < 2.0) {
+  lineBiasLabel = 'Линия ровная (0°)';
+} else if (biasDeg > 0) {
+  lineBiasLabel = 'Выгоднее ГК +${biasDeg.round()}° (${gainM.toStringAsFixed(1)} м)';
+} else {
+  lineBiasLabel = 'Выгоднее Буй +${biasDeg.abs().round()}° (${gainM.toStringAsFixed(1)} м)';
+}
+final vMs = max(0.3, sogKnots * 0.5144);
+final bowDist = max(0.0, distToStartLineM - hullLoa * 0.5);
+timeToLineSec = bowDist / vMs;
+if (startTimestamp > 0) {
+  final rem = (startTimestamp + timerSyncOffsetSec) - DateTime.now().millisecondsSinceEpoch / 1000.0;
+  burnTimeSec = rem - timeToLineSec;
+} else {
+  burnTimeSec = 0.0;
+}
 }
 if (m1 != null) {
 final m1Lat = (m1['lat'] as num).toDouble();
@@ -445,6 +490,13 @@ try {
 final uri = buildWsUri('/ws/$role/$boatId');
 _ws = WebSocketChannel.connect(uri);
 isConnected = true;
+while (_offlineQueue.isNotEmpty && _ws != null) {
+  try {
+    _ws!.sink.add(_offlineQueue.removeAt(0));
+  } catch (_) {
+    break;
+  }
+}
 notifyListeners();
 _ws!.stream.listen((raw) {
 final msg = jsonDecode(raw);
@@ -523,9 +575,7 @@ if (_trackFile != null) {
 await _trackFile!.writeAsString('${jsonEncode(pt)}\n', mode: FileMode.append);
 recordedPoints++;
 }
-if (isConnected && _ws != null) {
-try {
-_ws!.sink.add(jsonEncode({
+final packet = jsonEncode({
 'type': 'TELEMETRY',
 'sail_number': sailNumber,
 'helm_name': helmName,
@@ -533,8 +583,17 @@ _ws!.sink.add(jsonEncode({
 'boat_class': boatClass,
 'battery': batteryLevel,
 ...pt,
-}));
-} catch (_) {}
+});
+if (isConnected && _ws != null) {
+try {
+_ws!.sink.add(packet);
+} catch (_) {
+if (_offlineQueue.length >= 600) _offlineQueue.removeAt(0);
+_offlineQueue.add(packet);
+}
+} else {
+if (_offlineQueue.length >= 600) _offlineQueue.removeAt(0);
+_offlineQueue.add(packet);
 }
 notifyListeners();
 }

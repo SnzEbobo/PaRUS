@@ -22,7 +22,7 @@ class _RacerScreenState extends State<RacerScreen> {
 
   final Map<String, bool> _visibleTiles = {
     'timer': true,
-    'line': true,
+    'line': true, 'bias': true,
     'speed': true,
     'compass': true,
     'vmg': true,
@@ -41,7 +41,7 @@ class _RacerScreenState extends State<RacerScreen> {
     _uiTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
       final target = widget.service.startTimestamp;
       if (target > 0) {
-        final rem = (target - DateTime.now().millisecondsSinceEpoch / 1000.0).round();
+        final rem = ((target + widget.service.timerSyncOffsetSec) - DateTime.now().millisecondsSinceEpoch / 1000.0).round();
         if (rem != _lastBeepSec && (rem == 10 || (rem >= 1 && rem <= 5) || rem == 0)) {
           _lastBeepSec = rem;
           SystemSound.play(SystemSoundType.alert);
@@ -62,7 +62,7 @@ class _RacerScreenState extends State<RacerScreen> {
     final now = DateTime.now().millisecondsSinceEpoch / 1000.0;
     final target = widget.service.startTimestamp;
     if (target <= 0) return '05:00';
-    final diff = (target - now).round();
+    final diff = ((target + widget.service.timerSyncOffsetSec) - now).round();
     final abs = diff.abs();
     final mm = (abs ~/ 60).toString().padLeft(2, '0');
     final ss = (abs % 60).toString().padLeft(2, '0');
@@ -92,6 +92,40 @@ class _RacerScreenState extends State<RacerScreen> {
       await widget.service.emergencyExitWithDnf();
       if (mounted) Navigator.pop(context);
     }
+  }
+
+  Future<void> _openDebriefSheet() async {
+    final data = await widget.service.fetchPostRaceDebrief();
+    if (!mounted) return;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF0F172A),
+      builder: (ctx) {
+        if (data == null || data['ok'] != true) {
+          return const Padding(padding: EdgeInsets.all(20), child: Text('Недостаточно точек трека для дебрифинга. Пройдите дистанцию с включённой записью.'));
+        }
+        final sm = data['summary'] ?? {};
+        final tc = data['tacks_compare'] ?? {};
+        final cards = (data['coach_cards'] as List? ?? []);
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const Text('ДЕБРИФИНГ ЗАЕЗДА (COACH CARD)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF38BDF8))),
+            const SizedBox(height: 8),
+            Text('Дистанция: ${sm['distance_m']} м · Оверштаги: ${sm['tacks']} · Фордевинды: ${sm['gybes']} · Потери: -${sm['lost_loa']} LOA'),
+            Text('Левый галс: ${tc['port_pct']}% (${tc['port_vmg']} уз VMG) · Правый галс: ${tc['stbd_pct']}% (${tc['stbd_vmg']} уз VMG)'),
+            const SizedBox(height: 10),
+            ...cards.map((c) => Card(
+              color: const Color(0xFF1E293B),
+              child: ListTile(
+                title: Text(c['title'] ?? '', style: const TextStyle(color: Colors.amberAccent, fontWeight: FontWeight.bold, fontSize: 13)),
+                subtitle: Text('${c['detail'] ?? ''}\n💡 ${c['drill'] ?? ''}', style: const TextStyle(fontSize: 12)),
+              ),
+            )),
+          ],
+        );
+      },
+    );
   }
 
   void _openDashboardConfig() {
@@ -237,11 +271,22 @@ class _RacerScreenState extends State<RacerScreen> {
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                   ),
-                const Text('СТАРТОВЫЙ ТАЙМЕР (ППГ ПР. 42)', style: TextStyle(color: Colors.white60, fontSize: 13)),
-                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text('СТАРТОВЫЙ ТАЙМЕР (ППГ ПР. 42)', style: TextStyle(color: Colors.white60, fontSize: 13)),
+                    const SizedBox(width: 10),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2), side: const BorderSide(color: Color(0xFF38BDF8))),
+                      onPressed: s.syncStartTimerToNearestMinute,
+                      child: const Text('SYNC', style: TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.bold, fontSize: 12)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
                 Text(
                   _formatStartTimer(),
-                  style: const TextStyle(fontSize: 68, fontWeight: FontWeight.w900, fontFamily: 'monospace', color: Color(0xFF38BDF8)),
+                  style: const TextStyle(fontSize: 64, fontWeight: FontWeight.w900, fontFamily: 'monospace', color: Color(0xFF38BDF8)),
                 ),
                 const SizedBox(height: 8),
                 Container(
@@ -366,7 +411,8 @@ style: TextStyle(fontSize: 20 * _tileScale, fontWeight: FontWeight.w900, color: 
 }
 final polarCol = s.polarAdvice.contains('ОПТ') ? const Color(0xFF22C55E) : const Color(0xFFF59E0B);
 addTile('timer', 'ТАЙМЕР', _formatStartTimer(), const Color(0xFFEF4444));
-addTile('line', 'ДО СТАРТА', '${s.distToStartLineM.toStringAsFixed(1)} м (${s.distLineHulls.toStringAsFixed(1)} LOA)');
+addTile('line', 'ДО СТАРТА / BURN', '${s.distToStartLineM.toStringAsFixed(1)} м · ${s.burnTimeSec >= 0 ? '+${s.burnTimeSec.round()}с' : '${s.burnTimeSec.round()}с'}');
+addTile('bias', 'ВЫГОДНЫЙ КОНЕЦ', s.lineBiasLabel, const Color(0xFFF59E0B));
 addTile('speed', 'СКОРОСТЬ', '${s.sogKmh.toStringAsFixed(1)} км/ч', const Color(0xFF22C55E));
 addTile('compass', 'КОМПАС / COG', '${s.compassDeg.round()}° / ${s.cogDeg.round()}°');
 addTile('vmg', 'VMG / ВЕТЕР', '${s.vmgKmh.toStringAsFixed(1)} км/ч (${s.targetWindDirDeg.round()}°)');
@@ -431,6 +477,8 @@ tooltip: 'Выбор приборов и ветра',
 icon: const Icon(Icons.tune),
 onPressed: _openDashboardConfig,
 ),
+IconButton(
+tooltip: 'Дебрифинг (Coach Card)', icon: const Icon(Icons.analytics), onPressed: _openDebriefSheet),
 IconButton(
 tooltip: 'Калибровать ноль крена',
 icon: const Icon(Icons.balance),
