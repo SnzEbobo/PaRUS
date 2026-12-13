@@ -257,3 +257,47 @@ async def v5_pk_add_rule42(regatta_id: int, payload: dict):
     conn.execute("INSERT INTO rule42_flags (regatta_id, race_name, sail_number, flag_num, action_taken, judge_name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", (regatta_id, str(payload.get("race_name") or "Гонка 1"), sail, cnt, act, str(payload.get("judge_name") or "Ампайр ПК"), datetime.now().strftime("%d.%m %H:%M")))
     conn.commit(); conn.close()
     return {"status": "ok", "flag_num": cnt, "action_taken": act}
+
+@router.get("/slesarka/settings")
+async def v5_get_settings():
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM system_settings ORDER BY rowid ASC").fetchall()]
+    todos = [dict(r) for r in conn.execute("SELECT * FROM admin_todo ORDER BY id DESC").fetchall()]
+    conn.close()
+    return {"settings": rows, "todos": todos}
+@router.patch("/slesarka/settings/{key}")
+async def v5_patch_setting(key: str, payload: dict):
+    conn = get_db()
+    conn.execute("UPDATE system_settings SET val = ? WHERE key = ?", (str(payload.get("val") or ""), key))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.post("/slesarka/todo")
+async def v5_add_todo(payload: dict):
+    conn = get_db()
+    conn.execute("INSERT INTO admin_todo (text, status, created_at) VALUES (?, 'OPEN', ?)", (str(payload.get("text") or "").strip(), datetime.now().strftime("%d.%m %H:%M")))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.patch("/slesarka/db/{table_name}/{row_id}")
+async def v5_edit_db_cell(table_name: str, row_id: int, payload: dict):
+    allowed = {"regattas", "entries", "races", "race_protocols", "access_pins", "protest_forms", "measurements", "alert_rules"}
+    col = str(payload.get("col") or "").strip()
+    if table_name not in allowed or not col.isidentifier(): raise HTTPException(status_code=400, detail="Недопустимое поле")
+    conn = get_db()
+    conn.execute(f"UPDATE {table_name} SET {col} = ? WHERE rowid = ?", (payload.get("val"), row_id))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.get("/slesarka/backups")
+async def v5_list_backups():
+    import os, glob
+    bdir = os.path.join(os.path.dirname(__file__), "backups")
+    files = sorted(glob.glob(os.path.join(bdir, "*.db")), reverse=True) if os.path.exists(bdir) else []
+    return {"backups": [{"name": os.path.basename(f), "size_kb": round(os.path.getsize(f)/1024, 1)} for f in files[:20]]}
+@router.post("/slesarka/backups/restore")
+async def v5_restore_backup(payload: dict):
+    import os, shutil
+    fn = os.path.basename(str(payload.get("name") or ""))
+    bpath = os.path.join(os.path.dirname(__file__), "backups", fn)
+    dpath = os.path.join(os.path.dirname(__file__), "parus_regatta.db")
+    if not fn or not os.path.exists(bpath): raise HTTPException(status_code=404, detail="Бэкап не найден")
+    shutil.copy2(bpath, dpath)
+    return {"status": "ok"}

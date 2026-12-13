@@ -323,6 +323,20 @@ def init_db() -> None:
             ("PROTEST_TIME_LIMIT", "ПК", "Окончание протестового времени (Пр. 61.3)", 10.0, "мин", "INFO", 1, "⚖️ ПК: до конца приёма протестов осталось {val} мин"),
         ]
         c.executemany("INSERT INTO alert_rules VALUES (?, ?, ?, ?, ?, ?, ?, ?)", r_list)
+    c.execute("CREATE TABLE IF NOT EXISTS system_settings (key TEXT PRIMARY KEY, val TEXT, label TEXT, unit TEXT)")
+    if not c.execute("SELECT key FROM system_settings LIMIT 1").fetchone():
+        s_defs = [
+            ("mark_zone_loa", "3.0", "Коэффициент тактической зоны знака (Пр. 18)", "LOA"),
+            ("mark_round_tol_m", "45", "Допуск огибания знака (Правило верёвочки)", "м"),
+            ("ocs_grace_sec", "60", "Время на оправдание фальстарта OCS (Пр. 29.1)", "сек"),
+            ("trail_flush_sec", "2.5", "Интервал сброса телеметрии TRAIL_BUFFER в БД", "сек"),
+            ("wake_length_loa", "25", "Длина кильватерного шлейфа за яхтой в эфире", "LOA"),
+            ("hud_layout_json", "{}", "Серверный профиль координат плашек Эфира", "json"),
+        ]
+        c.executemany("INSERT INTO system_settings VALUES (?, ?, ?, ?)", s_defs)
+    c.execute("CREATE TABLE IF NOT EXISTS admin_todo (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, status TEXT DEFAULT 'OPEN', created_at TEXT DEFAULT '')")
+    if not c.execute("SELECT id FROM admin_todo LIMIT 1").fetchone():
+        c.execute("INSERT INTO admin_todo (text, status, created_at) VALUES ('Аппаратный PiP-поток видеоповерхности для окна Слесарка-ЭФИР', 'OPEN', '2026-12-13')")
     conn.commit()
     get_or_rotate_daily_pins(conn, force_new=False)
     conn.close()

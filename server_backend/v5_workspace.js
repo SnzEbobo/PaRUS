@@ -125,7 +125,9 @@ function ensureV5StylesAndModal() {
 }
 
 let slesarkaUnlocked = (sessionStorage.getItem("parus_sl_ok") === "1");
-async function openV5SlesarkaModal() {
+let activeSlesarkaTab = "access";
+async function openV5SlesarkaModal(tabId) {
+    if (tabId) activeSlesarkaTab = tabId;
     ensureV5StylesAndModal();
     const m = document.getElementById("v5-workspace-modal");
     const hdr = document.getElementById("v5-modal-hdr");
@@ -133,7 +135,7 @@ async function openV5SlesarkaModal() {
     const body = document.getElementById("v5-modal-body");
     m.classList.remove("hidden");
     tabs.innerHTML = "";
-    hdr.innerHTML = "<b>🔧 СЛЕСАРКА · Инженерный пульт Администратора PaRUS v5.0 (Уровень 3)</b><div class='row-inline'><button class='btn btn-secondary btn-xs' id='v5-toggle-miniefir'>📺 Слесарка-ЭФИР</button><button class='btn btn-danger btn-xs' onclick=\"switchV5MainSection('efir')\">Закрыть ✕</button></div>";
+    hdr.innerHTML = "<b>🔧 СЛЕСАРКА · Admin IDE PaRUS v5.0 (Уровень 3 · ROOT)</b><div class='row-inline'><button class='btn btn-secondary btn-xs' onclick='toggleMiniEfirShade()'>📺 Слесарка-ЭФИР</button><button class='btn btn-danger btn-xs' onclick=\"switchV5MainSection('efir')\">Закрыть ✕</button></div>";
     if (!slesarkaUnlocked) {
         body.innerHTML = "<div class='panel-section' style='max-width:420px;margin:40px auto;text-align:center;'><h3>🔐 Вход в «Слесарку» (Уровень 3 · ROOT)</h3><p class='hint-lbl' style='margin:8px 0 14px;'>Введите Мастер-PIN системного администратора (по умолчанию 9999)</p><input id='sl-master-inp' type='password' class='dark-input' maxlength='6' placeholder='••••' style='font-size:28px;text-align:center;letter-spacing:10px;font-weight:900;'><div id='sl-master-err' style='color:#f87171;font-size:12px;margin-top:8px;'></div></div>";
         const inp = document.getElementById("sl-master-inp");
@@ -148,29 +150,48 @@ async function openV5SlesarkaModal() {
         };
         return;
     }
-    const data = await apiJson("/api/v5/slesarka/pins");
-    const alData = await apiJson("/api/v5/slesarka/alerts").catch(() => ({ rules: new Array() }));
-    window._v5AlertRules = alData.rules || new Array();
-    const pPins = data.personal_pins || new Array();
-    const mandates = data.mandates || data.session_pins || {};
-    const rowsHtml = pPins.map(p => {
-        const clsBlink = p.is_online_now ? "pin-live-blink" : "";
-        const stBtn = p.is_active ? "<button class='btn btn-success btn-xs " + clsBlink + "' onclick=\"onSlesarkaPinStatusClick(" + p.id + ", " + (p.is_online_now ? 1 : 0) + ", '" + p.pin_code + "')\">ВКЛ" + (p.is_online_now ? " · В СЕТИ" : "") + "</button>" : "<button class='btn btn-danger btn-xs' onclick='toggleSlesarkaPin(" + p.id + ")'>ВЫКЛ</button>";
-        const kickBtn = p.is_online_now ? " <button class='btn btn-warning btn-xs' onclick='kickSlesarkaPin(" + p.id + ")'>Kick</button>" : "";
-        const swBtn = p.is_active ? " <button class='btn btn-secondary btn-xs' onclick='toggleSlesarkaPin(" + p.id + ")'>Стоп</button>" : "";
-        const rName = p.role === "chief_judge" ? "👑 Гл. судья" : (p.role === "protest" ? "⚖️ Пред. ПК" : (p.role === "secretary" ? "📋 Гл. секретарь" : "🎓 Тренер"));
-        return "<tr><td>" + rName + "</td><td><b>" + p.full_name + "</b></td><td>" + (p.judge_category || "-") + "</td><td>" + (p.age_text || "-") + "</td><td>" + (p.city || "-") + "</td><td><b style='color:#38bdf8;font-family:Consolas,monospace;font-size:14px;'>" + p.pin_code + "</b></td><td>" + (p.valid_to || "-") + "</td><td>" + stBtn + kickBtn + swBtn + "</td></tr>";
-    }).join("");
-    const sessHtml = Object.entries(mandates).map(([rk, code]) => "<span class='badge' style='margin:2px;'>" + rk + ": <b style='color:#fde047;font-family:Consolas,monospace;'>" + code + "</b></span>").join("");
-    body.innerHTML = "<details open class='panel-section' style='margin-bottom:12px;'><summary style='cursor:pointer;font-weight:800;color:#38bdf8;font-size:13px;'>🔑 УРОВЕНЬ 2 · ИМЕННЫЕ ПАСПОРТА СПЕЦИАЛИСТОВ (access_pins)</summary><div style='margin-top:10px;'><div class='row-inline' style='flex-wrap:wrap;margin-bottom:10px;gap:6px;'><select id='sl-role' class='dark-input' style='width:155px;'><option value='chief_judge'>Главный судья</option><option value='protest'>Председатель ПК</option><option value='secretary'>Главный секретарь</option><option value='coach'>Тренер</option></select><input id='sl-name' class='dark-input' style='width:200px;' placeholder='Фамилия Имя Отчество'><select id='sl-cat' class='dark-input' style='width:95px;'><option value='ССВК'>ССВК</option><option value='СС1К'>СС1К</option><option value='СС2К'>СС2К</option><option value='СС3К'>СС3К</option><option value='Тренер'>Тренер</option></select><input id='sl-birth' class='dark-input' style='width:125px;' type='date'><input id='sl-city' class='dark-input' style='width:125px;' placeholder='Город'><input id='sl-pin' class='dark-input' style='width:95px;' placeholder='PIN (0003)'><input id='sl-to' class='dark-input' style='width:125px;' type='date' value='2028-12-31'><button class='btn btn-success btn-sm' id='sl-add-btn'>+ Выдать паспорт</button></div><table class='sr-table'><thead><tr><th>Должность</th><th>ФИО</th><th>Кат.</th><th>Возраст</th><th>Город</th><th>Паспорт</th><th>До</th><th>Статус / Сессия</th></tr></thead><tbody>" + rowsHtml + "</tbody></table></div></details><div class='panel-section'><h3>🎟 УРОВЕНЬ 1 · Сессионные мандаты активной регаты (#" + (data.active_regatta_id || 1) + ", формат XX-XXXX)</h3><div style='margin-bottom:8px;'>" + sessHtml + "</div><button class='btn btn-primary btn-xs' onclick=\"apiJson('/api/regatta/rotate_pins',{method:'POST'}).then(openV5SlesarkaModal)\">🔄 Перевыпустить мандаты регаты</button></div><details class='panel-section' style='margin-top:12px;'><summary style='cursor:pointer;font-weight:800;color:#4ade80;font-size:13px;'>🗄️ ИНСПЕКТОР БАЗЫ ДАННЫХ SQLITE И БЭКАПЫ</summary><div style='margin-top:8px;'><div class='row-inline' style='margin-bottom:8px;'><select id='sl-db-tbl' class='dark-input' style='width:190px;'><option value='entries'>entries (Участники)</option><option value='regattas'>regattas (Регаты)</option><option value='races'>races (Гонки)</option><option value='race_protocols'>race_protocols (Протоколы)</option><option value='protest_forms'>protest_forms (Протесты ПК)</option><option value='measurements'>measurements (Обмер)</option><option value='access_pins'>access_pins (Паспорта)</option></select><button class='btn btn-primary btn-xs' onclick='inspectV5DbTable()'>Открыть таблицу</button><button class='btn btn-success btn-xs' onclick=\"apiJson('/api/v5/slesarka/backup',{method:'POST'}).then(()=>alert('Резервная копия БД создана!'))\">💾 Создать бэкап БД</button></div><div id='sl-db-view' style='overflow-x:auto;max-height:220px;font-size:11px;'></div></div></details>" + "<div class='slesarka-mini-efir' id='sl-miniefir-box'><div style='background:#1e293b;padding:4px 8px;font-size:11px;font-weight:700;display:flex;justify-content:space-between;'><span>📡 Слесарка-ЭФИР</span><span style='color:#38bdf8;'>↘ тяните угол</span></div><div id='sl-miniefir-body' style='padding:8px;font-size:11px;overflow-y:auto;flex:1;'></div></div>";
-    document.getElementById("sl-add-btn").onclick = async function () {
-        const full_name = document.getElementById("sl-name").value.trim(), pin_code = document.getElementById("sl-pin").value.trim();
-        if (!full_name || !pin_code) return alert("Укажите ФИО и PIN-код!");
-        await apiJson("/api/v5/slesarka/pins", { method: "POST", body: JSON.stringify({ role: document.getElementById("sl-role").value, full_name: full_name, judge_category: document.getElementById("sl-cat").value, birth_date: document.getElementById("sl-birth").value, city: document.getElementById("sl-city").value, pin_code: pin_code, valid_to: document.getElementById("sl-to").value }) });
-        openV5SlesarkaModal();
-    };
-    document.getElementById("v5-toggle-miniefir").onclick = function () { document.getElementById("sl-miniefir-box").classList.toggle("hidden"); };
+    const navItems = [
+        { id: "access", lbl: "🔐 1. Доступ и PIN" },
+        { id: "sensors", lbl: "📡 2. Датчики и WS" },
+        { id: "hud", lbl: "🎨 3. Конструктор Эфира" },
+        { id: "alerts", lbl: "🚨 4. 14 Тревог ППГ" },
+        { id: "consts", lbl: "⚙️ 5. Константы ядра" },
+        { id: "db", lbl: "🗄️ 6. БД, Бэкапы и ToDo" }
+    ];
+    const sideHtml = navItems.map(it => "<button class='btn btn-sm " + (activeSlesarkaTab === it.id ? "btn-primary" : "btn-secondary") + "' style='width:100%;text-align:left;margin-bottom:6px;' onclick=\"openV5SlesarkaModal('" + it.id + "')\">" + it.lbl + "</button>").join("");
+    body.innerHTML = "<div style='display:grid;grid-template-columns:210px 1fr;gap:12px;height:100%;'><div style='background:#090d16;border:1px solid #1e293b;border-radius:8px;padding:8px;'>" + sideHtml + "</div><div id='sl-ide-pane' style='overflow-y:auto;'></div></div>" + buildMiniEfirHtml();
+    initDraggableMiniEfir();
     updateMiniEfirFeed();
+    await renderSlesarkaPane(document.getElementById("sl-ide-pane"));
+}
+async function renderSlesarkaPane(pane) {
+    if (!pane) return;
+    if (activeSlesarkaTab === "access") {
+        const data = await apiJson("/api/v5/slesarka/pins");
+        const pPins = data.personal_pins || new Array(), mandates = data.mandates || data.session_pins || {};
+        const rowsHtml = pPins.map(p => {
+            const clsBlink = p.is_online_now ? "pin-live-blink" : "";
+            const stBtn = p.is_active ? "<button class='btn btn-success btn-xs " + clsBlink + "' onclick=\"onSlesarkaPinStatusClick(" + p.id + ", " + (p.is_online_now ? 1 : 0) + ", '" + p.pin_code + "')\">ВКЛ" + (p.is_online_now ? " · В СЕТИ" : "") + "</button>" : "<button class='btn btn-danger btn-xs' onclick='toggleSlesarkaPin(" + p.id + ")'>ВЫКЛ</button>";
+            const kickBtn = p.is_online_now ? " <button class='btn btn-warning btn-xs' onclick='kickSlesarkaPin(" + p.id + ")'>Kick</button>" : "";
+            const swBtn = p.is_active ? " <button class='btn btn-secondary btn-xs' onclick='toggleSlesarkaPin(" + p.id + ")'>Стоп</button>" : "";
+            return "<tr><td>" + p.role + "</td><td><b>" + p.full_name + "</b></td><td>" + (p.judge_category || "-") + "</td><td>" + (p.age_text || "-") + "</td><td>" + (p.city || "-") + "</td><td><b style='color:#38bdf8;font-family:Consolas,monospace;'>" + p.pin_code + "</b></td><td>" + (p.valid_to || "-") + "</td><td>" + stBtn + kickBtn + swBtn + "</td></tr>";
+        }).join("");
+        const sessHtml = Object.entries(mandates).map(([rk, code]) => "<span class='badge' style='margin:2px;'>" + rk + ": <b style='color:#fde047;'>" + code + "</b></span>").join("");
+        pane.innerHTML = "<div class='panel-section' style='margin-bottom:10px;'><h3>🔑 Уровень 2 · Именные паспорта специалистов</h3><div class='row-inline' style='flex-wrap:wrap;margin-bottom:8px;gap:6px;'><select id='sl-role' class='dark-input' style='width:145px;'><option value='chief_judge'>Главный судья</option><option value='protest'>Председатель ПК</option><option value='secretary'>Главный секретарь</option><option value='coach'>Тренер</option></select><input id='sl-name' class='dark-input' style='width:190px;' placeholder='ФИО'><select id='sl-cat' class='dark-input' style='width:90px;'><option>ССВК</option><option>СС1К</option><option>СС2К</option><option>Тренер</option></select><input id='sl-birth' class='dark-input' style='width:120px;' type='date'><input id='sl-city' class='dark-input' style='width:115px;' placeholder='Город'><input id='sl-pin' class='dark-input' style='width:85px;' placeholder='PIN'><button class='btn btn-success btn-sm' id='sl-add-btn'>+ Выдать</button></div><table class='sr-table'><thead><tr><th>Роль</th><th>ФИО</th><th>Кат.</th><th>Возраст</th><th>Город</th><th>PIN</th><th>До</th><th>Статус</th></tr></thead><tbody>" + rowsHtml + "</tbody></table></div><div class='panel-section'><h3>🎟 Уровень 1 · Сессионные мандаты регаты #" + (data.active_regatta_id || 1) + "</h3><div style='margin-bottom:8px;'>" + sessHtml + "</div><button class='btn btn-primary btn-xs' onclick=\"apiJson('/api/regatta/rotate_pins',{method:'POST'}).then(()=>openV5SlesarkaModal('access'))\">🔄 Перевыпустить мандаты</button></div>";
+        document.getElementById("sl-add-btn").onclick = async function () {
+            const full_name = document.getElementById("sl-name").value.trim(), pin_code = document.getElementById("sl-pin").value.trim();
+            if (!full_name || !pin_code) return alert("Укажите ФИО и PIN!");
+            await apiJson("/api/v5/slesarka/pins", { method: "POST", body: JSON.stringify({ role: document.getElementById("sl-role").value, full_name: full_name, judge_category: document.getElementById("sl-cat").value, birth_date: document.getElementById("sl-birth").value, city: document.getElementById("sl-city").value, pin_code: pin_code }) });
+            openV5SlesarkaModal("access");
+        };
+    } else if (activeSlesarkaTab === "sensors") {
+        pane.innerHTML = "<div class='panel-section'><h3>📡 Живой монитор датчиков, GPS, IMU и WebSocket-устройств</h3><div id='sl-sensors-table' style='overflow-x:auto;font-size:11px;'></div></div>";
+        runSmartJudgeWatchdog();
+    } else if (activeSlesarkaTab === "hud") {
+        pane.innerHTML = "<div class='panel-section'><h3>🎨 Конструктор Эфира и Интерфейса (UI Layout Builder)</h3><div class='btn-row' style='margin-bottom:10px;'><button class='btn btn-warning btn-sm' id='sl-drag-hud-btn' onclick='toggleHudDragMode()'>✋ Включить перетаскивание плашек в Эфире</button><button class='btn btn-secondary btn-xs' onclick='resetHudPositions()'>↺ Сбросить позиции</button></div><div class='row-inline' style='flex-wrap:wrap;gap:12px;font-size:12px;'><label class='mini-chk'><input type='checkbox' checked onchange=\"toggleUiWidget('.sailgp-hud-top',this.checked)\">Лидерборд Эфира</label><label class='mini-chk'><input type='checkbox' checked onchange=\"toggleUiWidget('#cam-3d-badge',this.checked)\">Бейдж камеры 3D</label><label class='mini-chk'><input type='checkbox' checked onchange=\"toggleUiWidget('#broadcast-cards',this.checked)\">Карточки событий</label><label class='mini-chk'><input type='checkbox' checked onchange=\"toggleUiWidget('.sidebar',this.checked)\">Боковая панель</label></div></div>";
+    } else {
+        await renderSlesarkaPaneExtra(pane);
+    }
 }
 async function kickSlesarkaPin(id) { await apiJson("/api/v5/slesarka/kick/" + id, { method: "POST" }); openV5SlesarkaModal(); }
 function updateMiniEfirFeed() {
@@ -720,25 +741,99 @@ function evalSmartRegattaAlerts(rm) {
     return out;
 }
 
+async function renderSlesarkaPaneExtra(pane) {
+    if (activeSlesarkaTab === "alerts") {
+        const alData = await apiJson("/api/v5/slesarka/alerts").catch(() => ({ rules: new Array() }));
+        window._v5AlertRules = alData.rules || new Array();
+        const rows = window._v5AlertRules.map(r => "<tr><td>" + r.category + "</td><td><b>" + r.title + "</b></td><td><input class='dark-input' style='width:65px;padding:2px 4px;' type='number' step='0.1' value='" + r.threshold_val + "' onchange=\"saveV5Alert('" + r.code + "',{threshold_val:Number(this.value)})\"> " + r.unit + "</td><td><input class='dark-input' style='padding:2px 6px;font-size:11px;' value='" + r.template_text.replace(/'/g, "&#39;") + "' onchange=\"saveV5Alert('" + r.code + "',{template_text:this.value})\"></td><td><input type='checkbox' " + (r.enabled ? "checked" : "") + " onchange=\"saveV5Alert('" + r.code + "',{enabled:this.checked})\"></td></tr>").join("");
+        pane.innerHTML = "<div class='panel-section'><h3>🚨 Диспетчер 14 тревожных оповещений и правил ППГ</h3><table class='sr-table'><thead><tr><th>Категория</th><th>Правило</th><th>Порог</th><th>Текст плашки</th><th>Вкл</th></tr></thead><tbody>" + rows + "</tbody></table></div>";
+    } else if (activeSlesarkaTab === "consts") {
+        const stData = await apiJson("/api/v5/slesarka/settings");
+        const sRows = (stData.settings || new Array()).map(s => "<tr><td><b>" + s.label + "</b><br><span class='hint-lbl'>" + s.key + "</span></td><td><input class='dark-input' style='width:140px;' value='" + s.val + "' onchange=\"apiJson('/api/v5/slesarka/settings/" + s.key + "',{method:'PATCH',body:JSON.stringify({val:this.value})})\"> " + s.unit + "</td></tr>").join("");
+        pane.innerHTML = "<div class='panel-section'><h3>⚙️ Системные константы и Конфигурация ядра</h3><table class='sr-table'><thead><tr><th>Параметр</th><th>Значение</th></tr></thead><tbody>" + sRows + "</tbody></table></div>";
+    } else {
+        const bkData = await apiJson("/api/v5/slesarka/backups").catch(() => ({ backups: new Array() }));
+        const stData = await apiJson("/api/v5/slesarka/settings").catch(() => ({ todos: new Array() }));
+        const bkList = (bkData.backups || new Array()).map(b => "<div style='display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #1e293b;font-size:11px;'><span>" + b.name + " (" + b.size_kb + " КБ)</span><button class='btn btn-warning btn-xs' onclick=\"restoreV5Backup('" + b.name + "')\">⏪ Восстановить</button></div>").join("");
+        const tdList = (stData.todos || new Array()).map(t => "<div style='padding:4px 0;border-bottom:1px solid #1e293b;font-size:11px;'>• <b>" + t.created_at + ":</b> " + t.text + "</div>").join("");
+        pane.innerHTML = "<div class='panel-section' style='margin-bottom:10px;'><h3>🗄️ Инспектор БД SQLite (Двойной клик по ячейке — редактировать)</h3><div class='row-inline' style='margin-bottom:8px;'><select id='sl-db-tbl' class='dark-input' style='width:200px;'><option value='entries'>entries (Участники)</option><option value='regattas'>regattas (Регаты)</option><option value='races'>races (Гонки)</option><option value='race_protocols'>race_protocols (Протоколы)</option><option value='protest_forms'>protest_forms (Протесты ПК)</option><option value='measurements'>measurements (Обмер)</option><option value='access_pins'>access_pins (Паспорта)</option></select><button class='btn btn-primary btn-xs' onclick='inspectV5DbTable()'>Открыть таблицу</button></div><div id='sl-db-view' style='overflow-x:auto;max-height:200px;font-size:11px;'></div></div>" +
+            "<div style='display:grid;grid-template-columns:1fr 1fr;gap:10px;'><div class='panel-section'><h3>💾 Резервные копии БД (backups/)</h3><button class='btn btn-success btn-xs' style='margin-bottom:6px;' onclick=\"apiJson('/api/v5/slesarka/backup',{method:'POST'}).then(()=>openV5SlesarkaModal('db'))\">+ Создать снимок БД сейчас</button>" + (bkList || "<span class='hint-lbl'>Снимков пока нет</span>") + "</div>" +
+            "<div class='panel-section'><h3>📝 Бэклог («Ещё не сделано»)</h3><div class='row-inline' style='margin-bottom:6px;'><input id='sl-todo-inp' class='dark-input' placeholder='Записать идею / задачу...'><button class='btn btn-primary btn-xs' onclick='addV5Todo()'>+</button></div>" + tdList + "</div></div>";
+        inspectV5DbTable();
+    }
+}
 async function inspectV5DbTable() {
-    const tbl = document.getElementById("sl-db-tbl").value;
-    const box = document.getElementById("sl-db-view");
-    const res = await apiJson("/api/v5/slesarka/db/" + tbl);
+    const tblEl = document.getElementById("sl-db-tbl"), box = document.getElementById("sl-db-view");
+    if (!tblEl || !box) return;
+    const tbl = tblEl.value, res = await apiJson("/api/v5/slesarka/db/" + tbl);
     const rows = res.rows || new Array();
     if (!rows.length) { box.innerHTML = "<span class='hint-lbl'>Таблица пуста</span>"; return; }
     const cols = Object.keys(rows[0]).slice(0, 9);
-    box.innerHTML = "<table class='sr-table'><thead><tr>" + cols.map(c => "<th>" + c + "</th>").join("") + "</tr></thead><tbody>" + rows.map(r => "<tr>" + cols.map(c => "<td>" + String(r[c] ?? "") + "</td>").join("") + "</tr>").join("") + "</tbody></table>";
+    box.innerHTML = "<table class='sr-table'><thead><tr>" + cols.map(c => "<th>" + c + "</th>").join("") + "</tr></thead><tbody>" + rows.map(r => "<tr>" + cols.map(c => "<td ondblclick=\"editDbCellInline('" + tbl + "'," + (r.id || 0) + ",'" + c + "',this)\" title='Двойной клик для правки'>" + String(r[c] ?? "") + "</td>").join("") + "</tr>").join("") + "</tbody></table>";
 }
-
+async function editDbCellInline(tbl, rowId, col, td) {
+    if (!rowId || col === "id") return;
+    const nv = prompt("Редактирование " + tbl + "." + col + " (ID " + rowId + "):", td.textContent);
+    if (nv === null) return;
+    await apiJson("/api/v5/slesarka/db/" + tbl + "/" + rowId, { method: "PATCH", body: JSON.stringify({ col: col, val: nv }) });
+    td.textContent = nv;
+}
+async function restoreV5Backup(name) {
+    if (!confirm("Восстановить БД из снимка " + name + "?")) return;
+    await apiJson("/api/v5/slesarka/backups/restore", { method: "POST", body: JSON.stringify({ name: name }) });
+    alert("База данных восстановлена из " + name + "!");
+}
+async function addV5Todo() {
+    const inp = document.getElementById("sl-todo-inp");
+    if (!inp || !inp.value.trim()) return;
+    await apiJson("/api/v5/slesarka/todo", { method: "POST", body: JSON.stringify({ text: inp.value.trim() }) });
+    openV5SlesarkaModal("db");
+}
+function buildMiniEfirHtml() {
+    return "<div class='slesarka-mini-efir' id='sl-miniefir-box'><div id='sl-miniefir-hdr' style='background:#1e293b;padding:5px 8px;font-size:11px;font-weight:700;display:flex;justify-content:space-between;cursor:move;'><span>📺 Слесарка-ЭФИР (тяните шапку)</span><div><button class='btn btn-secondary btn-xs' onclick='toggleMiniEfirShade()' title='Свернуть/Развернуть'>—</button></div></div><div id='sl-miniefir-body' style='padding:8px;font-size:11px;overflow-y:auto;flex:1;'></div></div>";
+}
+function toggleMiniEfirShade() {
+    const box = document.getElementById("sl-miniefir-box"), bd = document.getElementById("sl-miniefir-body");
+    if (!box) return;
+    if (box.classList.contains("hidden")) { box.classList.remove("hidden"); return; }
+    const shaded = bd && bd.style.display === "none";
+    if (bd) bd.style.display = shaded ? "block" : "none";
+    box.style.height = shaded ? "200px" : "30px";
+}
+function initDraggableMiniEfir() {
+    const box = document.getElementById("sl-miniefir-box"), hdr = document.getElementById("sl-miniefir-hdr");
+    if (!box || !hdr || hdr.dataset.bound) return;
+    hdr.dataset.bound = "1";
+    let drag = false, ox = 0, oy = 0;
+    hdr.onmousedown = function (e) { drag = true; const r = box.getBoundingClientRect(); ox = e.clientX - r.left; oy = e.clientY - r.top; e.preventDefault(); };
+    window.addEventListener("mousemove", function (e) { if (!drag) return; box.style.left = Math.max(0, e.clientX - ox) + "px"; box.style.top = Math.max(0, e.clientY - oy) + "px"; box.style.right = "auto"; box.style.bottom = "auto"; });
+    window.addEventListener("mouseup", function () { drag = false; });
+}
 function showIncidentOnMainMap(sailA, sailB) {
     switchV5MainSection("efir");
+    rulerLayer.clearLayers();
     const boats = Object.values((lastState && lastState.boats) || {});
     const bA = boats.find(b => (b.sail_number || "").toUpperCase() === sailA);
     const bB = boats.find(b => (b.sail_number || "").toUpperCase() === sailB);
+    const drawSide = function (b, col, roleLbl) {
+        if (!b || !b.telemetry || !b.telemetry.lat) return;
+        const tr = (boatTrails[b.client_id] || new Array()).slice(-35);
+        if (tr.length > 1) L.polyline(tr, { color: col, weight: 4.5, opacity: 0.9 }).addTo(rulerLayer);
+        L.circleMarker([b.telemetry.lat, b.telemetry.lon], { radius: 16, color: col, weight: 3, fillOpacity: 0.25 }).bindTooltip(roleLbl + ": " + b.sail_number, { permanent: true }).addTo(rulerLayer);
+    };
+    drawSide(bA, "#3b82f6", "Истец");
+    drawSide(bB, "#facc15", "Ответчик");
+    let detail = sailA + " vs " + sailB;
+    if (bA && bB && bA.telemetry && bB.telemetry) {
+        const dM = haversineM(bA.telemetry.lat, bA.telemetry.lon, bB.telemetry.lat, bB.telemetry.lon);
+        const loa = BOAT_LOA_MAP[bA.boat_class] || 2.31;
+        L.circle([bB.telemetry.lat, bB.telemetry.lon], { radius: 3 * loa, color: "#ef4444", weight: 2, dashArray: "4,4", fillOpacity: 0.08 }).addTo(rulerLayer);
+        detail += " · Дист: " + dM.toFixed(1) + " м (" + (dM / loa).toFixed(1) + " LOA)";
+    }
     const target = bA || bB;
     if (target && target.telemetry && target.telemetry.lat) {
-        map.setView([target.telemetry.lat, target.telemetry.lon], 17);
-        pushBroadcastCard("ПК · РАЗБОР ТРЕКА", "Фокус на инциденте: " + sailA + " vs " + sailB, "penalty");
+        map.setView([target.telemetry.lat, target.telemetry.lon], 18);
+        pushBroadcastCard("ПК · РЕКОНСТРУКЦИЯ ТРЕКА", detail, "penalty");
     }
 }
 function printPkCaseForm(idx) {
@@ -784,3 +879,92 @@ function printPkSummaryReport() {
     doc.body.appendChild(sign);
     w.print();
 }
+
+let hudDragEnabled = false;
+function toggleHudDragMode() {
+    hudDragEnabled = !hudDragEnabled;
+    const btn = document.getElementById("sl-drag-hud-btn");
+    if (btn) btn.textContent = hudDragEnabled ? "✔ Готово (Зафиксировать плашки)" : "✋ Включить перетаскивание плашек в Эфире";
+    if (hudDragEnabled) switchV5MainSection("efir");
+    applySavedHudPositions();
+}
+function toggleUiWidget(sel, show) {
+    document.querySelectorAll(sel).forEach(el => { el.style.display = show ? "" : "none"; });
+}
+function resetHudPositions() {
+    localStorage.removeItem("parus_hud_pos");
+    location.reload();
+}
+function applySavedHudPositions() {
+    const saved = JSON.parse(localStorage.getItem("parus_hud_pos") || "{}");
+    [".sailgp-hud-top", "#cam-3d-badge", "#broadcast-cards"].forEach(sel => {
+        const el = document.querySelector(sel);
+        if (!el) return;
+        if (saved[sel]) {
+            el.style.left = saved[sel].left;
+            el.style.top = saved[sel].top;
+            el.style.right = "auto";
+            el.style.bottom = "auto";
+        }
+        el.style.outline = hudDragEnabled ? "2px dashed #facc15" : "";
+        el.style.cursor = hudDragEnabled ? "move" : "";
+        if (!el.dataset.dragBound) {
+            el.dataset.dragBound = "1";
+            let dragging = false, ox = 0, oy = 0;
+            el.addEventListener("mousedown", function (e) {
+                if (!hudDragEnabled) return;
+                dragging = true;
+                const r = el.getBoundingClientRect();
+                ox = e.clientX - r.left;
+                oy = e.clientY - r.top;
+                e.preventDefault();
+            });
+            window.addEventListener("mousemove", function (e) {
+                if (!dragging) return;
+                el.style.left = Math.max(0, e.clientX - ox) + "px";
+                el.style.top = Math.max(0, e.clientY - oy) + "px";
+                el.style.right = "auto";
+                el.style.bottom = "auto";
+            });
+            window.addEventListener("mouseup", function () {
+                if (!dragging) return;
+                dragging = false;
+                const cur = JSON.parse(localStorage.getItem("parus_hud_pos") || "{}");
+                cur[sel] = { left: el.style.left, top: el.style.top };
+                localStorage.setItem("parus_hud_pos", JSON.stringify(cur));
+            });
+        }
+    });
+}
+setTimeout(applySavedHudPositions, 900);
+
+const _alertCooldown = {};
+async function runSmartJudgeWatchdog() {
+    if (!lastState || !lastState.boats) return;
+    if (!window._v5AlertRules || !window._v5AlertRules.length) {
+        const res = await apiJson("/api/v5/slesarka/alerts").catch(() => ({ rules: new Array() }));
+        window._v5AlertRules = res.rules || new Array();
+    }
+    const rm = {};
+    (window._v5AlertRules || new Array()).forEach(r => { rm[r.code] = r; });
+    const alerts = evalSmartRegattaAlerts(rm);
+    const now = Date.now();
+    alerts.forEach(msg => {
+        if (!_alertCooldown[msg] || (now - _alertCooldown[msg]) > 35000) {
+            _alertCooldown[msg] = now;
+            pushBroadcastCard("🧠 СУДЕЙСКИЙ СОВЕТНИК", msg, "penalty");
+        }
+    });
+    const stBox = document.getElementById("sl-sensors-table");
+    if (stBox) {
+        const boats = Object.values(lastState.boats || {});
+        stBox.innerHTML = boats.length
+            ? "<table class='sr-table'><thead><tr><th>Парус</th><th>Класс</th><th>Рулевой</th><th>Скор.</th><th>Курс</th><th>Крен</th><th>АКБ</th><th>Статус</th></tr></thead><tbody>" +
+              boats.map(b => {
+                  const t = b.telemetry || {};
+                  return "<tr><td><b>" + b.sail_number + "</b></td><td>" + b.boat_class + "</td><td>" + (b.helm_name || "-") + "</td><td>" + ((t.sog || 0) * 1.852).toFixed(1) + " км/ч</td><td>" + Math.round(t.cog || 0) + "°</td><td>" + Math.round(t.heel || 0) + "°</td><td>" + (b.battery || 100) + "%</td><td>" + (b.auto_ocs_flag || "OK") + "</td></tr>";
+              }).join("") + "</tbody></table>"
+            : "<span class='hint-lbl'>Активных устройств на воде нет.</span>";
+    }
+}
+setInterval(runSmartJudgeWatchdog, 3000);
