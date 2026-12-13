@@ -312,7 +312,7 @@ List<Widget> _buildStartJudgePanel(TelemetryService s) {
     final ocsBoats = s.allBoats.values.where((b) => (b['auto_ocs_flag'] ?? '').toString().isNotEmpty).toList();
     Future<void> logSig(String flg, String snd) async {
       try {
-        await http.post(s.buildHttpUri('/api/v5/gk/signals/1'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'race_num': s.raceNumber, 'flag_code': flg, 'sound_info': snd, 'wind_info': '${s.targetWindDirDeg.round()}° / ${s.targetWindSpeedKts.toStringAsFixed(1)} уз'}));
+        await http.post(s.buildHttpUri('/api/v5/gk/signals/1'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'race_num': s.raceNumber, 'flag_code': flg, 'sound_info': snd, 'wind_info': 'TWD ${s.targetWindDirDeg.round()}°'}));
       } catch (_) {}
     }
     return [
