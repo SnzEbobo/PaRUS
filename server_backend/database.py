@@ -336,7 +336,8 @@ def init_db() -> None:
         c.executemany("INSERT INTO system_settings VALUES (?, ?, ?, ?)", s_defs)
     c.execute("CREATE TABLE IF NOT EXISTS admin_todo (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, status TEXT DEFAULT 'OPEN', created_at TEXT DEFAULT '')")
     if not c.execute("SELECT id FROM admin_todo LIMIT 1").fetchone():
-        c.execute("INSERT INTO admin_todo (text, status, created_at) VALUES ('Аппаратный PiP-поток видеоповерхности для окна Слесарка-ЭФИР', 'OPEN', '2026-12-13')")
+                c.execute("INSERT INTO admin_todo (text, status, created_at) VALUES ('Аппаратный PiP-поток видеоповерхности для окна Слесарка-ЭФИР', 'OPEN', '2026-12-13')")
+    c.execute("CREATE TABLE IF NOT EXISTS signal_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, regatta_id INTEGER NOT NULL, race_num INTEGER DEFAULT 1, flag_code TEXT NOT NULL, sound_info TEXT DEFAULT '', wind_info TEXT DEFAULT '', coords TEXT DEFAULT '', created_at TEXT DEFAULT '')")
     conn.commit()
     get_or_rotate_daily_pins(conn, force_new=False)
     conn.close()

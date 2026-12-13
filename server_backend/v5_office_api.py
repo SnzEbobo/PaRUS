@@ -301,3 +301,40 @@ async def v5_restore_backup(payload: dict):
     if not fn or not os.path.exists(bpath): raise HTTPException(status_code=404, detail="Бэкап не найден")
     shutil.copy2(bpath, dpath)
     return {"status": "ok"}
+
+@router.get("/gk/signals/{regatta_id}")
+async def v5_get_signals(regatta_id: int):
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM signal_logs WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
+    conn.close()
+    return {"signals": rows}
+@router.post("/gk/signals/{regatta_id}")
+async def v5_add_signal(regatta_id: int, payload: dict):
+    conn = get_db()
+    conn.execute("INSERT INTO signal_logs (regatta_id, race_num, flag_code, sound_info, wind_info, coords, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", (regatta_id, int(payload.get("race_num") or 1), str(payload.get("flag_code") or "AP"), str(payload.get("sound_info") or "1 звук"), str(payload.get("wind_info") or ""), str(payload.get("coords") or ""), datetime.now().strftime("%H:%M:%S")))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.post("/measurer/sync_entry/{regatta_id}")
+async def v5_sync_measurer_entry(regatta_id: int, payload: dict):
+    sail = str(payload.get("sail_number") or "").strip().upper()
+    ok = 1 if str(payload.get("status") or "PASSED") == "PASSED" else 0
+    note = str(payload.get("notes") or "")
+    conn = get_db()
+    conn.execute("UPDATE entries SET measured_ok = ?, measurement_notes = ? WHERE regatta_id = ? AND UPPER(sail_number) = ?", (ok, note, regatta_id, sail))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.get("/shore/board/{regatta_id}")
+async def v5_shore_board(regatta_id: int):
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT id, sail_number, helm_name, shore_state, measured_ok FROM entries WHERE regatta_id = ? ORDER BY sail_number ASC", (regatta_id,)).fetchall()]
+    conn.close()
+    return {"entries": rows}
+@router.post("/shore/state/{regatta_id}")
+async def v5_set_shore_state(regatta_id: int, payload: dict):
+    st = str(payload.get("shore_state") or "ASHORE")
+    eid = int(payload.get("entry_id") or 0)
+    conn = get_db()
+    if eid > 0: conn.execute("UPDATE entries SET shore_state = ? WHERE id = ?", (st, eid))
+    else: conn.execute("UPDATE entries SET shore_state = ? WHERE regatta_id = ?", (st, regatta_id))
+    conn.commit(); conn.close()
+    return {"status": "ok"}

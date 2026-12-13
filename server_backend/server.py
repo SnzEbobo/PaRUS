@@ -283,6 +283,10 @@ async def serve_css():
 async def serve_coach_js():
     return FileResponse(os.path.join(BASE_DIR, "coach_analytics.js"))
 
+@app.get("/v5_su_panel.js")
+async def serve_v5_su():
+    return FileResponse(os.path.join(BASE_DIR, "v5_su_panel.js"))
+
 @app.get("/v5_workspace.js")
 async def serve_v5_js():
     return FileResponse(os.path.join(BASE_DIR, "v5_workspace.js"))

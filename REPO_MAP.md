@@ -1,7 +1,7 @@
 <!-- Aider Studio repo map — auto-generated. Do not edit by hand. -->
 # Repository Map
 
-_150 files indexed · 0 summarized. Summaries, outlines (with line numbers) and metadata only — NOT file contents. To work on a file's actual code, `/read` or `/add` it by the path shown._
+_151 files indexed · 0 summarized. Summaries, outlines (with line numbers) and metadata only — NOT file contents. To work on a file's actual code, `/read` or `/add` it by the path shown._
 
 ## .github/workflows/build.yml
 - name: Build PaRUS APK
@@ -503,7 +503,7 @@ _150 files indexed · 0 summarized. Summaries, outlines (with line numbers) and 
 - def enqueue_sync(conn: sqlite3.Connection, table_name: str, record_uuid: str, op: str, payload: dict) -> None:  ·L100
 - def _ensure_column(conn: sqlite3.Connection, table: str, col_def: str) -> None:  ·L107
 - def init_db() -> None:  ·L114
-- def get_boat_classes() -> dict:  ·L345
+- def get_boat_classes() -> dict:  ·L346
 
 ## server_backend/fix_step1.py
 - def now_ms() -> int:  ·L35
@@ -624,6 +624,18 @@ _150 files indexed · 0 summarized. Summaries, outlines (with line numbers) and 
 - async def v5_regen_regatta_pins(regatta_id: int):  ·L134
 - async def v5_get_notices(regatta_id: int):  ·L143
 - async def v5_add_notice(regatta_id: int, payload: dict):  ·L150
+
+## server_backend/v5_su_panel.js
+- async function runStartProc(sec) {  ·L1
+- const flg = (document.getElementById("st-flag-sel") && document.getElementById("st-flag-sel").value) || "P";  ·L2
+- async function logAndSendSignal(flg, snd, cmd) {  ·L6
+- const rc = (lastState && lastState.race) || {};  ·L8
+- const wInfo = Math.round(rc.wind_dir_deg || 180) + "° / " + (rc.wind_speed_kts || 8.5) + " уз";  ·L9
+- function exonerateStartOcs(idx) {  ·L12
+- const sub = document.getElementById("v5-judge-subbody");  ·L14
+- const _origRenderSpecialist = renderSpecialistJudgeTab;  ·L17
+- const offData = await apiJson("/api/regattas/" + activeRegattaId + "/office_full").catch(() => ({ races: new Array() }));  ·L20
+- const raceOpts = (offData.races || new Array()).map(r => "<option value='" + r.id + "'>" + r.name + "</option>").join("") || "<option value='1'>Гонка 1</option>";  ·L21
 
 ## server_backend/v5_workspace.js
 - function initRulerByDoubleRightClick() {  ·L4

@@ -309,48 +309,76 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
 ];
 }
 List<Widget> _buildStartJudgePanel(TelemetryService s) {
-return [
-const Text('Стартовая процедура (ППГ Пр. 26 и Пр. 30)', style: TextStyle(fontWeight: FontWeight.bold)),
-const SizedBox(height: 8),
-Wrap(
-spacing: 6,
-children: ['P', 'I', 'Z', 'U', 'BLACK'].map((f) {
-return ChoiceChip(
-label: Text('Флаг $f'),
-selected: s.prepFlag == f,
-onSelected: (_) => setState(() => s.prepFlag = f),
-);
-}).toList(),
-),
-const SizedBox(height: 12),
-Row(
-children: [
-Expanded(
-child: ElevatedButton(
-style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700, padding: const EdgeInsets.symmetric(vertical: 16)),
-onPressed: () => s.sendRaceCommand('START_TIMER', {'seconds': 300, 'prep_flag': s.prepFlag}),
-child: const Text('СТАРТ 5 МИН', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-),
-),
-const SizedBox(width: 8),
-Expanded(
-child: ElevatedButton(
-style: ElevatedButton.styleFrom(backgroundColor: Colors.blue.shade700, padding: const EdgeInsets.symmetric(vertical: 16)),
-onPressed: () => s.sendRaceCommand('START_TIMER', {'seconds': 180, 'prep_flag': s.prepFlag}),
-child: const Text('СТАРТ 3 МИН', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-),
-),
-],
-),
-const SizedBox(height: 8),
-ElevatedButton(
-style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700),
-onPressed: () => s.sendRaceCommand('GENERAL_RECALL'),
-child: const Text('ОБЩИЙ ОТЗЫВ (Первый заменитель)'),
-),
-];
-}
-List<Widget> _buildFinishJudgePanel() {
+    final ocsBoats = s.allBoats.values.where((b) => (b['auto_ocs_flag'] ?? '').toString().isNotEmpty).toList();
+    Future<void> logSig(String flg, String snd) async {
+      try {
+        await http.post(s.buildHttpUri('/api/v5/gk/signals/1'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'race_num': s.raceNumber, 'flag_code': flg, 'sound_info': snd, 'wind_info': '${s.targetWindDirDeg.round()}° / ${s.targetWindSpeedKts.toStringAsFixed(1)} уз'}));
+      } catch (_) {}
+    }
+    return [
+      const Text('Стартовая процедура (ППГ Пр. 26, 29, 30)', style: TextStyle(fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 6,
+        children: ['P', 'I', 'Z', 'U', 'BLACK'].map((f) {
+          return ChoiceChip(label: Text('Флаг $f'), selected: s.prepFlag == f, onSelected: (_) => setState(() => s.prepFlag = f));
+        }).toList(),
+      ),
+      const SizedBox(height: 10),
+      Row(
+        children: [
+          Expanded(
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700, padding: const EdgeInsets.symmetric(vertical: 14)),
+              onPressed: () { s.sendRaceCommand('START_TIMER', {'seconds': 300, 'prep_flag': s.prepFlag}); logSig('Предупр. + ${s.prepFlag}', 'Старт 5 мин'); },
+              child: const Text('СТАРТ 5 МИН', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.blue.shade700, padding: const EdgeInsets.symmetric(vertical: 14)),
+              onPressed: () { s.sendRaceCommand('START_TIMER', {'seconds': 180, 'prep_flag': s.prepFlag}); logSig('Предупр. + ${s.prepFlag}', 'Старт 3 мин'); },
+              child: const Text('СТАРТ 3 МИН', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          Expanded(
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.amber.shade800),
+              onPressed: () { s.sendRaceCommand('INDIVIDUAL_RECALL'); logSig('Флаг X', '1 звук · Индив. отзыв'); },
+              child: const Text('Флаг X (Отзыв)'),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700),
+              onPressed: () { s.sendRaceCommand('GENERAL_RECALL'); logSig('1-й заменитель', '2 звука · Общий отзыв'); },
+              child: const Text('ОБЩИЙ ОТЗЫВ'),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      ElevatedButton(
+        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0284C7)),
+        onPressed: () async {
+          final rows = List.generate(ocsBoats.length, (i) => {'row_order': i + 1, 'sail_number': ocsBoats[i]['sail_number'], 'penalty_code': ocsBoats[i]['auto_ocs_flag'], 'note': 'Старт. судно'});
+          try {
+            await http.post(s.buildHttpUri('/api/races/1/protocols'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'protocol_type': 'START', 'rows': rows}));
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Протокол №2 (${rows.length} наруш.) передан Секретарю!')));
+          } catch (_) {}
+        },
+        child: Text('Передать Протокол №2 Секретарю (OCS: ${ocsBoats.length})'),
+      ),
+    ];
+  }
+  List<Widget> _buildFinishJudgePanel() {
 return [
 const Text('Финишный протокол и Офлайн-диктофон', style: TextStyle(fontWeight: FontWeight.bold)),
 const SizedBox(height: 8),
@@ -482,7 +510,7 @@ children: [
 Expanded(
 child: ElevatedButton(
 style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700),
-onPressed: () => s.sendJudgeLog({'sail_number': _sailCtrl.text, 'measured_ok': true, 'notes': _noteCtrl.text}),
+onPressed: () async { final sail = _sailCtrl.text.trim().toUpperCase(); await s.sendJudgeLog({'sail_number': sail, 'measured_ok': true, 'notes': _noteCtrl.text}); try { await http.post(s.buildHttpUri('/api/v5/measurer/sync_entry/1'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'sail_number': sail, 'status': 'PASSED', 'notes': _noteCtrl.text})); } catch (_) {} },
 child: const Text('Обмер пройден (ОК)'),
 ),
 ),
@@ -519,7 +547,7 @@ children: [
 Expanded(
 child: ElevatedButton(
 style: ElevatedButton.styleFrom(backgroundColor: Colors.blue.shade700),
-onPressed: () => s.sendJudgeLog({'sail_number': _sailCtrl.text, 'shore_state': 'ON_WATER'}),
+onPressed: () async { await s.sendJudgeLog({'sail_number': _sailCtrl.text, 'shore_state': 'ON_WATER'}); try { await http.post(s.buildHttpUri('/api/v5/shore/state/1'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'shore_state': 'ON_WATER'})); } catch (_) {} },
 child: const Text('Вышел на воду'),
 ),
 ),
