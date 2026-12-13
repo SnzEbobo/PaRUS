@@ -385,7 +385,7 @@ _150 files indexed · 0 summarized. Summaries, outlines (with line numbers) and 
 - import 'dart:convert';
 
 ## mobile_flutter/lib/ui/racer_screen.dart
-- import 'dart:async';
+- import 'dart:convert';
 
 ## mobile_flutter/lib/ui/racer_screen.dart.bak
 - import 'dart:async';
@@ -503,7 +503,7 @@ _150 files indexed · 0 summarized. Summaries, outlines (with line numbers) and 
 - def enqueue_sync(conn: sqlite3.Connection, table_name: str, record_uuid: str, op: str, payload: dict) -> None:  ·L100
 - def _ensure_column(conn: sqlite3.Connection, table: str, col_def: str) -> None:  ·L107
 - def init_db() -> None:  ·L114
-- def get_boat_classes() -> dict:  ·L324
+- def get_boat_classes() -> dict:  ·L331
 
 ## server_backend/fix_step1.py
 - def now_ms() -> int:  ·L35

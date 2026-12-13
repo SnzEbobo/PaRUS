@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -328,9 +330,12 @@ class _RacerScreenState extends State<RacerScreen> {
                     Expanded(
                       child: ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFB91C1C), padding: const EdgeInsets.symmetric(vertical: 14)),
-                        onPressed: () {
+                        onPressed: () async {
                           s.sendJudgeLog({'sail_number': s.sailNumber, 'event': 'PROTEST_INTENT', 'lat': s.lat, 'lon': s.lon, 'note': 'Заявление о протесте с воды'});
-                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Метка ПРОТЕСТА отправлена в ГК')));
+                          try {
+                            await http.post(s.buildHttpUri('/api/v5/pk/protests/1'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'race_name': 'Гонка ${s.raceNumber}', 'case_type': 'Протест яхты', 'protestor_sail': s.sailNumber, 'protestee_sail': 'УТОЧНИТЬ', 'hail_info': 'Окрик с воды (GPS ${s.lat.toStringAsFixed(5)}, ${s.lon.toStringAsFixed(5)})', 'rule_cited': 'ППГ', 'incident_desc': 'GPS-метка поставлена гонщиком на воде', 'decision': 'Подан с воды (Ожидает заполнения)'}));
+                          } catch (_) {}
+                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('GPS-метка ПРОТЕСТА отправлена в Протестовый комитет!')));
                         },
                         icon: const Icon(Icons.flag),
                         label: const Text('ПРОТЕСТ', style: TextStyle(fontWeight: FontWeight.bold)),

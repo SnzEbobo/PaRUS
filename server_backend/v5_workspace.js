@@ -362,32 +362,51 @@ async function renderChiefJudgeTab(box) {
 
 async function renderSpecialistJudgeTab(box, roleKey) {
     if (roleKey === "protest") {
-        const pData = await apiJson("/api/regattas/" + activeRegattaId + "/protests");
+        const pkData = await apiJson("/api/v5/pk/full/" + activeRegattaId);
         const offData = await apiJson("/api/regattas/" + activeRegattaId + "/office_full").catch(() => ({ races: new Array() }));
-        const raceOpts = (offData.races || new Array()).map(r => "<option value='" + r.id + "'>" + r.name + "</option>").join("") || "<option value='1'>Гонка 1</option>";
-        const pList = (pData.protests || new Array()).map(p => "<div style='padding:6px;border-bottom:1px solid #1e293b;font-size:12px;display:flex;justify-content:space-between;'><span><b>" + p.protestor_sail + "</b> vs <b>" + p.protestee_sail + "</b> · " + p.rule_cited + "</span><b style='color:#fde047;'>" + p.decision + "</b></div>").join("");
-        box.innerHTML = "<div class='panel-section'><h3>⚖️ Протестовый комитет (ПК) · Регата #" + activeRegattaId + "</h3>" +
-            "<div class='row-inline' style='margin-bottom:8px;flex-wrap:wrap;gap:6px;'>" +
-            "<select id='pk-race' class='dark-input' style='width:110px;'>" + raceOpts + "</select>" +
-            "<input id='pk-inc' class='dark-input' style='width:105px;' placeholder='Истец (RUS 101)'>" +
-            "<input id='pk-resp' class='dark-input' style='width:105px;' placeholder='Ответчик'>" +
-            "<select id='pk-rule' class='dark-input' style='width:165px;' onchange='drawPkDiagram(this.value)'><option value='Пр. 10'>Пр. 10 (Встреч. галсы)</option><option value='Пр. 11'>Пр. 11 (Один галс)</option><option value='Пр. 13'>Пр. 13 (Оверштаг)</option><option value='Пр. 18'>Пр. 18 (Зона 3 LOA)</option><option value='Пр. 31'>Пр. 31 (Касание знака)</option><option value='Пр. 42'>Пр. 42 (Движение)</option></select>" +
-            "<select id='pk-dec' class='dark-input' style='width:155px;'><option value='DSQ'>Удовлетворён (DSQ)</option><option value='RDG'>Исправлен (RDG)</option><option value='DPI'>Штраф ПК (DPI)</option><option value='DISMISSED'>Отклонён (Без штрафа)</option></select>" +
-            "<button class='btn btn-danger btn-sm' id='pk-save-btn'>⚖️ Вынести решение в протокол</button></div>" +
-            "<div style='display:grid;grid-template-columns:220px 1fr;gap:10px;margin-bottom:8px;'>" +
-            "<div id='pk-svg-box' style='background:#090d16;border:1px solid #334155;border-radius:6px;padding:4px;text-align:center;'></div>" +
-            "<div class='rrs-box' style='font-size:11px;line-height:1.45;'><b>Справочник случаев ИСАФ / ВФПС:</b><br>• <b>Пр. 10:</b> Левый галс (красный) уступает правому (жёлтый).<br>• <b>Пр. 18:</b> В зоне 3 LOA внешняя яхта даёт место внутренней (не действует на стартовых знаках).<br>• При выборе <b>DSQ / RDG / DPI</b> код автоматически вносится в Протокол №4 выбранной гонки!</div></div>" + pList + "</div>";
+        const raceOpts = (offData.races || new Array()).map(r => "<option value='" + r.id + "|" + r.name + "'>" + r.name + "</option>").join("") || "<option value='1|Гонка 1'>Гонка 1</option>";
+        window._pkCases = pkData.protests || new Array();
+        const pList = window._pkCases.map((p, i) => "<tr><td><b>#" + p.id + "</b><br><span class='hint-lbl'>" + (p.submitted_at || "") + "</span></td><td>" + (p.race_name || "Гонка 1") + "<br><span class='hint-lbl'>" + (p.case_type || "Протест") + "</span></td><td><b>" + p.protestor_sail + "</b> vs <b>" + p.protestee_sail + "</b><br><span class='hint-lbl'>" + (p.hail_info || "") + "</span></td><td>" + p.rule_cited + "</td><td>" + (p.hearing_time || "-") + "</td><td><b style='color:#fde047;'>" + p.decision + "</b></td><td><button class='btn btn-secondary btn-xs' onclick='printPkCaseForm(" + i + ")'>🖨 Бланк</button> <button class='btn btn-primary btn-xs' onclick=\"showIncidentOnMainMap('" + p.protestor_sail + "','" + p.protestee_sail + "')\">🗺 Трек</button></td></tr>").join("");
+        const r42List = (pkData.rule42 || new Array()).map(r => "<div style='padding:4px 0;border-bottom:1px solid #1e293b;font-size:11px;'><b>" + r.sail_number + "</b> (" + r.race_name + ") · <span style='color:#facc15;'>" + r.action_taken + "</span> · <span class='hint-lbl'>" + r.created_at + "</span></div>").join("");
+        box.innerHTML = "<div style='display:grid;grid-template-columns:1.55fr 1fr;gap:12px;'>" +
+            "<div class='panel-section'><div class='section-header'><h3>⚖️ Протестовый комитет (ППГ Ч.5 / Прил. M)</h3><div class='row-inline'><input id='pk-dl-inp' class='dark-input' style='width:95px;' value='" + (pkData.deadline || "17:00") + "' placeholder='17:00'><button class='btn btn-warning btn-xs' id='pk-dl-btn'>⏱ Протест. время (Пр.61.3)</button><button class='btn btn-secondary btn-xs' onclick='printPkSummaryReport()'>📄 Отчёт ПК ВФПС</button></div></div>" +
+            "<div class='row-inline' style='margin-bottom:6px;flex-wrap:wrap;gap:5px;'>" +
+            "<select id='pk-race' class='dark-input' style='width:105px;'>" + raceOpts + "</select>" +
+            "<select id='pk-ctype' class='dark-input' style='width:145px;'><option>Протест яхты</option><option>Протест ГК</option><option>Протест ПК / МК</option><option>Требование RDG</option><option>Возобновление Пр.66</option></select>" +
+            "<input id='pk-inc' class='dark-input' style='width:95px;' placeholder='Истец'>" +
+            "<input id='pk-resp' class='dark-input' style='width:95px;' placeholder='Ответчик'>" +
+            "<select id='pk-hail' class='dark-input' style='width:155px;'><option>Окрик + Красный флаг</option><option>Окрик (яхта < 6 м)</option><option>Сразу после финиша</option><option>Не требовалось</option></select></div>" +
+            "<div class='row-inline' style='margin-bottom:6px;flex-wrap:wrap;gap:5px;'>" +
+            "<select id='pk-rule' class='dark-input' style='width:155px;' onchange='drawPkDiagram(this.value)'><option value='Пр. 10'>Пр. 10 (Встреч. галсы)</option><option value='Пр. 11'>Пр. 11 (Один галс)</option><option value='Пр. 13'>Пр. 13 (Оверштаг)</option><option value='Пр. 14'>Пр. 14 (Контакт)</option><option value='Пр. 18'>Пр. 18 (Зона 3 LOA)</option><option value='Пр. 31'>Пр. 31 (Касание знака)</option><option value='Пр. 42'>Пр. 42 (Движение)</option><option value='Пр. 62'>Пр. 62 (RDG)</option></select>" +
+            "<input id='pk-wit' class='dark-input' style='width:120px;' placeholder='Свидетели'>" +
+            "<input id='pk-htime' class='dark-input' style='width:95px;' placeholder='Слуш. 16:30'>" +
+            "<select id='pk-dec' class='dark-input' style='width:150px;'><option value='DSQ'>Удовлетворён (DSQ)</option><option value='RDG(a)'>Исправлен RDG(a)</option><option value='RDG(b)'>Исправлен RDG(b)</option><option value='DPI'>Штраф ПК (DPI)</option><option value='DNE'>Неискл. DNE (Пр.2/69)</option><option value='DISMISSED'>Отклонён</option></select>" +
+            "<button class='btn btn-danger btn-sm' id='pk-save-btn'>⚖️ Решение в протокол</button></div>" +
+            "<div style='display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;'><textarea id='pk-desc' class='dark-input' rows='2' placeholder='Описание инцидента...'></textarea><textarea id='pk-facts' class='dark-input' rows='2' placeholder='Установленные факты ПК (курсы, связанность, LOA)...'></textarea></div>" +
+            "<div style='overflow-x:auto;max-height:240px;'><table class='sr-table'><thead><tr><th>№ / Время</th><th>Гонка / Тип</th><th>Стороны</th><th>Правило</th><th>Слушание</th><th>Вердикт</th><th>Действия</th></tr></thead><tbody>" + pList + "</tbody></table></div></div>" +
+            "<div style='display:flex;flex-direction:column;gap:10px;'>" +
+            "<div class='panel-section'><h3>📐 Схема инцидента и Случаи ИСАФ</h3><div id='pk-svg-box' style='background:#090d16;border:1px solid #334155;border-radius:6px;padding:4px;text-align:center;margin-bottom:6px;'></div><div class='rrs-box' style='font-size:11px;line-height:1.4;'>• <b>Пр. 63.5:</b> Проверить окрик и красный флаг до заслушивания.<br>• <b>Пр. 18:</b> Не действует на стартовых знаках (преамбула Раздела C).<br>• Вердикты <b>DSQ / RDG / DPI / DNE</b> автоматически попадают в Протокол №4 Секретаря!</div></div>" +
+            "<div class='panel-section'><h3>🟨 Журнал Правила 42 (Приложение P · Жёлтые флаги)</h3><div class='row-inline' style='margin-bottom:6px;'><input id='r42-sail' class='dark-input' style='width:110px;' placeholder='Парус'><button class='btn btn-warning btn-xs' id='r42-add-btn'>🟨 Выдать жёлтый флаг</button></div><div style='max-height:150px;overflow-y:auto;'>" + (r42List || "<span class='hint-lbl'>Наказаний по Пр. 42 нет.</span>") + "</div></div></div></div>";
         drawPkDiagram("Пр. 10");
+        document.getElementById("pk-dl-btn").onclick = async function () {
+            await apiJson("/api/v5/pk/deadline/" + activeRegattaId, { method: "POST", body: JSON.stringify({ deadline: document.getElementById("pk-dl-inp").value }) });
+            alert("Протестовое время опубликовано на Доске объявлений!");
+        };
+        document.getElementById("r42-add-btn").onclick = async function () {
+            const s = document.getElementById("r42-sail").value.trim().toUpperCase();
+            if (!s) return;
+            const res = await apiJson("/api/v5/pk/rule42/" + activeRegattaId, { method: "POST", body: JSON.stringify({ sail_number: s, judge_name: v5AuthSession.user ? v5AuthSession.user.full_name : "Ампайр ПК" }) });
+            alert(s + " → " + res.action_taken);
+            renderSpecialistJudgeTab(box, "protest");
+        };
         document.getElementById("pk-save-btn").onclick = async function () {
-            const rid = Number(document.getElementById("pk-race").value || 1);
-            const inc = document.getElementById("pk-inc").value.trim().toUpperCase();
-            const resp = document.getElementById("pk-resp").value.trim().toUpperCase();
-            const rule = document.getElementById("pk-rule").value;
-            const dec = document.getElementById("pk-dec").value;
+            const [ridStr, rName] = (document.getElementById("pk-race").value || "1|Гонка 1").split("|");
+            const inc = document.getElementById("pk-inc").value.trim().toUpperCase(), resp = document.getElementById("pk-resp").value.trim().toUpperCase();
+            const rule = document.getElementById("pk-rule").value, dec = document.getElementById("pk-dec").value;
             if (!resp && !inc) return alert("Укажите номера парусов!");
-            await apiJson("/api/regattas/" + activeRegattaId + "/protests", { method: "POST", body: JSON.stringify({ protestor_sail: inc, protestee_sail: resp, rule_cited: rule, decision: dec }) });
+            await apiJson("/api/v5/pk/protests/" + activeRegattaId, { method: "POST", body: JSON.stringify({ race_name: rName, case_type: document.getElementById("pk-ctype").value, protestor_sail: inc, protestee_sail: resp, hail_info: document.getElementById("pk-hail").value, witnesses: document.getElementById("pk-wit").value, rule_cited: rule, incident_desc: document.getElementById("pk-desc").value, facts_found: document.getElementById("pk-facts").value, hearing_time: document.getElementById("pk-htime").value, decision: dec }) });
             if (dec !== "DISMISSED" && resp) {
-                await apiJson("/api/races/" + rid + "/protocols", { method: "POST", body: JSON.stringify({ protocol_type: "PROTEST", rows: new Array({ row_order: 1, sail_number: resp, penalty_code: dec, note: rule }) }) });
+                await apiJson("/api/races/" + Number(ridStr) + "/protocols", { method: "POST", body: JSON.stringify({ protocol_type: "PROTEST", rows: new Array({ row_order: 1, sail_number: resp, penalty_code: dec, note: rule }) }) });
             }
             renderSpecialistJudgeTab(box, "protest");
         };
@@ -709,4 +728,59 @@ async function inspectV5DbTable() {
     if (!rows.length) { box.innerHTML = "<span class='hint-lbl'>Таблица пуста</span>"; return; }
     const cols = Object.keys(rows[0]).slice(0, 9);
     box.innerHTML = "<table class='sr-table'><thead><tr>" + cols.map(c => "<th>" + c + "</th>").join("") + "</tr></thead><tbody>" + rows.map(r => "<tr>" + cols.map(c => "<td>" + String(r[c] ?? "") + "</td>").join("") + "</tr>").join("") + "</tbody></table>";
+}
+
+function showIncidentOnMainMap(sailA, sailB) {
+    switchV5MainSection("efir");
+    const boats = Object.values((lastState && lastState.boats) || {});
+    const bA = boats.find(b => (b.sail_number || "").toUpperCase() === sailA);
+    const bB = boats.find(b => (b.sail_number || "").toUpperCase() === sailB);
+    const target = bA || bB;
+    if (target && target.telemetry && target.telemetry.lat) {
+        map.setView([target.telemetry.lat, target.telemetry.lon], 17);
+        pushBroadcastCard("ПК · РАЗБОР ТРЕКА", "Фокус на инциденте: " + sailA + " vs " + sailB, "penalty");
+    }
+}
+function printPkCaseForm(idx) {
+    const p = (window._pkCases || new Array())[idx];
+    if (!p) return;
+    const w = window.open("", "_blank", "width=800,height=700");
+    const doc = w.document;
+    doc.body.style.cssText = "font-family:Times New Roman,serif;padding:28px;color:#000;";
+    const addLine = function (tag, txt, css) {
+        const el = doc.createElement(tag);
+        el.textContent = txt;
+        if (css) el.style.cssText = css;
+        doc.body.appendChild(el);
+    };
+    addLine("h3", "БЛАНК ПРОТЕСТА / РАССМОТРЕНИЯ №" + p.id + " (ППГ 2025–2028)", "text-align:center;border-bottom:2px solid #000;padding-bottom:6px;");
+    addLine("p", "Тип: " + (p.case_type || "Протест") + " | Гонка: " + p.race_name + " | Подан: " + (p.submitted_at || "-"));
+    addLine("p", "Истец: " + p.protestor_sail + " | Ответчик: " + p.protestee_sail + " | Информирование: " + (p.hail_info || "-"));
+    addLine("p", "Свидетели: " + (p.witnesses || "-") + " | Применённое правило: " + p.rule_cited);
+    addLine("div", "Описание инцидента: " + (p.incident_desc || "-"), "border:1px solid #333;padding:10px;margin:10px 0;");
+    addLine("div", "Установленные факты ПК: " + (p.facts_found || "-"), "border:1px solid #333;padding:10px;margin:10px 0;");
+    addLine("p", "РЕШЕНИЕ ПРОТЕСТОВОГО КОМИТЕТА: " + p.decision, "font-weight:bold;font-size:15px;");
+    addLine("p", "Председатель Протестового комитета ______________________ / " + (v5AuthSession.user ? v5AuthSession.user.full_name : "") + " /", "margin-top:30px;");
+    w.print();
+}
+function printPkSummaryReport() {
+    const list = window._pkCases || new Array();
+    const w = window.open("", "_blank", "width=820,height=650");
+    const doc = w.document;
+    doc.body.style.cssText = "font-family:Times New Roman,serif;padding:28px;color:#000;";
+    const h = doc.createElement("h3");
+    h.textContent = "ОТЧЁТ ПРЕДСЕДАТЕЛЯ ПРОТЕСТОВОГО КОМИТЕТА ВФПС (Рассмотрено дел: " + list.length + ")";
+    h.style.cssText = "text-align:center;border-bottom:2px solid #000;padding-bottom:6px;";
+    doc.body.appendChild(h);
+    list.forEach(p => {
+        const row = doc.createElement("p");
+        row.textContent = "Дело #" + p.id + " | " + p.race_name + " | " + p.protestor_sail + " vs " + p.protestee_sail + " | " + p.rule_cited + " -> " + p.decision;
+        row.style.borderBottom = "1px solid #ccc";
+        doc.body.appendChild(row);
+    });
+    const sign = doc.createElement("p");
+    sign.textContent = "Председатель ПК ______________________";
+    sign.style.marginTop = "30px";
+    doc.body.appendChild(sign);
+    w.print();
 }

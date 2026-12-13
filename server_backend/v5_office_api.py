@@ -220,3 +220,40 @@ async def v5_make_backup():
     from database import create_emergency_backup
     create_emergency_backup()
     return {"status": "ok"}
+
+@router.get("/pk/full/{regatta_id}")
+async def v5_pk_full(regatta_id: int):
+    conn = get_db()
+    reg = conn.execute("SELECT protest_deadline, name FROM regattas WHERE id = ?", (regatta_id,)).fetchone()
+    protests = [dict(r) for r in conn.execute("SELECT * FROM protest_forms WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
+    r42 = [dict(r) for r in conn.execute("SELECT * FROM rule42_flags WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
+    conn.close()
+    return {"deadline": reg["protest_deadline"] if reg else "", "regatta_name": reg["name"] if reg else "", "protests": protests, "rule42": r42}
+@router.post("/pk/deadline/{regatta_id}")
+async def v5_pk_deadline(regatta_id: int, payload: dict):
+    dl = str(payload.get("deadline") or "").strip()
+    conn = get_db()
+    conn.execute("UPDATE regattas SET protest_deadline = ? WHERE id = ?", (dl, regatta_id))
+    conn.execute("INSERT INTO official_notices (regatta_id, title, body_text, author_role, created_at) VALUES (?, ?, ?, 'Протестовый комитет', ?)", (regatta_id, "Окончание протестового времени (Пр. 61.3)", f"Приём протестов и требований RDG закрывается в {dl}", datetime.now().strftime("%d.%m %H:%M")))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.post("/pk/protests/{regatta_id}")
+async def v5_pk_save_protest(regatta_id: int, payload: dict):
+    conn = get_db()
+    pid = int(payload.get("id") or 0)
+    now_s = datetime.now().strftime("%d.%m %H:%M")
+    if pid > 0:
+        conn.execute("UPDATE protest_forms SET race_name=?, case_type=?, protestor_sail=?, protestee_sail=?, hail_info=?, witnesses=?, rule_cited=?, incident_desc=?, facts_found=?, hearing_time=?, decision=? WHERE id=?", (str(payload.get("race_name") or "Гонка 1"), str(payload.get("case_type") or "Протест яхты"), str(payload.get("protestor_sail") or "").upper(), str(payload.get("protestee_sail") or "").upper(), str(payload.get("hail_info") or ""), str(payload.get("witnesses") or ""), str(payload.get("rule_cited") or ""), str(payload.get("incident_desc") or ""), str(payload.get("facts_found") or ""), str(payload.get("hearing_time") or ""), str(payload.get("decision") or ""), pid))
+    else:
+        conn.execute("INSERT INTO protest_forms (sync_uuid, updated_at_ms, regatta_id, race_name, case_type, protestor_sail, protestee_sail, hail_info, witnesses, rule_cited, incident_desc, facts_found, hearing_time, decision, submitted_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (new_uuid(), now_ms(), regatta_id, str(payload.get("race_name") or "Гонка 1"), str(payload.get("case_type") or "Протест яхты"), str(payload.get("protestor_sail") or "").upper(), str(payload.get("protestee_sail") or "").upper(), str(payload.get("hail_info") or ""), str(payload.get("witnesses") or ""), str(payload.get("rule_cited") or ""), str(payload.get("incident_desc") or ""), str(payload.get("facts_found") or ""), str(payload.get("hearing_time") or ""), str(payload.get("decision") or "На рассмотрении ПК"), now_s, time.time()))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.post("/pk/rule42/{regatta_id}")
+async def v5_pk_add_rule42(regatta_id: int, payload: dict):
+    sail = str(payload.get("sail_number") or "").strip().upper()
+    conn = get_db()
+    cnt = conn.execute("SELECT COUNT(*) as c FROM rule42_flags WHERE regatta_id = ? AND sail_number = ?", (regatta_id, sail)).fetchone()["c"] + 1
+    act = "1-й жёлтый: оправка 720°" if cnt == 1 else ("2-й жёлтый: DSQ в гонке!" if cnt == 2 else "3-й жёлтый: DNE в серии!")
+    conn.execute("INSERT INTO rule42_flags (regatta_id, race_name, sail_number, flag_num, action_taken, judge_name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", (regatta_id, str(payload.get("race_name") or "Гонка 1"), sail, cnt, act, str(payload.get("judge_name") or "Ампайр ПК"), datetime.now().strftime("%d.%m %H:%M")))
+    conn.commit(); conn.close()
+    return {"status": "ok", "flag_num": cnt, "action_taken": act}

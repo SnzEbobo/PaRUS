@@ -436,10 +436,11 @@ decoration: const InputDecoration(labelText: 'Пункт ППГ / Коммент
 const SizedBox(height: 8),
 ElevatedButton(
 style: ElevatedButton.styleFrom(backgroundColor: Colors.amber.shade800),
-onPressed: () {
+onPressed: () async {
+final sail = _sailCtrl.text.trim().toUpperCase();
 final turns = _selectedFlag == 'RED_1' ? 1 : (_selectedFlag == 'RED_2' ? 2 : 0);
 s.sendRaceCommand('UMPIRE_DECISION', {
-'sail_number': _sailCtrl.text.trim().toUpperCase(),
+'sail_number': sail,
 'flag': _selectedFlag,
 'turns': turns,
 'rule': _selectedRule,
@@ -447,6 +448,15 @@ s.sendRaceCommand('UMPIRE_DECISION', {
 'lat': s.lat,
 'lon': s.lon,
 });
+if (_selectedFlag == 'YELLOW' && sail.isNotEmpty) {
+  try {
+    final res = await http.post(s.buildHttpUri('/api/v5/pk/rule42/1'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'sail_number': sail, 'race_name': 'Гонка ${s.raceNumber}', 'judge_name': s.helmName}));
+    if (res.statusCode == 200 && mounted) {
+      final d = jsonDecode(res.body);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor: Colors.amber.shade900, content: Text('$sail → ${d['action_taken']}')));
+    }
+  } catch (_) {}
+}
 _sailCtrl.clear();
 },
 child: const Text('Отправить решение ампайра в эфир'),
@@ -484,7 +494,7 @@ onPressed: () async {
   final sail = _sailCtrl.text.trim().toUpperCase();
   await s.sendJudgeLog({'sail_number': sail, 'measured_ok': false, 'notes': _noteCtrl.text});
   try {
-    await http.post(s.buildHttpUri('/api/regattas/1/protests'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'protestor_sail': 'МЕРИТЕЛЬ', 'protestee_sail': sail, 'rule_cited': 'Пр. 78 (Обмер)', 'decision': 'На рассмотрении ПК: ${_noteCtrl.text}'}));
+    await http.post(s.buildHttpUri('/api/v5/pk/protests/1'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'race_name': 'Гонка ${s.raceNumber}', 'case_type': 'Протест ПК / МК', 'protestor_sail': 'МЕРИТЕЛЬ', 'protestee_sail': sail, 'hail_info': 'Не требовалось', 'rule_cited': 'Пр. 78 (Обмер)', 'incident_desc': _noteCtrl.text, 'decision': 'На рассмотрении ПК'}));
   } catch (_) {}
   if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Нарушение обмера передано в Протестовый комитет (Пр. 78)')));
 },
