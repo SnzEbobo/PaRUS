@@ -104,20 +104,14 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
     }
     await _persistProfile();
     try {
-      final resp = await http.post(
-        _service.buildHttpUri('/api/auth/pin'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'pin': pin}),
-      ).timeout(const Duration(seconds: 6));
-
-      if (resp.statusCode != 200) {
-        _showMsg('Неверный PIN-код (проверьте экран Главного судьи)');
+      final ok = await _service.loginWithPin(pin);
+      if (!ok) {
+        _showMsg(_service.statusMessage);
         return;
       }
-
-      final data = jsonDecode(resp.body) as Map<String, dynamic>;
-      final role = (data['role'] ?? 'racer').toString();
+      final role = _service.role;
       _selectedRole = role;
+      if (_service.helmName.isNotEmpty) _helmCtrl.text = _service.helmName;
       await _persistProfile();
 
       if (!mounted) return;

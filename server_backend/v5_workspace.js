@@ -1,0 +1,712 @@
+let v5AuthSession = { verified: false, role: "", user: null, activeRegatta: null, calendar: new Array() };
+let rulerActive = false, rulerStart = null, rulerLayer = L.layerGroup().addTo(map), lastRightClickMs = 0;
+
+function initRulerByDoubleRightClick() {
+    const mapEl = document.getElementById("map");
+    if (!mapEl || mapEl.dataset.rulerBound) return;
+    mapEl.dataset.rulerBound = "1";
+    mapEl.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    mapEl.addEventListener("mousedown", function (e) {
+        if (e.button !== 2) return;
+        const now = Date.now();
+        if (now - lastRightClickMs < 380) {
+            lastRightClickMs = 0;
+            const rect = mapEl.getBoundingClientRect();
+            const pt = map.containerPointToLatLng([e.clientX - rect.left, e.clientY - rect.top]);
+            if (!rulerActive) {
+                rulerActive = true;
+                rulerStart = pt;
+                rulerLayer.clearLayers();
+                L.circleMarker(rulerStart, { radius: 5, color: "#facc15", fillColor: "#facc15", fillOpacity: 1 }).addTo(rulerLayer);
+            } else {
+                rulerActive = false;
+                rulerStart = null;
+                rulerLayer.clearLayers();
+            }
+        } else {
+            lastRightClickMs = now;
+        }
+    });
+    map.on("mousemove", function (ev) {
+        if (!rulerActive || !rulerStart) return;
+        rulerLayer.clearLayers();
+        const p2 = ev.latlng;
+        L.circleMarker(rulerStart, { radius: 5, color: "#facc15", fillColor: "#facc15", fillOpacity: 1 }).addTo(rulerLayer);
+        L.polyline([rulerStart, p2], { color: "#facc15", weight: 2.5, dashArray: "6,6" }).addTo(rulerLayer);
+        const distM = haversineM(rulerStart.lat, rulerStart.lng, p2.lat, p2.lng);
+        const distTxt = distM >= 1000 ? (distM / 1000).toFixed(2) + " км" : Math.round(distM) + " м";
+        const loaTxt = (distM / 2.31).toFixed(1) + " LOA(Опт)";
+        L.marker(p2, {
+            interactive: false,
+            icon: L.divIcon({
+                className: "",
+                html: `<div style="background:rgba(15,23,42,0.95);border:1px solid #facc15;color:#fde047;padding:2px 7px;border-radius:5px;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:0 2px 8px #000;">📏 ${distTxt} · ${loaTxt}</div>`,
+                iconAnchor: [-10, 12]
+            })
+        }).addTo(rulerLayer);
+    });
+}
+
+function mountV5TopNav() {
+    if (document.getElementById("v5-top-nav")) return;
+    const topbar = document.querySelector(".topbar");
+    if (!topbar) return;
+    const oldTabs = topbar.querySelector(".tabs") || topbar.querySelector(".tab-btn")?.parentElement;
+    if (oldTabs) oldTabs.style.display = "none";
+    ["btn-stop-regatta", "top-racer-pin", "btn-rotate-pins"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && el.parentElement) el.parentElement.style.display = "none";
+    });
+
+    const nav = document.createElement("div");
+    nav.id = "v5-top-nav";
+    nav.style.cssText = "display:flex;align-items:center;gap:6px;background:#111827;padding:4px 8px;border-radius:8px;border:1px solid #1e293b;";
+    const items = [
+        { id: "efir", label: "📡 ЭФИР", bg: "#16a34a" },
+        { id: "regatta", label: "⛵ ТЕКУЩАЯ РЕГАТА", bg: "#0284c7" },
+        { id: "office", label: "🏛 ОФИС", bg: "#0284c7" },
+        { id: "slesarka", label: "🔧 СЛЕСАРКА", bg: "#d97706" }
+    ];
+    items.forEach(function (it) {
+        const b = document.createElement("button");
+        b.id = "v5-nav-" + it.id;
+        b.className = "btn btn-sm";
+        b.style.background = it.id === "efir" ? it.bg : "#1e293b";
+        b.textContent = it.label;
+        b.onclick = function () { switchV5MainSection(it.id); };
+        nav.appendChild(b);
+    });
+    const brand = topbar.querySelector(".brand");
+    if (brand && brand.nextSibling) topbar.insertBefore(nav, brand.nextSibling);
+    else topbar.appendChild(nav);
+}
+
+function switchV5MainSection(sec) {
+    ["efir", "regatta", "office", "slesarka"].forEach(function (k) {
+        const el = document.getElementById("v5-nav-" + k);
+        if (el) el.style.background = (k === sec) ? (k === "efir" ? "#16a34a" : (k === "slesarka" ? "#d97706" : "#0284c7")) : "#1e293b";
+    });
+    const modal = document.getElementById("v5-workspace-modal");
+    if (sec === "efir") {
+        if (modal) modal.classList.add("hidden");
+        switchTab("live");
+    } else if (sec === "regatta") {
+        if (modal) modal.classList.add("hidden");
+        switchTab("course");
+    } else if (sec === "office") {
+        openV5OfficeModal("judge");
+    } else if (sec === "slesarka") {
+        openV5SlesarkaModal();
+    }
+}
+
+function ensureV5StylesAndModal() {
+    if (!document.getElementById("v5-dynamic-css")) {
+        const st = document.createElement("style");
+        st.id = "v5-dynamic-css";
+        st.textContent = `
+            @keyframes pinBlinkFrame { 0%, 100% { border-color: #facc15; box-shadow: 0 0 8px #facc15; } 50% { border-color: #ffffff; box-shadow: 0 0 2px #fff; } }
+            .pin-live-blink { border: 2px dashed #facc15 !important; animation: pinBlinkFrame 0.9s infinite !important; cursor: pointer; }
+            .slesarka-mini-efir { position: fixed; right: 16px; bottom: 16px; width: 320px; height: 200px; min-width: 240px; min-height: 150px; resize: both; overflow: hidden; background: #090d16; border: 2px solid #0284c7; border-radius: 10px; z-index: 2600; box-shadow: 0 10px 30px rgba(0,0,0,0.85); display: flex; flex-direction: column; }
+        `;
+        document.head.appendChild(st);
+    }
+    if (!document.getElementById("v5-workspace-modal")) {
+        const m = document.createElement("div");
+        m.id = "v5-workspace-modal";
+        m.className = "modal-backdrop hidden";
+        m.innerHTML = `<div class="modal-box office-box" style="width:95vw;max-width:1360px;height:90vh;">
+            <div class="modal-header" id="v5-modal-hdr"></div>
+            <div class="office-subtabs" id="v5-modal-subtabs"></div>
+            <div class="office-content" id="v5-modal-body"></div>
+        </div>`;
+        document.body.appendChild(m);
+    }
+}
+
+let slesarkaUnlocked = (sessionStorage.getItem("parus_sl_ok") === "1");
+async function openV5SlesarkaModal() {
+    ensureV5StylesAndModal();
+    const m = document.getElementById("v5-workspace-modal");
+    const hdr = document.getElementById("v5-modal-hdr");
+    const tabs = document.getElementById("v5-modal-subtabs");
+    const body = document.getElementById("v5-modal-body");
+    m.classList.remove("hidden");
+    tabs.innerHTML = "";
+    hdr.innerHTML = "<b>🔧 СЛЕСАРКА · Инженерный пульт Администратора PaRUS v5.0 (Уровень 3)</b><div class='row-inline'><button class='btn btn-secondary btn-xs' id='v5-toggle-miniefir'>📺 Слесарка-ЭФИР</button><button class='btn btn-danger btn-xs' onclick=\"switchV5MainSection('efir')\">Закрыть ✕</button></div>";
+    if (!slesarkaUnlocked) {
+        body.innerHTML = "<div class='panel-section' style='max-width:420px;margin:40px auto;text-align:center;'><h3>🔐 Вход в «Слесарку» (Уровень 3 · ROOT)</h3><p class='hint-lbl' style='margin:8px 0 14px;'>Введите Мастер-PIN системного администратора (по умолчанию 9999)</p><input id='sl-master-inp' type='password' class='dark-input' maxlength='6' placeholder='••••' style='font-size:28px;text-align:center;letter-spacing:10px;font-weight:900;'><div id='sl-master-err' style='color:#f87171;font-size:12px;margin-top:8px;'></div></div>";
+        const inp = document.getElementById("sl-master-inp");
+        inp.focus();
+        inp.oninput = async function () {
+            if (inp.value.trim().length >= 4) {
+                try {
+                    const res = await apiJson("/api/v5/auth/verify_pin", { method: "POST", body: JSON.stringify({ pin: inp.value.trim() }) });
+                    if (res.level === 3) { slesarkaUnlocked = true; sessionStorage.setItem("parus_sl_ok", "1"); openV5SlesarkaModal(); }
+                } catch (_) { document.getElementById("sl-master-err").textContent = "Неверный Мастер-PIN"; }
+            }
+        };
+        return;
+    }
+    const data = await apiJson("/api/v5/slesarka/pins");
+    const alData = await apiJson("/api/v5/slesarka/alerts").catch(() => ({ rules: new Array() }));
+    window._v5AlertRules = alData.rules || new Array();
+    const pPins = data.personal_pins || new Array();
+    const mandates = data.mandates || data.session_pins || {};
+    const rowsHtml = pPins.map(p => {
+        const clsBlink = p.is_online_now ? "pin-live-blink" : "";
+        const stBtn = p.is_active ? "<button class='btn btn-success btn-xs " + clsBlink + "' onclick=\"onSlesarkaPinStatusClick(" + p.id + ", " + (p.is_online_now ? 1 : 0) + ", '" + p.pin_code + "')\">ВКЛ" + (p.is_online_now ? " · В СЕТИ" : "") + "</button>" : "<button class='btn btn-danger btn-xs' onclick='toggleSlesarkaPin(" + p.id + ")'>ВЫКЛ</button>";
+        const kickBtn = p.is_online_now ? " <button class='btn btn-warning btn-xs' onclick='kickSlesarkaPin(" + p.id + ")'>Kick</button>" : "";
+        const swBtn = p.is_active ? " <button class='btn btn-secondary btn-xs' onclick='toggleSlesarkaPin(" + p.id + ")'>Стоп</button>" : "";
+        const rName = p.role === "chief_judge" ? "👑 Гл. судья" : (p.role === "protest" ? "⚖️ Пред. ПК" : (p.role === "secretary" ? "📋 Гл. секретарь" : "🎓 Тренер"));
+        return "<tr><td>" + rName + "</td><td><b>" + p.full_name + "</b></td><td>" + (p.judge_category || "-") + "</td><td>" + (p.age_text || "-") + "</td><td>" + (p.city || "-") + "</td><td><b style='color:#38bdf8;font-family:Consolas,monospace;font-size:14px;'>" + p.pin_code + "</b></td><td>" + (p.valid_to || "-") + "</td><td>" + stBtn + kickBtn + swBtn + "</td></tr>";
+    }).join("");
+    const sessHtml = Object.entries(mandates).map(([rk, code]) => "<span class='badge' style='margin:2px;'>" + rk + ": <b style='color:#fde047;font-family:Consolas,monospace;'>" + code + "</b></span>").join("");
+    body.innerHTML = "<details open class='panel-section' style='margin-bottom:12px;'><summary style='cursor:pointer;font-weight:800;color:#38bdf8;font-size:13px;'>🔑 УРОВЕНЬ 2 · ИМЕННЫЕ ПАСПОРТА СПЕЦИАЛИСТОВ (access_pins)</summary><div style='margin-top:10px;'><div class='row-inline' style='flex-wrap:wrap;margin-bottom:10px;gap:6px;'><select id='sl-role' class='dark-input' style='width:155px;'><option value='chief_judge'>Главный судья</option><option value='protest'>Председатель ПК</option><option value='secretary'>Главный секретарь</option><option value='coach'>Тренер</option></select><input id='sl-name' class='dark-input' style='width:200px;' placeholder='Фамилия Имя Отчество'><select id='sl-cat' class='dark-input' style='width:95px;'><option value='ССВК'>ССВК</option><option value='СС1К'>СС1К</option><option value='СС2К'>СС2К</option><option value='СС3К'>СС3К</option><option value='Тренер'>Тренер</option></select><input id='sl-birth' class='dark-input' style='width:125px;' type='date'><input id='sl-city' class='dark-input' style='width:125px;' placeholder='Город'><input id='sl-pin' class='dark-input' style='width:95px;' placeholder='PIN (0003)'><input id='sl-to' class='dark-input' style='width:125px;' type='date' value='2028-12-31'><button class='btn btn-success btn-sm' id='sl-add-btn'>+ Выдать паспорт</button></div><table class='sr-table'><thead><tr><th>Должность</th><th>ФИО</th><th>Кат.</th><th>Возраст</th><th>Город</th><th>Паспорт</th><th>До</th><th>Статус / Сессия</th></tr></thead><tbody>" + rowsHtml + "</tbody></table></div></details><div class='panel-section'><h3>🎟 УРОВЕНЬ 1 · Сессионные мандаты активной регаты (#" + (data.active_regatta_id || 1) + ", формат XX-XXXX)</h3><div style='margin-bottom:8px;'>" + sessHtml + "</div><button class='btn btn-primary btn-xs' onclick=\"apiJson('/api/regatta/rotate_pins',{method:'POST'}).then(openV5SlesarkaModal)\">🔄 Перевыпустить мандаты регаты</button></div><details class='panel-section' style='margin-top:12px;'><summary style='cursor:pointer;font-weight:800;color:#4ade80;font-size:13px;'>🗄️ ИНСПЕКТОР БАЗЫ ДАННЫХ SQLITE И БЭКАПЫ</summary><div style='margin-top:8px;'><div class='row-inline' style='margin-bottom:8px;'><select id='sl-db-tbl' class='dark-input' style='width:190px;'><option value='entries'>entries (Участники)</option><option value='regattas'>regattas (Регаты)</option><option value='races'>races (Гонки)</option><option value='race_protocols'>race_protocols (Протоколы)</option><option value='protest_forms'>protest_forms (Протесты ПК)</option><option value='measurements'>measurements (Обмер)</option><option value='access_pins'>access_pins (Паспорта)</option></select><button class='btn btn-primary btn-xs' onclick='inspectV5DbTable()'>Открыть таблицу</button><button class='btn btn-success btn-xs' onclick=\"apiJson('/api/v5/slesarka/backup',{method:'POST'}).then(()=>alert('Резервная копия БД создана!'))\">💾 Создать бэкап БД</button></div><div id='sl-db-view' style='overflow-x:auto;max-height:220px;font-size:11px;'></div></div></details>" + "<div class='slesarka-mini-efir' id='sl-miniefir-box'><div style='background:#1e293b;padding:4px 8px;font-size:11px;font-weight:700;display:flex;justify-content:space-between;'><span>📡 Слесарка-ЭФИР</span><span style='color:#38bdf8;'>↘ тяните угол</span></div><div id='sl-miniefir-body' style='padding:8px;font-size:11px;overflow-y:auto;flex:1;'></div></div>";
+    document.getElementById("sl-add-btn").onclick = async function () {
+        const full_name = document.getElementById("sl-name").value.trim(), pin_code = document.getElementById("sl-pin").value.trim();
+        if (!full_name || !pin_code) return alert("Укажите ФИО и PIN-код!");
+        await apiJson("/api/v5/slesarka/pins", { method: "POST", body: JSON.stringify({ role: document.getElementById("sl-role").value, full_name: full_name, judge_category: document.getElementById("sl-cat").value, birth_date: document.getElementById("sl-birth").value, city: document.getElementById("sl-city").value, pin_code: pin_code, valid_to: document.getElementById("sl-to").value }) });
+        openV5SlesarkaModal();
+    };
+    document.getElementById("v5-toggle-miniefir").onclick = function () { document.getElementById("sl-miniefir-box").classList.toggle("hidden"); };
+    updateMiniEfirFeed();
+}
+async function kickSlesarkaPin(id) { await apiJson("/api/v5/slesarka/kick/" + id, { method: "POST" }); openV5SlesarkaModal(); }
+function updateMiniEfirFeed() {
+    const el = document.getElementById("sl-miniefir-body");
+    if (!el || !lastState) return;
+    const boats = rankFleet(Object.values(lastState.boats || {}));
+    const rc = lastState.race || {};
+    el.innerHTML = `<div style="color:#4ade80;font-weight:700;margin-bottom:4px;">Гонка #${rc.race_number || 1} · Ветер ${Math.round(rc.wind_dir_deg || 0)}° · Флот: ${boats.length}</div>` +
+        boats.slice(0, 8).map((b, i) => `<div>#${i + 1} <b>${b.sail_number}</b> (${b.boat_class}) — ${((b.telemetry?.sog || 0) * 1.852).toFixed(1)} км/ч</div>`).join("");
+}
+
+async function toggleSlesarkaPin(id) {
+    await apiJson(`/api/v5/slesarka/pins/${id}/toggle`, { method: "PATCH" });
+    openV5SlesarkaModal();
+}
+
+async function onSlesarkaPinStatusClick(id, isOnline, pinCode) {
+    if (isOnline) {
+        const res = await apiJson("/api/v5/auth/verify_pin", { method: "POST", body: JSON.stringify({ pin: pinCode }) });
+        v5AuthSession = { verified: true, role: res.role, user: res.user, activeRegatta: res.active_regatta, calendar: res.calendar || new Array() };
+        openV5OfficeModal("judge");
+    } else {
+        toggleSlesarkaPin(id);
+    }
+}
+
+let activeOfficeZone = "judge";
+let activeJudgeRoleTab = "chief_judge";
+
+function openV5OfficeModal(zone) {
+    ensureV5StylesAndModal();
+    activeOfficeZone = zone || activeOfficeZone;
+    const m = document.getElementById("v5-workspace-modal");
+    const hdr = document.getElementById("v5-modal-hdr");
+    const tabs = document.getElementById("v5-modal-subtabs");
+    m.classList.remove("hidden");
+
+    const cjTitle = (v5AuthSession.verified && v5AuthSession.user) ? ` · Верифицирован: ${v5AuthSession.user.full_name}` : "";
+    hdr.innerHTML = `<b>🏛 ОФИС РЕГАТЫ · PaRUS v5.0${cjTitle}</b>
+        <button class="btn btn-danger btn-xs" onclick="switchV5MainSection('efir')">В Эфир ✕</button>`;
+
+    const zones = [
+        { id: "judge", label: "⚖️ Судейка" },
+        { id: "coach", label: "🎓 Тренерская" },
+        { id: "locker", label: "🎽 Раздевалка" },
+        { id: "org", label: "🏢 Организаторская" }
+    ];
+    tabs.innerHTML = zones.map(z => `<button class="otab-btn ${activeOfficeZone === z.id ? 'active' : ''}" onclick="openV5OfficeModal('${z.id}')">${z.label}</button>`).join("");
+
+    if (activeOfficeZone === "judge") renderV5JudgeZone();
+    else if (activeOfficeZone === "coach") renderV5CoachZone();
+    else if (activeOfficeZone === "locker") renderV5LockerZone();
+    else renderV5OrgZone();
+}
+
+async function renderV5JudgeZone() {
+    const body = document.getElementById("v5-modal-body");
+    if (v5AuthSession.verified && v5AuthSession.role === "coach") {
+        body.innerHTML = "<div class='panel-section' style='max-width:460px;margin:40px auto;text-align:center;'><h3>⛔ Доступ ограничен регламентом ВФПС</h3><p class='hint-lbl' style='margin:10px 0;'>Вы вошли под PIN-кодом <b>Тренера</b> (" + (v5AuthSession.user ? v5AuthSession.user.full_name : "") + "). Раздел «Судейка» доступен только судейской коллегии.</p><button class='btn btn-primary' onclick=\"openV5OfficeModal('coach')\">Перейти в «Тренерскую»</button> <button class='btn btn-secondary' onclick='v5AuthSession.verified=false;renderV5JudgeZone()'>Ввести PIN судьи</button></div>";
+        return;
+    }
+    if (!v5AuthSession.verified) {
+        body.innerHTML = `
+            <div class="panel-section" style="max-width:420px;margin:40px auto;text-align:center;">
+                <h3>⚖️ Вход в «Судейку» по PIN-коду</h3>
+                <p class="hint-lbl" style="margin:8px 0 14px;">Введите персональный PIN Главного судьи (по умолчанию 0001) или сессионный PIN роли</p>
+                <input id="v5-judge-pin-inp" class="dark-input" maxlength="4" placeholder="0000" style="font-size:28px;text-align:center;letter-spacing:10px;font-weight:900;">
+                <div id="v5-judge-pin-err" style="color:#f87171;font-size:12px;margin-top:8px;"></div>
+            </div>
+        `;
+        const inp = document.getElementById("v5-judge-pin-inp");
+        inp.focus();
+        inp.maxLength = 7;
+        inp.placeholder = "0001 или 01-8392";
+        inp.oninput = async function () {
+            const raw = inp.value.trim(), clean = raw.replace("-", "");
+            if (clean.length === 4 || clean.length === 6) {
+                try {
+                    const res = await apiJson("/api/v5/auth/verify_pin", { method: "POST", body: JSON.stringify({ pin: raw }) });
+                    let usr = res.user;
+                    if (res.auth_type === "MANDATE") {
+                        const savedName = sessionStorage.getItem("parus_mandate_name") || prompt("Мандат " + res.mandate + ". Введите Ваши Фамилию и Имя для подписи в протоколах:", "Судья ГК");
+                        if (savedName) sessionStorage.setItem("parus_mandate_name", savedName);
+                        usr = { id: 0, full_name: savedName || "Судья по мандату", judge_category: "Мандат " + res.mandate };
+                    }
+                    v5AuthSession = { verified: true, level: res.level, role: res.role, user: usr, activeRegatta: res.active_regatta, calendar: res.calendar || new Array() };
+                    if (res.active_regatta && res.active_regatta.id) activeRegattaId = res.active_regatta.id;
+                    if (res.role !== "chief_judge" && res.role !== "racer" && res.role !== "admin") activeJudgeRoleTab = res.role;
+                    openV5OfficeModal("judge");
+                } catch (e) {
+                    if (clean.length === 6 || (clean.length === 4 && !raw.includes("-"))) document.getElementById("v5-judge-pin-err").textContent = "Неверный паспорт или мандат регаты";
+                }
+            }
+        };
+        return;
+    }
+
+    const rTabs = [
+        { id: "chief_judge", label: "👑 Главный судья" },
+        { id: "secretary", label: "📋 Секретарь" },
+        { id: "protest", label: "⚖️ Протестовый комитет" },
+        { id: "measurer", label: "📏 Мерительный комитет" },
+        { id: "start_judge", label: "🚩 Старт" },
+        { id: "finish_judge", label: "🏁 Финиш" },
+        { id: "organizer", label: "🏗️ Организатор" }
+    ];
+    const barHtml = `<div class="row-inline" style="margin-bottom:12px;flex-wrap:wrap;background:#111827;padding:6px;border-radius:8px;">` +
+        rTabs.map(t => `<button class="btn btn-sm ${activeJudgeRoleTab === t.id ? 'btn-primary' : 'btn-secondary'}" onclick="activeJudgeRoleTab='${t.id}';renderV5JudgeZone()">${t.label}</button>`).join("") +
+        `<button class="btn btn-danger btn-xs" style="margin-left:auto;" onclick="v5AuthSession.verified=false;renderV5JudgeZone()">Выйти из PIN</button></div><div id="v5-judge-subbody"></div>`;
+    body.innerHTML = barHtml;
+
+    const sub = document.getElementById("v5-judge-subbody");
+    if (activeJudgeRoleTab === "secretary") {
+        sub.innerHTML = `<div class="office-subtabs" style="margin-bottom:10px;">
+            <button class="otab-btn active" onclick="activeOfficeSubTab='params';loadOfficeDataInto('v5-sec-box')">1. Параметры и Классы</button>
+            <button class="otab-btn" onclick="activeOfficeSubTab='entries';loadOfficeDataInto('v5-sec-box')">2. Мандатная и Участники</button>
+            <button class="otab-btn" onclick="activeOfficeSubTab='protocols';loadOfficeDataInto('v5-sec-box')">3. Гонки и 4 Протокола</button>
+            <button class="otab-btn" onclick="activeOfficeSubTab='standings';loadOfficeDataInto('v5-sec-box')">4. Результаты и Печать ВФПС</button>
+            <button class="otab-btn" onclick="activeOfficeSubTab='docs';loadOfficeDataInto('v5-sec-box')">5. Справочники и Бланки</button>
+        </div><div id="v5-sec-box"></div>`;
+        loadOfficeDataInto("v5-sec-box");
+    } else if (activeJudgeRoleTab === "chief_judge") {
+        await renderChiefJudgeTab(sub);
+    } else {
+        await renderSpecialistJudgeTab(sub, activeJudgeRoleTab);
+    }
+}
+
+async function loadOfficeDataInto(targetId) {
+    const orig = document.getElementById("office-body");
+    const box = document.getElementById(targetId);
+    if (!box) return;
+    if (!orig) {
+        box.id = "office-body";
+        await loadOfficeData();
+        box.id = targetId;
+    } else {
+        const tmpId = orig.id;
+        orig.id = "office-body-hidden";
+        box.id = "office-body";
+        await loadOfficeData();
+        box.id = targetId;
+        orig.id = tmpId;
+    }
+}
+
+async function renderChiefJudgeTab(box) {
+    const u = v5AuthSession.user || { id: 0, full_name: "Главный судья ГК" };
+    const calOpts = (v5AuthSession.calendar || new Array()).map(c => "<option value='" + c.id + "'>" + c.date_start + ": " + c.title + " (" + c.place + ")</option>").join("");
+    const pinsData = await apiJson("/api/v5/slesarka/pins");
+    const sPins = pinsData.mandates || pinsData.session_pins || {};
+    const alRes = await apiJson("/api/v5/slesarka/alerts").catch(() => ({ rules: new Array() }));
+    const rulesMap = {};
+    (alRes.rules || new Array()).forEach(r => { rulesMap[r.code] = r; });
+    const alerts = evalSmartRegattaAlerts(rulesMap);
+
+    box.innerHTML = "<div style='display:grid;grid-template-columns:1.2fr 1fr;gap:14px;'>" +
+        "<div class='panel-section'><h3>👑 Управление регатой Главного судьи (" + u.full_name + ")</h3>" +
+        "<label class='hint-lbl'>Создать регату из Официального календаря ВФПС:</label>" +
+        "<div class='row-inline' style='margin-bottom:8px;'><select id='cj-cal-sel' class='dark-input'><option value='0'>-- Своё название регаты --</option>" + calOpts + "</select></div>" +
+        "<div class='row-inline' style='margin-bottom:8px;'><input id='cj-new-name' class='dark-input' placeholder='Или введите название новой регаты'><button class='btn btn-success btn-sm' id='cj-create-btn'>+ Начать регату</button></div>" +
+        "<div class='rrs-box' style='font-size:11px;margin-top:8px;'>✔ ФИО <b>" + u.full_name + "</b> автоматически вносится в «Секретаря» и во все протоколы при создании регаты.</div></div>" +
+        "<div class='panel-section'><h3>🔑 PIN-коды бригады и гонщиков на регату</h3>" +
+        "<div style='display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:12px;margin-bottom:8px;'>" +
+        "<div>Гонщики: <b style='color:#4ade80;'>" + (sPins.racer || "----") + "</b></div>" +
+        "<div>Тренер: <b style='color:#38bdf8;'>" + (sPins.coach || "----") + "</b></div>" +
+        "<div>Секретарь: <b style='color:#fde047;'>" + (sPins.shore_judge || "----") + "</b></div>" +
+        "<div>ПК (Ампайры): <b style='color:#fde047;'>" + (sPins.umpire || "----") + "</b></div>" +
+        "<div>Меритель: <b style='color:#fde047;'>" + (sPins.measurer || "----") + "</b></div>" +
+        "<div>Старт / Финиш: <b style='color:#fde047;'>" + (sPins.start_judge || "----") + " / " + (sPins.finish_judge || "----") + "</b></div></div>" +
+        "<button class='btn btn-primary btn-xs' id='cj-regen-pins'>🔄 Перегенерировать PIN-коды бригады</button></div></div>" +
+        "<div class='panel-section' style='margin-top:12px;'><h3>🧠 Умный судейский советник (Контроль воды и ППГ 2025–2028)</h3>" +
+        "<div class='rrs-box'>" + (alerts.length ? alerts.join("<br>") : "✔ На акватории штатная обстановка. Оверкилей и выходов за зону гонок не зафиксировано.") + "</div></div>";
+
+    document.getElementById("cj-create-btn").onclick = async function () {
+        const res = await apiJson("/api/v5/judge/create_regatta", {
+            method: "POST",
+            body: JSON.stringify({ pin_id: u.id || 0, calendar_id: Number(document.getElementById("cj-cal-sel").value || 0), name: document.getElementById("cj-new-name").value.trim(), chief_judge_name: u.full_name })
+        });
+        activeRegattaId = res.regatta_id;
+        pushBroadcastCard("НОВАЯ РЕГАТА", "Создана регата #" + res.regatta_id + " · Гл. судья: " + res.chief_judge_name, "velocity");
+        renderChiefJudgeTab(box);
+    };
+    document.getElementById("cj-regen-pins").onclick = async function () {
+        await apiJson("/api/v5/judge/regenerate_pins/" + activeRegattaId, { method: "POST" });
+        renderChiefJudgeTab(box);
+    };
+}
+
+async function renderSpecialistJudgeTab(box, roleKey) {
+    if (roleKey === "protest") {
+        const pData = await apiJson("/api/regattas/" + activeRegattaId + "/protests");
+        const offData = await apiJson("/api/regattas/" + activeRegattaId + "/office_full").catch(() => ({ races: new Array() }));
+        const raceOpts = (offData.races || new Array()).map(r => "<option value='" + r.id + "'>" + r.name + "</option>").join("") || "<option value='1'>Гонка 1</option>";
+        const pList = (pData.protests || new Array()).map(p => "<div style='padding:6px;border-bottom:1px solid #1e293b;font-size:12px;display:flex;justify-content:space-between;'><span><b>" + p.protestor_sail + "</b> vs <b>" + p.protestee_sail + "</b> · " + p.rule_cited + "</span><b style='color:#fde047;'>" + p.decision + "</b></div>").join("");
+        box.innerHTML = "<div class='panel-section'><h3>⚖️ Протестовый комитет (ПК) · Регата #" + activeRegattaId + "</h3>" +
+            "<div class='row-inline' style='margin-bottom:8px;flex-wrap:wrap;gap:6px;'>" +
+            "<select id='pk-race' class='dark-input' style='width:110px;'>" + raceOpts + "</select>" +
+            "<input id='pk-inc' class='dark-input' style='width:105px;' placeholder='Истец (RUS 101)'>" +
+            "<input id='pk-resp' class='dark-input' style='width:105px;' placeholder='Ответчик'>" +
+            "<select id='pk-rule' class='dark-input' style='width:165px;' onchange='drawPkDiagram(this.value)'><option value='Пр. 10'>Пр. 10 (Встреч. галсы)</option><option value='Пр. 11'>Пр. 11 (Один галс)</option><option value='Пр. 13'>Пр. 13 (Оверштаг)</option><option value='Пр. 18'>Пр. 18 (Зона 3 LOA)</option><option value='Пр. 31'>Пр. 31 (Касание знака)</option><option value='Пр. 42'>Пр. 42 (Движение)</option></select>" +
+            "<select id='pk-dec' class='dark-input' style='width:155px;'><option value='DSQ'>Удовлетворён (DSQ)</option><option value='RDG'>Исправлен (RDG)</option><option value='DPI'>Штраф ПК (DPI)</option><option value='DISMISSED'>Отклонён (Без штрафа)</option></select>" +
+            "<button class='btn btn-danger btn-sm' id='pk-save-btn'>⚖️ Вынести решение в протокол</button></div>" +
+            "<div style='display:grid;grid-template-columns:220px 1fr;gap:10px;margin-bottom:8px;'>" +
+            "<div id='pk-svg-box' style='background:#090d16;border:1px solid #334155;border-radius:6px;padding:4px;text-align:center;'></div>" +
+            "<div class='rrs-box' style='font-size:11px;line-height:1.45;'><b>Справочник случаев ИСАФ / ВФПС:</b><br>• <b>Пр. 10:</b> Левый галс (красный) уступает правому (жёлтый).<br>• <b>Пр. 18:</b> В зоне 3 LOA внешняя яхта даёт место внутренней (не действует на стартовых знаках).<br>• При выборе <b>DSQ / RDG / DPI</b> код автоматически вносится в Протокол №4 выбранной гонки!</div></div>" + pList + "</div>";
+        drawPkDiagram("Пр. 10");
+        document.getElementById("pk-save-btn").onclick = async function () {
+            const rid = Number(document.getElementById("pk-race").value || 1);
+            const inc = document.getElementById("pk-inc").value.trim().toUpperCase();
+            const resp = document.getElementById("pk-resp").value.trim().toUpperCase();
+            const rule = document.getElementById("pk-rule").value;
+            const dec = document.getElementById("pk-dec").value;
+            if (!resp && !inc) return alert("Укажите номера парусов!");
+            await apiJson("/api/regattas/" + activeRegattaId + "/protests", { method: "POST", body: JSON.stringify({ protestor_sail: inc, protestee_sail: resp, rule_cited: rule, decision: dec }) });
+            if (dec !== "DISMISSED" && resp) {
+                await apiJson("/api/races/" + rid + "/protocols", { method: "POST", body: JSON.stringify({ protocol_type: "PROTEST", rows: new Array({ row_order: 1, sail_number: resp, penalty_code: dec, note: rule }) }) });
+            }
+            renderSpecialistJudgeTab(box, "protest");
+        };
+    } else if (roleKey === "measurer") {
+        const mData = await apiJson("/api/regattas/" + activeRegattaId + "/measurements");
+        const mList = (mData.measurements || new Array()).map(m => {
+            const stCol = m.status === "PASSED" ? "#4ade80" : "#ef4444";
+            return "<div style='padding:6px;border-bottom:1px solid #1e293b;font-size:12px;'><b>" + (m.sail_number || "БЕЗ НОМЕРА") + "</b> (" + m.boat_class + ") · Штамп: <b>" + (m.measurer_stamp || "-") + "</b> · Одежда: " + m.clothing_weight_kg + " кг · <b style='color:" + stCol + ";'>" + m.status + "</b> <span style='color:#94a3b8;'>" + (m.notes || "") + "</span></div>";
+        }).join("");
+        box.innerHTML = "<div class='panel-section'><h3>📏 Мерительный комитет ВФПС · Контрольный обмер (Пр. 78 ППГ)</h3>" +
+            "<div class='rrs-box' style='margin-bottom:8px;font-size:11px;'><b>Нормативы из Правил классов:</b> Оптимист (корпус ≥ 35 кг, одежда ≤ 8 кг, плавучесть 3 баллона) · Луч (≥ 60 кг, грот 7.06 м²) · Кадет (≥ 54 кг) · 420 (≥ 80 кг) · SB20 (≥ 635 кг).</div>" +
+            "<div class='row-inline' style='margin-bottom:8px;flex-wrap:wrap;gap:6px;'>" +
+            "<input id='ms-sail' class='dark-input' style='width:110px;' placeholder='Парус (RUS 101)'>" +
+            "<select id='ms-cls' class='dark-input' style='width:115px;'><option>Оптимист</option><option>Луч</option><option>Кадет</option><option>420</option><option>ILCA 4</option><option>SB20</option></select>" +
+            "<input id='ms-stmp' class='dark-input' style='width:120px;' placeholder='№ Штампа / Серт.'>" +
+            "<input id='ms-wt' class='dark-input' style='width:105px;' type='number' step='0.1' placeholder='Одежда кг'>" +
+            "<label class='mini-chk'><input type='checkbox' id='ms-h' checked>Корпус</label>" +
+            "<label class='mini-chk'><input type='checkbox' id='ms-s' checked>Паруса</label>" +
+            "<label class='mini-chk'><input type='checkbox' id='ms-f' checked>Спас.ср.</label>" +
+            "<button class='btn btn-success btn-sm' id='ms-add-btn'>✔ Допущен (ОК)</button>" +
+            "<button class='btn btn-danger btn-sm' id='ms-fail-btn'>⚠ Нарушение (в ПК Пр. 78)</button></div>" + mList + "</div>";
+        const saveMeas = async function (st) {
+            const sail = document.getElementById("ms-sail").value.trim().toUpperCase();
+            if (!sail) return alert("Укажите номер паруса!");
+            const bcls = document.getElementById("ms-cls").value;
+            const wt = Number(document.getElementById("ms-wt").value || 0);
+            const notes = (document.getElementById("ms-h").checked ? "" : "Корпус! ") + (document.getElementById("ms-s").checked ? "" : "Паруса! ") + (document.getElementById("ms-f").checked ? "" : "Плавучесть!");
+            await apiJson("/api/regattas/" + activeRegattaId + "/measurements", { method: "POST", body: JSON.stringify({ sail_number: sail, boat_class: bcls, measurer_stamp: document.getElementById("ms-stmp").value, clothing_weight_kg: wt, status: st, notes: notes }) });
+            if (st === "FAILED") {
+                await apiJson("/api/regattas/" + activeRegattaId + "/protests", { method: "POST", body: JSON.stringify({ protestor_sail: "МЕРИТЕЛЬ", protestee_sail: sail, rule_cited: "Пр. 78 (Правила класса " + bcls + ")", decision: "На рассмотрении ПК: " + notes }) });
+            }
+            renderSpecialistJudgeTab(box, "measurer");
+        };
+        document.getElementById("ms-add-btn").onclick = function () { saveMeas("PASSED"); };
+        document.getElementById("ms-fail-btn").onclick = function () { saveMeas("FAILED"); };
+    } else if (roleKey === "organizer") {
+        const nData = await apiJson("/api/v5/notices/" + activeRegattaId);
+        const nList = (nData.notices || new Array()).map((n, idx) => "<div class='rrs-box' style='margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;'><div><b>№" + (nData.notices.length - idx) + " · " + n.created_at + " · " + n.title + "</b><div style='margin-top:3px;color:#e2e8f0;'>" + n.body_text + "</div></div><button class='btn btn-secondary btn-xs' onclick='printOfficialNotice(" + idx + ")'>🖨 Печать / Бланк</button></div>").join("");
+        window._lastNoticesList = nData.notices || new Array();
+        box.innerHTML = "<div class='panel-section'><h3>🏗️ Организатор · Официальная доска объявлений и Бланки ВФПС</h3>" +
+            "<div style='display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;'>" +
+            "<select id='nt-type' class='dark-input'><option value='Изменение Гоночной инструкции'>Изменение Гоночной инструкции (ГИ)</option><option value='Расписание гонок и стартов'>Расписание гонок и стартов</option><option value='Время подачи протестов'>Время подачи протестов (ПК)</option><option value='Сигнал на берегу (AP / N)'>Официальный сигнал на берегу</option></select>" +
+            "<select id='nt-target' class='dark-input'><option value='Для всех участников и тренеров'>Кому: Всему флоту и тренерам</option><option value='Класс Оптимист'>Кому: Класс «Оптимист»</option><option value='Класс Луч'>Кому: Класс «Луч»</option><option value='Судейской коллегии'>Кому: Судейской коллегии</option></select></div>" +
+            "<textarea id='nt-body' class='dark-input' rows='3' placeholder='Введите официальный текст объявления (например: Старт Гонки №2 переносится на 12:30. Вывешен флаг AP на берегу)...' style='margin-bottom:8px;'></textarea>" +
+            "<div class='btn-row' style='margin-bottom:12px;'><button class='btn btn-secondary btn-sm' id='nt-prev-btn'>👁 Предпросмотр бланка</button><button class='btn btn-success btn-sm' id='nt-add-btn'>📢 Опубликовать на Доску и в Раздевалку</button></div>" +
+            "<div id='nt-preview-box' class='hidden' style='background:#fff;color:#111;padding:14px;border-radius:6px;margin-bottom:12px;font-family:Times New Roman,serif;'></div>" +
+            nList + "</div>";
+        document.getElementById("nt-prev-btn").onclick = function () {
+            const tp = document.getElementById("nt-type").value;
+            const tg = document.getElementById("nt-target").value;
+            const tx = document.getElementById("nt-body").value.trim() || "(Текст объявления не заполнен)";
+            const pb = document.getElementById("nt-preview-box");
+            pb.classList.remove("hidden");
+            pb.innerHTML = "<div style='text-align:center;font-weight:bold;border-bottom:1px solid #000;padding-bottom:6px;'>ОФИЦИАЛЬНАЯ ДОСКА ОБЪЯВЛЕНИЙ РЕГАТЫ №" + activeRegattaId + "</div><div style='margin-top:8px;'><b>Документ:</b> " + tp + "<br><b>Адресат:</b> " + tg + "</div><p style='margin:10px 0;font-size:14px;'>" + tx + "</p><div style='font-size:12px;margin-top:12px;'>Председатель Гоночного комитета ___________________ / " + (v5AuthSession.user ? v5AuthSession.user.full_name : "Главный судья") + " /</div>";
+        };
+        document.getElementById("nt-add-btn").onclick = async function () {
+            const tx = document.getElementById("nt-body").value.trim();
+            if (!tx) return alert("Введите текст объявления перед публикацией!");
+            const fullTitle = document.getElementById("nt-type").value + " (" + document.getElementById("nt-target").value + ")";
+            await apiJson("/api/v5/notices/" + activeRegattaId, { method: "POST", body: JSON.stringify({ title: fullTitle, body_text: tx }) });
+            renderSpecialistJudgeTab(box, "organizer");
+        };
+    } else {
+        const hdrTxt = roleKey === "start_judge" ? "🚩 Пульт Стартового судна ГК" : "🏁 Пульт Финишного судна ГК";
+        box.innerHTML = "<div class='panel-section'><h3>" + hdrTxt + "</h3><div class='btn-row' style='margin-bottom:10px;'><button class='btn btn-success btn-sm' onclick=\"sendRaceCmd('START_TIMER',{seconds:300})\">Старт 5 мин (Пр. 26)</button><button class='btn btn-primary btn-sm' onclick=\"sendRaceCmd('START_TIMER',{seconds:180})\">Старт 3 мин</button><button class='btn btn-danger btn-sm' onclick=\"sendRaceCmd('GENERAL_RECALL')\">Общий отзыв (1-й зам.)</button></div><div class='rrs-box'>Для ввода стартовых и финишных протоколов перейдите во вкладку «📋 Секретарь → 3. Гонки и 4 Протокола».</div></div>";
+    }
+}
+
+async function renderSpecialistJudgeTab(box, roleKey) {
+    if (roleKey === "protest") {
+        const pData = await apiJson("/api/regattas/" + activeRegattaId + "/protests");
+        const pList = (pData.protests || new Array()).map(p => "<div style='padding:5px;border-bottom:1px solid #1e293b;font-size:12px;'><b>" + p.protestor_sail + "</b> vs <b>" + p.protestee_sail + "</b> · " + p.rule_cited + " → <span style='color:#fde047;'>" + p.decision + "</span></div>").join("");
+        box.innerHTML = "<div class='panel-section'><h3>⚖️ Протестовый комитет (ПК) · Регата #" + activeRegattaId + "</h3>" +
+            "<div class='row-inline' style='margin-bottom:8px;flex-wrap:wrap;'>" +
+            "<input id='pk-inc' class='dark-input' style='width:110px;' placeholder='Истец (RUS 101)'>" +
+            "<input id='pk-resp' class='dark-input' style='width:110px;' placeholder='Ответчик'>" +
+            "<select id='pk-rule' class='dark-input' style='width:170px;'><option>Пр. 10 (Встреч. галсы)</option><option>Пр. 11 (Один галс)</option><option>Пр. 13 (Оверштаг)</option><option>Пр. 14 (Контакт)</option><option>Пр. 18 (Зона 3 LOA)</option><option>Пр. 31 (Касание знака)</option><option>Пр. 42 (Движение)</option></select>" +
+            "<select id='pk-dec' class='dark-input' style='width:150px;'><option>Удовлетворён (DSQ)</option><option>Отклонён</option><option>Исправлен (RDG)</option></select>" +
+            "<button class='btn btn-danger btn-sm' id='pk-save-btn'>+ Записать решение ПК</button></div>" +
+            "<div class='rrs-box' style='margin-bottom:8px;font-size:11px;'><b>Справочник случаев ИСАФ:</b> Пр. 18 не действует на стартовых знаках. При контакте без ущерба яхта с правом дороги не наказывается (Пр. 43.1c).</div>" + pList + "</div>";
+        document.getElementById("pk-save-btn").onclick = async function () {
+            await apiJson("/api/regattas/" + activeRegattaId + "/protests", { method: "POST", body: JSON.stringify({ protestor_sail: document.getElementById("pk-inc").value, protestee_sail: document.getElementById("pk-resp").value, rule_cited: document.getElementById("pk-rule").value, decision: document.getElementById("pk-dec").value }) });
+            renderSpecialistJudgeTab(box, "protest");
+        };
+    } else if (roleKey === "measurer") {
+        const mData = await apiJson("/api/regattas/" + activeRegattaId + "/measurements");
+        const mList = (mData.measurements || new Array()).map(m => "<div style='padding:5px;border-bottom:1px solid #1e293b;font-size:12px;'><b>" + m.sail_number + "</b> (" + m.boat_class + ") · Штамп: " + (m.measurer_stamp || "-") + " · Одежда: " + m.clothing_weight_kg + " кг · <span style='color:#4ade80;'>" + m.status + "</span></div>").join("");
+        box.innerHTML = "<div class='panel-section'><h3>📏 Мерительный комитет ВФПС · Контрольный обмер</h3>" +
+            "<div class='rrs-box' style='margin-bottom:8px;font-size:11px;'><b>Нормативы классов ВФПС:</b> Оптимист (мин. вес корпуса 35 кг, одежда до 8 кг) · Луч (60 кг, парус 7.06 м²) · 420 (80 кг, парус 10.2 м²) · SB20 (635 кг).</div>" +
+            "<div class='row-inline' style='margin-bottom:8px;flex-wrap:wrap;'>" +
+            "<input id='ms-sail' class='dark-input' style='width:110px;' placeholder='Парус'>" +
+            "<select id='ms-cls' class='dark-input' style='width:120px;'><option>Оптимист</option><option>Луч</option><option>Кадет</option><option>420</option><option>SB20</option></select>" +
+            "<input id='ms-stmp' class='dark-input' style='width:130px;' placeholder='№ Штампа / Серт.'>" +
+            "<input id='ms-wt' class='dark-input' style='width:110px;' placeholder='Вес одежды кг'>" +
+            "<button class='btn btn-success btn-sm' id='ms-add-btn'>+ Акт обмера (ОК)</button></div>" + mList + "</div>";
+        document.getElementById("ms-add-btn").onclick = async function () {
+            await apiJson("/api/regattas/" + activeRegattaId + "/measurements", { method: "POST", body: JSON.stringify({ sail_number: document.getElementById("ms-sail").value, boat_class: document.getElementById("ms-cls").value, measurer_stamp: document.getElementById("ms-stmp").value, clothing_weight_kg: Number(document.getElementById("ms-wt").value || 0), status: "PASSED" }) });
+            renderSpecialistJudgeTab(box, "measurer");
+        };
+    } else if (roleKey === "organizer") {
+        const nData = await apiJson("/api/v5/notices/" + activeRegattaId);
+        const nList = (nData.notices || new Array()).map(n => "<div class='rrs-box' style='margin-bottom:6px;'><b>" + n.created_at + " · " + n.title + ":</b> " + n.body_text + "</div>").join("");
+        box.innerHTML = "<div class='panel-section'><h3>🏗️ Организатор · Доска официальных объявлений</h3>" +
+            "<div class='row-inline' style='margin-bottom:8px;'><input id='nt-title' class='dark-input' style='width:220px;' placeholder='Заголовок (Изменение ГИ №1)'><input id='nt-body' class='dark-input' placeholder='Текст объявления для участников'><button class='btn btn-primary btn-sm' id='nt-add-btn'>Опубликовать</button></div>" + nList + "</div>";
+        document.getElementById("nt-add-btn").onclick = async function () {
+            await apiJson("/api/v5/notices/" + activeRegattaId, { method: "POST", body: JSON.stringify({ title: document.getElementById("nt-title").value, body_text: document.getElementById("nt-body").value }) });
+            renderSpecialistJudgeTab(box, "organizer");
+        };
+    } else {
+        const hdrTxt = roleKey === "start_judge" ? "🚩 Пульт Стартового судна ГК" : "🏁 Пульт Финишного судна ГК";
+        box.innerHTML = "<div class='panel-section'><h3>" + hdrTxt + "</h3><div class='btn-row' style='margin-bottom:10px;'><button class='btn btn-success btn-sm' onclick=\"sendRaceCmd('START_TIMER',{seconds:300})\">Старт 5 мин (Пр. 26)</button><button class='btn btn-primary btn-sm' onclick=\"sendRaceCmd('START_TIMER',{seconds:180})\">Старт 3 мин</button><button class='btn btn-danger btn-sm' onclick=\"sendRaceCmd('GENERAL_RECALL')\">Общий отзыв (1-й зам.)</button></div><div class='rrs-box'>Для ввода стартовых и финишных протоколов перейдите во вкладку «📋 Секретарь → 3. Гонки и 4 Протокола».</div></div>";
+    }
+}
+
+let coachMiniMap = null, coachMiniLayer = null;
+
+async function renderV5CoachZone() {
+    const body = document.getElementById("v5-modal-body");
+    if (!v5AuthSession.verified) {
+        body.innerHTML = "<div class='panel-section' style='max-width:420px;margin:40px auto;text-align:center;'><h3>🎓 Вход в «Тренерскую» по PIN-коду</h3><p class='hint-lbl' style='margin:8px 0 14px;'>Введите персональный PIN тренера (по умолчанию 0002) или PIN тренера на регату</p><input id='v5-coach-pin-inp' class='dark-input' maxlength='4' placeholder='0000' style='font-size:28px;text-align:center;letter-spacing:10px;font-weight:900;'><div id='v5-coach-pin-err' style='color:#f87171;font-size:12px;margin-top:8px;'></div></div>";
+        const inp = document.getElementById("v5-coach-pin-inp");
+        inp.focus();
+        inp.oninput = async function () {
+            if (inp.value.trim().length === 4) {
+                try {
+                    const res = await apiJson("/api/v5/auth/verify_pin", { method: "POST", body: JSON.stringify({ pin: inp.value.trim() }) });
+                    v5AuthSession = { verified: true, role: res.role, user: res.user, activeRegatta: res.active_regatta, calendar: res.calendar || new Array() };
+                    openV5OfficeModal("coach");
+                } catch (e) {
+                    document.getElementById("v5-coach-pin-err").textContent = "Неверный PIN-код тренера";
+                    inp.value = "";
+                }
+            }
+        };
+        return;
+    }
+
+    const stData = await apiJson("/api/v5/coach/students");
+    const students = stData.students || new Array();
+    const boats = Object.values((lastState && lastState.boats) || {});
+    const trData = await apiJson("/api/tracks").catch(() => ({ tracks: new Array() }));
+    const srcOpts = boats.map(b => "<option value='LIVE:" + b.client_id + "'>🟢 " + b.sail_number + " (" + b.boat_class + " · " + b.helm_name + ")</option>").join("") +
+        (trData.tracks || new Array()).map(fn => "<option value='FILE:" + fn + "'>📁 Архив: " + fn + "</option>").join("");
+    const stRows = students.map(s => "<tr><td><b>" + s.full_name + "</b></td><td>" + s.sail_number + "</td><td>" + s.boat_class + "</td><td>" + s.total_hours + " ч / " + s.total_km + " км</td><td><button class='btn btn-primary btn-xs' onclick='logCoachSess(" + s.id + ")'>+ Трен.</button></td></tr>").join("");
+
+    body.innerHTML = "<div style='display:grid;grid-template-columns:1.35fr 1fr;gap:14px;'>" +
+        "<div class='panel-section'><div class='section-header'><h3>📊 Дебрифинг и Аналитика (Sail Tactician Engine)</h3><button class='btn btn-danger btn-xs' onclick='v5AuthSession.verified=false;renderV5CoachZone()'>Выйти из PIN</button></div>" +
+        "<div class='row-inline' style='margin-bottom:8px;'><select id='cz-src' class='dark-input'>" + srcOpts + "</select><button class='btn btn-success btn-sm' id='cz-run-btn'>Разобрать трек</button></div>" +
+        "<div style='display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;'>" +
+        "<div><span class='hint-lbl'>Обрезка старт: <b id='cz-t0-l'>0%</b></span><input type='range' id='cz-t0' min='0' max='80' value='0' style='width:100%;'></div>" +
+        "<div><span class='hint-lbl'>Обрезка финиш: <b id='cz-t1-l'>100%</b></span><input type='range' id='cz-t1' min='20' max='100' value='100' style='width:100%;'></div></div>" +
+        "<div id='cz-minimap' style='height:250px;border-radius:8px;border:1px solid #334155;margin-bottom:8px;background:#0a2540;'></div>" +
+        "<div id='cz-metrics-box'></div></div>" +
+        "<div style='display:flex;flex-direction:column;gap:10px;'>" +
+        "<div class='panel-section'><h3>👥 Воспитанники и Учёт наката</h3>" +
+        "<div class='row-inline' style='margin-bottom:6px;flex-wrap:wrap;'><input id='ch-st-name' class='dark-input' style='width:150px;' placeholder='ФИО'><input id='ch-st-sail' class='dark-input' style='width:85px;' placeholder='Парус'><select id='ch-st-cls' class='dark-input' style='width:95px;'><option>Оптимист</option><option>Луч</option><option>Кадет</option><option>420</option></select><button class='btn btn-success btn-xs' id='ch-st-add'>+</button></div>" +
+        "<table class='sr-table'><thead><tr><th>ФИО</th><th>Парус</th><th>Класс</th><th>Накат</th><th></th></tr></thead><tbody>" + stRows + "</tbody></table></div>" +
+        "<details open class='panel-section'><summary style='cursor:pointer;font-weight:800;color:#38bdf8;font-size:12px;'>📚 БАЗА ЗНАНИЙ ТРЕНЕРА (Методики анализа)</summary>" +
+        "<div class='rrs-box' style='font-size:11px;line-height:1.45;margin-top:6px;max-height:240px;overflow-y:auto;'>" +
+        "<b>1. Старт (Line Bias & Burn):</b> Перекос линии 10° даёт выигрыш до 15 м на старте. Идеал: пересечение линии в 00:00 на скорости ≥ 90%.<br>" +
+        "<b>2. Лавировка (VMG & Lift/Header):</b> VMG = SOG × cos(TWA). Поворот делается на <i>отходе</i> ветра (Header); на <i>заходе</i> (Lift) продолжаем галс.<br>" +
+        "<b>3. Норма поворотов:</b> 2 базовых поворота + 1 на каждые 300 м лавировки. Лишний оверштаг стоит 1.5–3.5 LOA.<br>" +
+        "<b>4. Биомеханика поворота:</b> Потеря скорости в апексе ≤ 20%, разгон до 92% за 4–7 сек.<br>" +
+        "<b>5. Асимметрия галсов:</b> Разница VMG между левым и правым галсом > 3.5% указывает на разную набивку вант или посадку.<br>" +
+        "<b>6. Огибание знаков:</b> Траектория Wide-In, Tight-Out (широкий заход 1.5–2 LOA, выход вплотную < 0.5 LOA).</div></details></div></div>";
+
+    setTimeout(function () {
+        if (coachMiniMap) { try { coachMiniMap.remove(); } catch (_) {} }
+        coachMiniMap = L.map("cz-minimap").setView([56.090, 60.730], 14);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18 }).addTo(coachMiniMap);
+        coachMiniLayer = L.layerGroup().addTo(coachMiniMap);
+        runEmbeddedCoachDebrief();
+    }, 100);
+
+    document.getElementById("cz-run-btn").onclick = runEmbeddedCoachDebrief;
+    const t0 = document.getElementById("cz-t0"), t1 = document.getElementById("cz-t1");
+    t0.oninput = function () { document.getElementById("cz-t0-l").textContent = t0.value + "%"; };
+    t1.oninput = function () { document.getElementById("cz-t1-l").textContent = t1.value + "%"; };
+    t0.onchange = runEmbeddedCoachDebrief;
+    t1.onchange = runEmbeddedCoachDebrief;
+    document.getElementById("ch-st-add").onclick = async function () {
+        const fn = document.getElementById("ch-st-name").value.trim();
+        if (!fn) return;
+        await apiJson("/api/v5/coach/students", { method: "POST", body: JSON.stringify({ full_name: fn, sail_number: document.getElementById("ch-st-sail").value, boat_class: document.getElementById("ch-st-cls").value }) });
+        renderV5CoachZone();
+    };
+}
+
+async function runEmbeddedCoachDebrief() {
+    const sel = document.getElementById("cz-src");
+    const box = document.getElementById("cz-metrics-box");
+    if (!sel || !sel.value || !box) return;
+    const t0 = Number(document.getElementById("cz-t0").value || 0);
+    const t1 = Number(document.getElementById("cz-t1").value || 100);
+    const data = sel.value.startsWith("LIVE:")
+        ? await apiJson("/api/analytics/live/" + encodeURIComponent(sel.value.slice(5)) + "?trim_start=" + t0 + "&trim_end=" + t1)
+        : await apiJson("/api/analytics/track/" + encodeURIComponent(sel.value.slice(5)), { method: "POST", body: JSON.stringify({ trim_start: t0, trim_end: t1 }) });
+    if (!data.ok) { box.innerHTML = "<span class='hint-lbl'>" + (data.error || "Нет данных") + "</span>"; return; }
+
+    if (coachMiniMap && coachMiniLayer) {
+        coachMiniLayer.clearLayers();
+        const pts = data.points || new Array();
+        const maxS = Math.max(2, data.summary.max_kts || 8);
+        for (let i = 1; i < pts.length; i++) {
+            const r = Math.min(1, (pts[i].sog || 0) / maxS);
+            const col = r > 0.72 ? "#22c55e" : (r > 0.42 ? "#eab308" : "#ef4444");
+            L.polyline(new Array(new Array(pts[i - 1].lat, pts[i - 1].lon), new Array(pts[i].lat, pts[i].lon)), { color: col, weight: 4 }).addTo(coachMiniLayer);
+        }
+        ((data.maneuvers && data.maneuvers.tacks) || new Array()).forEach((t, idx) => {
+            const bg = t.good ? "#0284c7" : "#dc2626";
+            const ic = L.divIcon({ className: "", html: "<div style='background:" + bg + ";color:#fff;border:1px solid #fff;border-radius:50%;width:16px;height:16px;font-size:9px;font-weight:900;display:flex;align-items:center;justify-content:center;'>T</div>", iconSize: new Array(16, 16) });
+            L.marker(new Array(t.lat, t.lon), { icon: ic }).bindPopup("<b>Оверштаг #" + (idx + 1) + "</b><br>" + t.note).addTo(coachMiniLayer);
+        });
+        if (pts.length > 1) coachMiniMap.fitBounds(L.latLngBounds(pts.map(p => new Array(p.lat, p.lon))), { padding: new Array(20, 20) });
+    }
+
+    const s = data.summary, tc = data.tacks_compare;
+    const cards = (data.coach_cards || new Array()).map(c => "<div class='rrs-box' style='margin-bottom:5px;border-left-color:#f59e0b;font-size:11px;'><b>" + c.title + "</b><br>" + c.detail + "</div>").join("");
+    box.innerHTML = "<div class='boat-metrics' style='margin-bottom:6px;'><div><span>ДИСТ.</span>" + s.distance_m + " м</div><div><span>СР. КМ/Ч</span>" + (s.avg_kts * 1.852).toFixed(1) + "</div><div><span>ПОВОРОТЫ</span>" + s.tacks + " T / " + s.gybes + " G</div><div><span>ПОТЕРИ</span>-" + s.lost_loa + " LOA</div></div>" +"" + cards + "Лев. галс: " + tc.port_pct + "% (" + tc.port_vmg + " уз VMG) · Прав: " + tc.stbd_pct + "% (" + tc.stbd_vmg + " уз VMG)" + buildPolarSvg(data.polar) + "";
+}
+
+async function logCoachSess(sid) {
+    await apiJson("/api/v5/coach/training", { method: "POST", body: JSON.stringify({ student_id: sid, duration_min: 90, distance_km: 8.5 }) });
+    renderV5CoachZone();
+}
+
+async function renderV5LockerZone() {
+    const body = document.getElementById("v5-modal-body");
+    const nData = await apiJson("/api/v5/notices/" + activeRegattaId);
+    const nHtml = (nData.notices || new Array()).map(n => "<div class='rrs-box' style='margin-bottom:6px;'><b>" + n.created_at + " · " + n.title + ":</b> " + n.body_text + "</div>").join("") || "<span class='hint-lbl'>Объявлений пока нет.</span>";
+    body.innerHTML = "<div style='display:grid;grid-template-columns:1.3fr 1fr;gap:14px;'>" +
+        "<div class='panel-section'><h3>🎽 Раздевалка · Личный кабинет спортсмена</h3>" +
+        "<div class='row-inline' style='margin-bottom:10px;'><input id='lk-q' class='dark-input' placeholder='Введите номер паруса (RUS 101), ФИО или ID ВФПС'><button class='btn btn-primary btn-sm' id='lk-search-btn'>Найти</button></div>" +
+        "<div id='lk-res-box'><span class='hint-lbl'>Введите данные для просмотра заявок, протоколов и результатов.</span></div></div>" +
+        "<div style='display:flex;flex-direction:column;gap:10px;'>" +
+        "<div class='panel-section'><h3>📢 Официальная доска объявлений регаты</h3>" + nHtml + "</div>" +
+        "<div class='panel-section'><h3>⚖️ Подать протест / заявление на исправление (ППГ Пр. 61)</h3>" +
+        "<div class='row-inline' style='margin-bottom:6px;flex-wrap:wrap;gap:6px;'>" +
+        "<input id='lk-pr-my' class='dark-input' style='width:105px;' placeholder='Ваш парус'>" +
+        "<input id='lk-pr-opp' class='dark-input' style='width:105px;' placeholder='Ответчик / ГК'>" +
+        "<select id='lk-pr-rule' class='dark-input' style='width:140px;'><option>Пр. 10 (Галсы)</option><option>Пр. 11 (Связанные)</option><option>Пр. 18 (Зона знака)</option><option>Пр. 62 (RDG)</option></select></div>" +
+        "<textarea id='lk-pr-desc' class='dark-input' rows='2' placeholder='Кратко опишите инцидент на воде...' style='margin-bottom:6px;'></textarea>" +
+        "<button class='btn btn-danger btn-sm' id='lk-pr-send'>📨 Отправить в Протестовый комитет</button></div></div></div>";
+    document.getElementById("lk-pr-send").onclick = async function () {
+        const my = document.getElementById("lk-pr-my").value.trim().toUpperCase();
+        if (!my) return alert("Укажите ваш номер паруса!");
+        await apiJson("/api/regattas/" + activeRegattaId + "/protests", { method: "POST", body: JSON.stringify({ protestor_sail: my, protestee_sail: document.getElementById("lk-pr-opp").value.trim().toUpperCase(), rule_cited: document.getElementById("lk-pr-rule").value, incident_desc: document.getElementById("lk-pr-desc").value, decision: "Подан спортсменом (Ожидает слушания)" }) });
+        alert("Протест от паруса " + my + " зарегистрирован в Протестовом комитете!");
+        document.getElementById("lk-pr-desc").value = "";
+    };
+    document.getElementById("lk-search-btn").onclick = async function () {
+        const q = document.getElementById("lk-q").value.trim();
+        const res = await apiJson("/api/v5/locker/search?q=" + encodeURIComponent(q));
+        const rows = res.results || new Array();
+        document.getElementById("lk-res-box").innerHTML = rows.length
+            ? "<table class='sr-table'><thead><tr><th>Регата</th><th>Класс</th><th>Парус</th><th>Рулевой</th><th>Город</th><th>Статус</th></tr></thead><tbody>" +
+              rows.map(r => "<tr><td>" + (r.regatta_name || "-") + "</td><td>" + (r.class_name || "-") + "</td><td><b>" + r.sail_number + "</b></td><td>" + r.helm_name + "</td><td>" + (r.city || "-") + "</td><td>" + r.status + "</td></tr>").join("") + "</tbody></table>"
+            : "<span class='hint-lbl'>Записи не найдены.</span>";
+    };
+}
+
+async function renderV5OrgZone() {
+    const body = document.getElementById("v5-modal-body");
+    const auth = await apiJson("/api/v5/auth/verify_pin", { method: "POST", body: JSON.stringify({ pin: "0001" }) });
+    const cal = auth.calendar || new Array();
+    const rows = cal.map(c => "<tr><td>" + c.date_start + " — " + c.date_end + "</td><td><b>" + c.title + "</b></td><td>" + c.place + "</td><td>" + c.classes_info + "</td><td>" + c.rank_level + "</td><td>" + c.organizer + "</td></tr>").join("");
+    body.innerHTML = "<div class='panel-section'><h3>🏢 Организаторская · Официальный календарь соревнований ВФПС</h3>" +
+        "<table class='sr-table'><thead><tr><th>Сроки</th><th>Наименование соревнования</th><th>Место проведения</th><th>Классы яхт</th><th>Ранг</th><th>Проводящая организация</th></tr></thead><tbody>" + rows + "</tbody></table></div>";
+}
+
+setTimeout(function () {
+    mountV5TopNav();
+    initRulerByDoubleRightClick();
+    setInterval(updateMiniEfirFeed, 1500);
+}, 700);
+
+function printOfficialNotice(idx) {
+    const n = (window._lastNoticesList || new Array())[idx];
+    if (!n) return;
+    const w = window.open("", "_blank", "width=760,height=600");
+    w.document.write("<html><head><meta charset='utf-8'><title>Бланк объявления</title></head><body style='font-family:Times New Roman,serif;padding:30px;'><h3 style='text-align:center;border-bottom:2px solid #000;padding-bottom:8px;'>ОФИЦИАЛЬНОЕ ОБЪЯВЛЕНИЕ ГОНОЧНОГО КОМИТЕТА</h3><p><b>Время публикации:</b> " + n.created_at + "</p><p><b>Тема:</b> " + n.title + "</p><div style='border:1px solid #333;padding:16px;margin:16px 0;font-size:16px;min-height:100px;'>" + n.body_text + "</div><p style='margin-top:30px;'>Председатель ГК ______________________ &nbsp;&nbsp;&nbsp;&nbsp; Главный секретарь ______________________</p><script>window.print();<\/script></body></html>");
+    w.document.close();
+}
+
+function drawPkDiagram(rule) {
+    const el = document.getElementById("pk-svg-box");
+    if (!el) return;
+    el.innerHTML = "<svg width='200' height='110' viewBox='0 0 200 110'><text x='100' y='12' fill='#38bdf8' font-size='9' text-anchor='middle'>↓ ВЕТЕР · " + rule + " (1→5)</text>" +
+        "<polygon points='45,85 52,70 59,85' fill='#3b82f6' opacity='0.35'/><polygon points='70,68 77,53 84,68' fill='#3b82f6' opacity='0.65'/><polygon points='95,52 102,37 109,52' fill='#3b82f6' stroke='#fff'/>" +
+        "<polygon points='155,85 148,70 141,85' fill='#facc15' opacity='0.35'/><polygon points='130,68 123,53 116,68' fill='#facc15' opacity='0.65'/><polygon points='108,52 101,37 94,52' fill='#facc15' stroke='#fff'/></svg>";
+}
+
+async function saveV5Alert(code, patch) {
+    await apiJson("/api/v5/slesarka/alerts/" + encodeURIComponent(code), { method: "PATCH", body: JSON.stringify(patch) });
+}
+function evalSmartRegattaAlerts(rm) {
+    const out = new Array(), boats = Object.values((lastState && lastState.boats) || {});
+    const rc = (lastState && lastState.race) || {}, nowSec = Date.now() / 1000;
+    let ocsCnt = 0;
+    boats.forEach(b => {
+        const t = b.telemetry || {}, heel = Math.abs(Number(t.heel || 0)), sog = Number(t.sog || 0), bat = Number(b.battery || 100);
+        if (rm.CAPSIZE && rm.CAPSIZE.enabled && heel >= rm.CAPSIZE.threshold_val) out.push(rm.CAPSIZE.template_text.replace("{sail}", b.sail_number).replace("{cls}", b.boat_class));
+        if (rm.NO_WAY && rm.NO_WAY.enabled && rc.race_status === "RACING" && sog < rm.NO_WAY.threshold_val) out.push(rm.NO_WAY.template_text.replace("{sail}", b.sail_number).replace("{val}", rm.NO_WAY.threshold_val));
+        if (rm.SIGNAL_LOST && rm.SIGNAL_LOST.enabled && (nowSec - Number(b.last_seen || nowSec)) > rm.SIGNAL_LOST.threshold_val) out.push(rm.SIGNAL_LOST.template_text.replace("{sail}", b.sail_number).replace("{val}", rm.SIGNAL_LOST.threshold_val).replace("{bat}", bat));
+        if (rm.BOUNDARY_BREACH && rm.BOUNDARY_BREACH.enabled && b.boundary_violation) out.push(rm.BOUNDARY_BREACH.template_text.replace("{sail}", b.sail_number));
+        if (b.auto_ocs_flag) { ocsCnt++; if (rm.OCS_UNRESOLVED && rm.OCS_UNRESOLVED.enabled) out.push(rm.OCS_UNRESOLVED.template_text.replace("{sail}", b.sail_number)); }
+    });
+    if (rm.GENERAL_RECALL_HINT && rm.GENERAL_RECALL_HINT.enabled && boats.length > 0 && (ocsCnt / boats.length * 100) > rm.GENERAL_RECALL_HINT.threshold_val) {
+        out.push(rm.GENERAL_RECALL_HINT.template_text.replace("{val}", rm.GENERAL_RECALL_HINT.threshold_val));
+    }
+    return out;
+}
+
+async function inspectV5DbTable() {
+    const tbl = document.getElementById("sl-db-tbl").value;
+    const box = document.getElementById("sl-db-view");
+    const res = await apiJson("/api/v5/slesarka/db/" + tbl);
+    const rows = res.rows || new Array();
+    if (!rows.length) { box.innerHTML = "<span class='hint-lbl'>Таблица пуста</span>"; return; }
+    const cols = Object.keys(rows[0]).slice(0, 9);
+    box.innerHTML = "<table class='sr-table'><thead><tr>" + cols.map(c => "<th>" + c + "</th>").join("") + "</tr></thead><tbody>" + rows.map(r => "<tr>" + cols.map(c => "<td>" + String(r[c] ?? "") + "</td>").join("") + "</tr>").join("") + "</tbody></table>";
+}

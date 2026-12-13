@@ -1,0 +1,222 @@
+import json, time
+from datetime import datetime
+from fastapi import APIRouter, HTTPException
+from database import get_db, _generate_unique_pins, new_uuid, now_ms
+
+router = APIRouter(prefix="/api/v5", tags=["PaRUS v5.0"])
+
+def _calc_age(birth_str: str) -> str:
+    if not birth_str: return "-"
+    for fmt in ("%Y-%m-%d", "%d.%m.%Y", "%Y"):
+        try:
+            dt = datetime.strptime(birth_str.strip(), fmt)
+            now = datetime.now()
+            yrs = now.year - dt.year - ((now.month, now.day) < (dt.month, dt.day) if fmt != "%Y" else 0)
+            return f"{yrs} лет" if 0 <= yrs < 120 else "-"
+        except Exception: pass
+    return "-"
+
+@router.post("/auth/verify_pin")
+async def v5_verify_pin(payload: dict):
+    raw_pin = str(payload.get("pin") or "").strip().upper()
+    clean_pin = raw_pin.replace("-", "").replace(" ", "")
+    if not clean_pin: raise HTTPException(status_code=400, detail="Введите PIN или мандат XX-XXXX")
+    conn = get_db()
+    today = datetime.now().strftime("%Y-%m-%d")
+    st = conn.execute("SELECT * FROM regatta_state WHERE id = 1").fetchone()
+    if clean_pin == str(st["master_pin"] or "9999"):
+        conn.close()
+        return {"status": "ok", "level": 3, "auth_type": "MASTER_ADMIN", "role": "admin", "user": {"full_name": "Системный администратор", "judge_category": "ROOT"}}
+    ap = conn.execute("SELECT * FROM access_pins WHERE pin_code = ?", (clean_pin,)).fetchone()
+    if ap:
+        ap_d = dict(ap)
+        if not ap_d["is_active"]:
+            conn.close(); raise HTTPException(status_code=403, detail="Паспорт приостановлен администратором (ВЫКЛ)")
+        if ap_d["valid_to"] and ap_d["valid_to"] < today:
+            conn.close(); raise HTTPException(status_code=403, detail=f"Срок действия паспорта истёк ({ap_d['valid_to']})")
+        conn.execute("UPDATE access_pins SET last_active_ts = ? WHERE id = ?", (time.time(), ap_d["id"]))
+        conn.commit()
+        active_reg = None
+        if ap_d["active_regatta_id"]:
+            r = conn.execute("SELECT * FROM regattas WHERE id = ?", (ap_d["active_regatta_id"],)).fetchone()
+            if r: active_reg = dict(r)
+        busy_cals = {r["calendar_event_id"] for r in conn.execute("SELECT calendar_event_id FROM regattas WHERE calendar_event_id > 0").fetchall()}
+        cal = [dict(r) for r in conn.execute("SELECT * FROM vfps_calendar WHERE date_end >= ? ORDER BY date_start ASC", (today,)).fetchall() if r["id"] not in busy_cals]
+        conn.close()
+        return {"status": "ok", "level": 2, "auth_type": "PASSPORT", "user": ap_d, "role": ap_d["role"], "active_regatta": active_reg, "calendar": cal}
+    pins = json.loads(st["pins_json"] or "{}")
+    reg_id = int(st["active_regatta_id"] or 1)
+    role_code = clean_pin[-4:] if len(clean_pin) == 6 else clean_pin
+    if len(clean_pin) == 6 and int(clean_pin[:2]) != reg_id:
+        conn.close(); raise HTTPException(status_code=403, detail=f"Мандат от другой регаты (#{int(clean_pin[:2])}), активна #{reg_id}")
+    matched_role = next((rk for rk, code in pins.items() if str(code) == role_code), None)
+    if matched_role:
+        reg = conn.execute("SELECT * FROM regattas WHERE id = ?", (reg_id,)).fetchone()
+        conn.close()
+        return {"status": "ok", "level": 1, "auth_type": "MANDATE", "role": matched_role, "mandate": f"{reg_id:02d}-{role_code}", "active_regatta": dict(reg) if reg else None}
+    conn.close()
+    raise HTTPException(status_code=401, detail="Неверный паспорт (4 цифры) или мандат регаты (XX-XXXX)")
+
+@router.get("/slesarka/pins")
+async def v5_list_pins():
+    conn = get_db()
+    now = time.time()
+    rows = []
+    for r in conn.execute("SELECT * FROM access_pins ORDER BY id ASC").fetchall():
+        d = dict(r)
+        d["age_text"] = _calc_age(d.get("birth_date") or "")
+        d["is_online_now"] = bool(d["is_active"] and (now - float(d["last_active_ts"] or 0)) < 180.0)
+        rows.append(d)
+    st = conn.execute("SELECT pins_json, pins_date, active_regatta_id, master_pin FROM regatta_state WHERE id = 1").fetchone()
+    rid = int(st["active_regatta_id"] or 1)
+    raw_s = json.loads(st["pins_json"] or "{}")
+    mandates = {k: f"{rid:02d}-{v}" for k, v in raw_s.items()}
+    conn.close()
+    return {"personal_pins": rows, "session_pins": raw_s, "mandates": mandates, "pins_date": st["pins_date"], "active_regatta_id": rid, "master_pin": st["master_pin"] or "9999"}
+
+@router.post("/slesarka/pins")
+async def v5_create_pin(payload: dict):
+    conn = get_db()
+    conn.execute("INSERT INTO access_pins (role, full_name, judge_category, birth_date, city, pin_code, valid_from, valid_to, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)", (str(payload.get("role") or "chief_judge"), str(payload.get("full_name") or "").strip(), str(payload.get("judge_category") or "СС1К").strip(), str(payload.get("birth_date") or ""), str(payload.get("city") or ""), str(payload.get("pin_code") or "").strip(), str(payload.get("valid_from") or datetime.now().strftime("%Y-%m-%d")), str(payload.get("valid_to") or "2028-12-31")))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+@router.patch("/slesarka/pins/{pin_id}/toggle")
+async def v5_toggle_pin(pin_id: int):
+    conn = get_db()
+    row = conn.execute("SELECT is_active FROM access_pins WHERE id = ?", (pin_id,)).fetchone()
+    if row:
+        conn.execute("UPDATE access_pins SET is_active = ? WHERE id = ?", (0 if row["is_active"] else 1, pin_id))
+        conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+@router.post("/slesarka/kick/{pin_id}")
+async def v5_kick_pin(pin_id: int):
+    conn = get_db()
+    conn.execute("UPDATE access_pins SET last_active_ts = 0 WHERE id = ?", (pin_id,))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+@router.post("/judge/create_regatta")
+async def v5_create_regatta(payload: dict):
+    pin_id = int(payload.get("pin_id") or 0)
+    cal_id = int(payload.get("calendar_id") or 0)
+    conn = get_db()
+    ap = conn.execute("SELECT * FROM access_pins WHERE id = ?", (pin_id,)).fetchone()
+    cj_name = ap["full_name"] if ap else str(payload.get("chief_judge_name") or "Главный судья")
+    cj_pin = ap["pin_code"] if ap else ""
+    name = str(payload.get("name") or "").strip()
+    place = str(payload.get("place") or "оз. Синара, г. Снежинск").strip()
+    dates = datetime.now().strftime("%d.%m.%Y")
+    if cal_id > 0:
+        ev = conn.execute("SELECT * FROM vfps_calendar WHERE id = ?", (cal_id,)).fetchone()
+        if ev:
+            name = ev["title"]
+            place = ev["place"] or place
+            dates = f"{ev['date_start']} — {ev['date_end']}"
+    if not name: name = f"Регата ({dates})"
+    cur = conn.cursor()
+    cur.execute("INSERT INTO regattas (sync_uuid, updated_at_ms, name, place, dates, chief_judge_name, owner_pin_id, chief_judge_pin, calendar_event_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (new_uuid(), now_ms(), name, place, dates, cj_name, pin_id, cj_pin, cal_id, time.time()))
+    rid = cur.lastrowid
+    for cname in ("Оптимист", "Луч"):
+        cur.execute("INSERT INTO regatta_classes (sync_uuid, updated_at_ms, regatta_id, name, boat_spec_key) VALUES (?, ?, ?, ?, ?)", (new_uuid(), now_ms(), rid, cname, cname))
+    cur.execute("INSERT INTO races (sync_uuid, updated_at_ms, regatta_id, name, race_order, included, race_date, start_date) VALUES (?, ?, ?, 'Гонка 1', 1, 1, ?, ?)", (new_uuid(), now_ms(), rid, datetime.now().strftime("%d-%m-%Y"), datetime.now().strftime("%d-%m-%Y")))
+    new_pins = _generate_unique_pins()
+    conn.execute("UPDATE regatta_state SET is_running = 1, active_regatta_id = ?, pins_json = ? WHERE id = 1", (rid, json.dumps(new_pins)))
+    if pin_id > 0: conn.execute("UPDATE access_pins SET active_regatta_id = ? WHERE id = ?", (rid, pin_id))
+    conn.commit()
+    conn.close()
+    return {"status": "ok", "regatta_id": rid, "chief_judge_name": cj_name, "pins": new_pins}
+
+@router.post("/judge/regenerate_pins/{regatta_id}")
+async def v5_regen_regatta_pins(regatta_id: int):
+    new_pins = _generate_unique_pins()
+    conn = get_db()
+    conn.execute("UPDATE regatta_state SET active_regatta_id = ?, pins_json = ? WHERE id = 1", (regatta_id, json.dumps(new_pins)))
+    conn.commit()
+    conn.close()
+    return {"status": "ok", "pins": new_pins}
+
+@router.get("/notices/{regatta_id}")
+async def v5_get_notices(regatta_id: int):
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM official_notices WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
+    conn.close()
+    return {"notices": rows}
+
+@router.post("/notices/{regatta_id}")
+async def v5_add_notice(regatta_id: int, payload: dict):
+    conn = get_db()
+    conn.execute("INSERT INTO official_notices (regatta_id, title, body_text, author_role, created_at) VALUES (?, ?, ?, ?, ?)", (regatta_id, str(payload.get("title") or "Объявление ГК"), str(payload.get("body_text") or ""), str(payload.get("author_role") or "Организатор"), datetime.now().strftime("%d.%m %H:%M")))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+@router.get("/coach/students")
+async def v5_get_students(coach_pin: str = ""):
+    conn = get_db()
+    q = "SELECT * FROM coach_students WHERE coach_pin = ? ORDER BY id DESC" if coach_pin else "SELECT * FROM coach_students ORDER BY id DESC"
+    rows = [dict(r) for r in (conn.execute(q, (coach_pin,)).fetchall() if coach_pin else conn.execute(q).fetchall())]
+    conn.close()
+    return {"students": rows}
+
+@router.post("/coach/students")
+async def v5_add_student(payload: dict):
+    conn = get_db()
+    conn.execute("INSERT INTO coach_students (coach_pin, full_name, birth_date, sail_number, boat_class, rank_title, vfps_id) VALUES (?, ?, ?, ?, ?, ?, ?)", (str(payload.get("coach_pin") or "0002"), str(payload.get("full_name") or "").strip(), str(payload.get("birth_date") or ""), str(payload.get("sail_number") or "").upper(), str(payload.get("boat_class") or "Оптимист"), str(payload.get("rank_title") or "б/р"), str(payload.get("vfps_id") or "")))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+@router.post("/coach/training")
+async def v5_log_training(payload: dict):
+    sid = int(payload.get("student_id") or 0)
+    dist = float(payload.get("distance_km") or 0.0)
+    mins = int(payload.get("duration_min") or 0)
+    conn = get_db()
+    conn.execute("INSERT INTO training_logs (coach_pin, session_date, student_id, attended, distance_km, duration_min, tacks_count, task_note) VALUES (?, ?, ?, 1, ?, ?, ?, ?)", (str(payload.get("coach_pin") or "0002"), datetime.now().strftime("%Y-%m-%d"), sid, dist, mins, int(payload.get("tacks_count") or 0), str(payload.get("task_note") or "")))
+    if sid > 0: conn.execute("UPDATE coach_students SET total_hours = total_hours + ?, total_km = total_km + ? WHERE id = ?", (round(mins / 60.0, 2), dist, sid))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+@router.get("/locker/search")
+async def v5_locker_search(q: str = ""):
+    term = f"%{q.strip()}%"
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT e.*, r.name as regatta_name, c.name as class_name FROM entries e LEFT JOIN regattas r ON e.regatta_id = r.id LEFT JOIN regatta_classes c ON e.class_id = c.id WHERE e.sail_number LIKE ? OR e.helm_name LIKE ? OR e.vfps_id LIKE ? ORDER BY e.id DESC LIMIT 30", (term, term, term)).fetchall()]
+    conn.close()
+    return {"results": rows}
+
+@router.get("/slesarka/alerts")
+async def v5_get_alerts():
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM alert_rules ORDER BY rowid ASC").fetchall()]
+    conn.close()
+    return {"rules": rows}
+
+@router.patch("/slesarka/alerts/{code}")
+async def v5_patch_alert(code: str, payload: dict):
+    conn = get_db()
+    if "enabled" in payload: conn.execute("UPDATE alert_rules SET enabled = ? WHERE code = ?", (int(bool(payload["enabled"])), code))
+    if "threshold_val" in payload: conn.execute("UPDATE alert_rules SET threshold_val = ? WHERE code = ?", (float(payload["threshold_val"]), code))
+    if "template_text" in payload: conn.execute("UPDATE alert_rules SET template_text = ? WHERE code = ?", (str(payload["template_text"]), code))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+@router.get("/slesarka/db/{table_name}")
+async def v5_inspect_table(table_name: str):
+    allowed = {"regattas", "entries", "races", "race_protocols", "access_pins", "protest_forms", "measurements", "alert_rules", "vfps_calendar", "official_notices"}
+    if table_name not in allowed: raise HTTPException(status_code=400, detail="Таблица недоступна")
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute(f"SELECT * FROM {table_name} ORDER BY rowid DESC LIMIT 40").fetchall()]
+    conn.close()
+    return {"rows": rows}
+@router.post("/slesarka/backup")
+async def v5_make_backup():
+    from database import create_emergency_backup
+    create_emergency_backup()
+    return {"status": "ok"}

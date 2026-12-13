@@ -1,3 +1,43 @@
+
+function makeTableSortable(tbl) {
+    const ths = tbl.querySelectorAll("th");
+    ths.forEach(function (th, colIdx) {
+        th.style.cursor = "pointer";
+        th.title = "Нажмите для сортировки по этому столбцу";
+        let asc = true;
+        th.onclick = function () {
+            const rows = Array.from(tbl.querySelectorAll("tr")).slice(1);
+            rows.sort(function (a, b) {
+                const va = (a.children[colIdx] ? a.children[colIdx].textContent : "").trim();
+                const vb = (b.children[colIdx] ? b.children[colIdx].textContent : "").trim();
+                const na = parseFloat(va.replace(",", "."));
+                const nb = parseFloat(vb.replace(",", "."));
+                if (!isNaN(na) && !isNaN(nb)) {
+                    return asc ? (na - nb) : (nb - na);
+                }
+                return asc ? va.localeCompare(vb, "ru") : vb.localeCompare(va, "ru");
+            });
+            asc = !asc;
+            rows.forEach(function (r) { tbl.appendChild(r); });
+        };
+    });
+}
+
+
+const badgeFields = [
+    { key: "rank", label: "Место", on: true },
+    { key: "sail", label: "Парус", on: true },
+    { key: "speed", label: "Скорость (км/ч)", on: true },
+    { key: "gap", label: "Отрыв", on: false },
+    { key: "cog", label: "Курс (°)", on: false }
+];
+
+
+const classBadgeHidden = {};
+let camPitchDeg = 0;
+let camYawDeg = 0;
+const smoothBoatPos = {};
+
 const WS_PROTO = location.protocol === "https:" ? "wss:" : "ws:";
 const CLIENT_ID = "DIRECTOR_" + Math.floor(1000 + Math.random() * 9000);
 
@@ -20,7 +60,7 @@ let selectedRaceId = null;
 let selectedProtocolType = "FINISH";
 
 const BOAT_LOA_MAP = {
-    "Оптимист": 2.31, "Кадет": 3.22, "Луч": 4.00, "420": 4.20,
+    "Оптимист": 2.31, "Кадет": 3.22, "Луч": 4.23, "420": 4.20,
     "ILCA 4": 4.23, "ILCA 6": 4.23, "ILCA 7": 4.23, "29er": 4.40,
     "Финн": 4.50, "470": 4.70, "Микро": 5.50, "SB20": 6.15,
     "MX700": 6.93, "Open 800": 8.00
@@ -234,7 +274,7 @@ function openPinsModal(overrideData) {
     const ip = (overrideData && overrideData.lan_ip) || (lastState && lastState.lan_ip) || location.hostname;
     const port = location.port || "8000";
     const labels = {
-        racer: "Спортсмены (Яхты)", chief_judge: "Главный судья (ГК)",
+        racer: "Спортсмены (Яхты)", coach: "Тренер команды", chief_judge: "Главный судья (ГК)",
         course_setter: "Установщик дистанции", start_judge: "Стартовое судно ГК",
         finish_judge: "Финишное судно ГК", umpire: "Ампайры (Вода)",
         measurer: "Меритель (Обмер)", shore_judge: "Береговой судья"
@@ -272,7 +312,8 @@ function updateWind() {
     const mode = document.getElementById("wind-mode").value || "AUTO";
     const dir = Number(document.getElementById("wind-dir").value || 180);
     const speed = Number(document.getElementById("wind-spd").value || 8.5);
-    const sensor_override = Boolean(document.getElementById("wind-sensor-ovr").checked);
+    const ovrEl = document.getElementById("wind-sensor-ovr");
+    const sensor_override = Boolean(ovrEl && ovrEl.checked);
     sendRaceCmd("SET_WIND", { mode: mode, dir: dir, speed: speed, sensor_override: sensor_override });
 }
 
@@ -492,53 +533,85 @@ function metersToPx(meters, lat) {
     return Math.max(14, Math.round(meters / mPerPx));
 }
 
-function buildBoatSvgIcon(boat, rankIdx, color, windDir, gapText) {
-    const t = boat.telemetry || {};
+function buildBoatSvgIcon(boat, rankIdx, color, windDir, gapText, dispPos) {
+    const t = dispPos || boat.telemetry || {};
     const cog = Number(t.cog || t.cog_deg || 0);
     const heel = Number(t.heel || 0);
     const kmh = (Number(t.sog || t.sog_kts || 0) * 1.852).toFixed(1);
-    const loaM = BOAT_LOA_MAP[boat.boat_class] || 2.31;
-    const sz = Math.max(24, Math.min(84, metersToPx(loaM * 1.6, t.lat)));
+    const clsName = boat.boat_class || "Оптимист";
+    const loaM = BOAT_LOA_MAP[clsName] || 2.31;
+    const sz = Math.max(20, Math.min(96, metersToPx(loaM, t.lat)));
     const half = Math.round(sz / 2);
 
-    const diff = ((cog - windDir + 540) % 360) - 180;
-    const isPort = diff >= 0;
-    const sailAngle = isPort ? -32 : 32;
+    const relWind = ((cog - windDir + 540) % 360) - 180;
+    const absTwa = Math.abs(relWind);
+    const isPort = relWind >= 0;
+    const trimDeg = Math.min(78, Math.max(18, (absTwa / 180.0) * 82.0));
+    const sailAngle = isPort ? -trimDeg : trimDeg;
     const tackEdge = isPort ? "#ef4444" : "#22c55e";
-    const heelShift = Math.max(-5, Math.min(5, heel * 0.25));
-    const isPen = Boolean(boat.auto_ocs_flag || boat.active_penalty_turns > 0);
-    const badgeBg = isPen ? "linear-gradient(180deg,#dc2626,#7f1d1d)" : (rankIdx === 0 ? "linear-gradient(180deg,#065f46,#022c22)" : "linear-gradient(180deg,#1e293b,#090d16)");
-    const borderCol = isPen ? "#fca5a5" : (rankIdx === 0 ? "#facc15" : color);
-    const star = rankIdx === 0 ? "★ " : "";
-    const penTxt = boat.auto_ocs_flag ? " " + boat.auto_ocs_flag : (boat.active_penalty_turns > 0 ? " P:" + boat.active_penalty_turns : "");
+    const heelShift = Math.max(-4, Math.min(4, heel * 0.22));
 
-    const svgHull = "<svg width='" + sz + "' height='" + sz + "' viewBox='-26 -26 52 52' style='overflow:visible;display:block;'>" +
+    // Коэффициент 3D-перспективы (0 при виде сверху -> 1 при наклоне камеры к горизонту)
+    const pRatio = Math.min(1.0, camPitchDeg / 65.0);
+    const invYaw = -camYawDeg;
+    const invPitch = -Math.round(camPitchDeg * 0.88);
+    const mastH = Math.round(sz * (0.65 + pRatio * 0.85));
+
+    const isPen = Boolean(boat.auto_ocs_flag || boat.active_penalty_turns > 0);
+    const badgeBg = isPen ? "rgba(185,28,28,0.92)" : (rankIdx === 0 ? "rgba(6,78,59,0.92)" : "rgba(15,23,42,0.88)");
+    const borderCol = isPen ? "#fca5a5" : (rankIdx === 0 ? "#facc15" : color);
+    const star = rankIdx === 0 ? "★" : "";
+
+    // 1. Плоский водный слой (тень, кильватер, 3D-корпус лодки)
+    const hullSvg = "<svg width='" + sz + "' height='" + sz + "' viewBox='-28 -28 56 56' style='overflow:visible;display:block;'>" +
         "<g transform='rotate(" + cog + ")'>" +
-        "<ellipse cx='" + (3 + heelShift) + "' cy='4' rx='9' ry='21' fill='rgba(0,0,0,0.55)'/>" +
-        "<path d='M -4,18 L -8,25 L 8,25 L 4,18 Z' fill='rgba(255,255,255,0.35)'/>" +
-        "<path d='M 0,-22 C 9,-12 10,6 7,18 L -7,18 C -10,6 -9,-12 0,-22 Z' fill='#0f172a' stroke='#ffffff' stroke-width='1.8'/>" +
-        "<path d='M 0,-20 C 7,-11 8,5 5.5,16.5 L -5.5,16.5 C -8,5 -7,-11 0,-20 Z' fill='" + color + "'/>" +
-        "<path d='M 0,-16 C 4,-8 5,4 3.5,14 L -3.5,14 C -5,4 -4,-8 0,-16 Z' fill='rgba(2,6,23,0.65)'/>" +
-        "<line x1='0' y1='17' x2='" + (-heelShift) + "' y2='23' stroke='#facc15' stroke-width='2' stroke-linecap='round'/>" +
-        "<g transform='rotate(" + sailAngle + " 0 -7)'>" +
-        "<path d='M 0,-8 Q " + (sailAngle > 0 ? "14" : "-14") + ",4 0,18 Q " + (sailAngle > 0 ? "6" : "-6") + ",5 0,-8 Z' fill='rgba(255,255,255,0.96)' stroke='" + tackEdge + "' stroke-width='2.2'/>" +
-        "<line x1='0' y1='0' x2='" + (sailAngle > 0 ? "7" : "-7") + "' y2='1' stroke='#94a3b8' stroke-width='1.2'/>" +
-        "<line x1='0' y1='8' x2='" + (sailAngle > 0 ? "6" : "-6") + "' y2='9' stroke='#94a3b8' stroke-width='1.2'/>" +
-        "</g>" +
-        "<circle cx='0' cy='-7' r='2.5' fill='#facc15' stroke='#090d16' stroke-width='1'/>" +
+        "<ellipse cx='" + (4 + heelShift) + "' cy='5' rx='10' ry='23' fill='rgba(0,0,0,0.65)'/>" +
+        "<path d='M -4,20 L -9,28 L 9,28 L 4,20 Z' fill='rgba(255,255,255,0.32)'/>" +
+        "<path d='M 0,-25 C 10,-13 11,7 7.5,21 L -7.5,21 C -11,7 -10,-13 0,-25 Z' fill='#090d16' stroke='#ffffff' stroke-width='1.8'/>" +
+        "<path d='M 0,-23 C 8.5,-12 9.5,6 6.5,19.5 L -6.5,19.5 C -9.5,6 -8.5,-12 0,-23 Z' fill='" + color + "'/>" +
+        "<path d='M 0,-17 C 4.5,-8 5.5,5 3.8,17 L -3.8,17 C -5.5,5 -4.5,-8 0,-17 Z' fill='#0f172a' stroke='rgba(255,255,255,0.4)' stroke-width='0.9'/>" +
         "</g></svg>";
 
-    const mastTag = "<div style='position:absolute;left:" + half + "px;bottom:" + (half + 4) + "px;display:flex;flex-direction:column;align-items:flex-start;pointer-events:none;'>" +
-        "<div style='background:" + badgeBg + ";border:1.5px solid " + borderCol + ";border-bottom:3px solid " + borderCol + ";border-radius:6px;padding:4px 8px;color:#fff;font-size:11px;line-height:1.25;white-space:nowrap;box-shadow:0 6px 16px rgba(0,0,0,0.85);'>" +
-        "<div style='font-weight:900;text-shadow:0 1px 2px #000;'><span style='color:#38bdf8;margin-right:4px;'>" + star + (rankIdx + 1) + "</span>" + boat.sail_number + penTxt + "</div>" +
-        "<div style='font-family:Consolas,monospace;font-size:10px;color:#a7f3d0;'>" + kmh + " км/ч · <span style='color:#e2e8f0;'>" + (gapText || "LEADER") + "</span></div>" +
-        "</div>" +
-        "<div style='width:2.5px;height:16px;background:linear-gradient(180deg," + borderCol + ",#fff);margin-left:5px;'></div>" +
+    // 2. Вертикальный 3D-парус (при наклоне камеры стоит вертикально над водой и не сплющивается!)
+    const sailDir = isPort ? -1 : 1;
+    const sailBillSvg = "<svg width='" + sz + "' height='" + mastH + "' viewBox='-24 -" + mastH + " 48 " + mastH + "' style='overflow:visible;display:block;'>" +
+        "<line x1='0' y1='0' x2='0' y2='-" + (mastH - 4) + "' stroke='#f8fafc' stroke-width='2.2'/>" +
+        "<path d='M 0,-" + (mastH - 5) + " Q " + (sailDir * 22) + ",-" + Math.round(mastH * 0.55) + " " + (sailDir * 18) + ",-6 L 0,-6 Z' fill='rgba(255,255,255,0.96)' stroke='" + tackEdge + "' stroke-width='2'/>" +
+        "<line x1='0' y1='-" + Math.round(mastH * 0.65) + "' x2='" + (sailDir * 11) + "' y2='-" + Math.round(mastH * 0.62) + "' stroke='#64748b' stroke-width='1.1'/>" +
+        "<line x1='0' y1='-" + Math.round(mastH * 0.35) + "' x2='" + (sailDir * 15) + "' y2='-" + Math.round(mastH * 0.32) + "' stroke='#64748b' stroke-width='1.1'/>" +
+        "<polygon points='0,-" + (mastH - 4) + " " + (sailDir * 7) + ",-" + (mastH - 2) + " 0,-" + (mastH - 8) + "' fill='#facc15'/>" +
+        "</svg>";
+
+    const chkBadges = document.getElementById("lyr-badges");
+    const showBadges = (!chkBadges || chkBadges.checked) && !classBadgeHidden[clsName];
+    let mastTag = "";
+    if (showBadges) {
+        const parts = new Array();
+        badgeFields.forEach(function (bf) {
+            if (!bf.on) return;
+            if (bf.key === "rank") parts.push("<span style='color:#38bdf8;'>" + star + (rankIdx + 1) + "</span>");
+            else if (bf.key === "sail") parts.push("<b>" + boat.sail_number + "</b>");
+            else if (bf.key === "speed") parts.push("<span style='color:#a7f3d0;'>" + kmh + "</span>");
+            else if (bf.key === "gap") parts.push("<span>" + (gapText || "L") + "</span>");
+            else if (bf.key === "cog") parts.push("<span>" + Math.round(cog) + "°</span>");
+        });
+        if (parts.length) {
+            mastTag = "<div style='position:absolute;left:4px;bottom:" + (mastH + 2) + "px;pointer-events:none;'>" +
+                "<div style='background:" + badgeBg + ";border:1px solid " + borderCol + ";border-radius:4px;padding:1px 4px;color:#fff;font-size:9px;line-height:1.15;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.9);'>" +
+                parts.join(" · ") +
+                "</div></div>";
+        }
+    }
+
+    // Вертикальный контейнер компенсирует rotateX/rotateZ карты, оставаясь перпендикулярным воде
+    const billboardHtml = "<div style='position:absolute;left:" + half + "px;top:" + half + "px;transform-origin:0 0;transform:rotateZ(" + invYaw + "deg) rotateX(" + invPitch + "deg);pointer-events:none;'>" +
+        "<div style='position:absolute;left:-" + half + "px;bottom:0;'>" + sailBillSvg + "</div>" +
+        mastTag +
         "</div>";
 
     return L.divIcon({
         className: "",
-        html: "<div style='position:relative;width:" + sz + "px;height:" + sz + "px;'>" + svgHull + mastTag + "</div>",
+        html: "<div style='position:relative;width:" + sz + "px;height:" + sz + "px;'>" + hullSvg + billboardHtml + "</div>",
         iconSize: new Array(sz, sz),
         iconAnchor: new Array(half, half)
     });
@@ -605,17 +678,24 @@ function buildCommitteeBoatIcon(isStart, race) {
     });
 }
 
-function buildBuoyBarrelIcon(key) {
+function buildBuoyBarrelIcon(key, lat) {
     const col = key === "start_pin" ? "#ef4444" : (key === "finish_pin" ? "#3b82f6" : "#f97316");
     const topCol = key === "start_pin" ? "#fca5a5" : (key === "finish_pin" ? "#93c5fd" : "#fde047");
-    const svg = "<svg width='30' height='36' viewBox='-15 -22 30 36' style='overflow:visible;filter:drop-shadow(0 5px 5px rgba(0,0,0,0.8));'>" +
-        "<ellipse cx='0' cy='8' rx='10' ry='4' fill='rgba(0,245,212,0.35)'/>" +
-        "<path d='M -7,-10 L -7,6 A 7,3.5 0 0,0 7,6 L 7,-10 Z' fill='" + col + "' stroke='#ffffff' stroke-width='1.5'/>" +
-        "<ellipse cx='0' cy='-10' rx='7' ry='3.5' fill='" + topCol + "' stroke='#ffffff' stroke-width='1.5'/>" +
-        "<line x1='0' y1='-10' x2='0' y2='-19' stroke='#ffffff' stroke-width='1.5'/>" +
-        "<circle cx='0' cy='-20' r='2.5' fill='#facc15'/>" +
-        "</svg>";
-    return L.divIcon({ className: "", html: svg, iconSize: new Array(30, 36), iconAnchor: new Array(15, 28) });
+    const dPx = Math.max(12, Math.min(30, metersToPx(0.5, lat)));
+    const half = Math.round(dPx / 2);
+    const invYaw = -camYawDeg;
+    const invPitch = -Math.round(camPitchDeg * 0.88);
+    const hPx = Math.round(dPx * (1.1 + (camPitchDeg / 75.0) * 0.9));
+    const svg = "<div style='position:relative;width:" + dPx + "px;height:" + dPx + "px;'>" +
+        "<div style='position:absolute;left:" + half + "px;top:" + half + "px;transform-origin:0 0;transform:rotateZ(" + invYaw + "deg) rotateX(" + invPitch + "deg);'>" +
+        "<svg width='" + dPx + "' height='" + hPx + "' viewBox='-15 -" + (hPx + 6) + " 30 " + (hPx + 10) + "' style='position:absolute;left:-" + half + "px;bottom:0;overflow:visible;filter:drop-shadow(0 3px 4px rgba(0,0,0,0.85));'>" +
+        "<ellipse cx='0' cy='2' rx='10' ry='4' fill='rgba(0,245,212,0.45)'/>" +
+        "<path d='M -8,-" + hPx + " L -8,0 A 8,4 0 0,0 8,0 L 8,-" + hPx + " Z' fill='" + col + "' stroke='#ffffff' stroke-width='1.8'/>" +
+        "<ellipse cx='0' cy='-" + hPx + "' rx='8' ry='4' fill='" + topCol + "' stroke='#ffffff' stroke-width='1.8'/>" +
+        "<line x1='0' y1='-" + hPx + "' x2='0' y2='-" + (hPx + 8) + "' stroke='#ffffff' stroke-width='1.8'/>" +
+        "<circle cx='0' cy='-" + (hPx + 9) + "' r='2.5' fill='#facc15'/>" +
+        "</svg></div></div>";
+    return L.divIcon({ className: "", html: svg, iconSize: new Array(dPx, dPx), iconAnchor: new Array(half, half) });
 }
 
 function buildZoneArrowIcon(roundSide) {
@@ -725,12 +805,27 @@ const t = b.telemetry || {};
 if (!t.lat || !t.lon) return;
 const col = b.auto_ocs_flag ? "#ef4444" : palette[idx % palette.length];
 if (chk("lyr-trails") && boatTrails[b.client_id] && boatTrails[b.client_id].length > 1) {
-L.polyline(boatTrails[b.client_id], { color: col, weight: 4, opacity: 0.8 }).addTo(arLayerGroup);
+const rawPts = boatTrails[b.client_id] || new Array();
+            if (rawPts.length >= 2) {
+                const maxTailM = 25.0 * (BOAT_LOA_MAP[b.boat_class || "Оптимист"] || 2.31);
+                const tailPts = new Array(rawPts.at(-1));
+                let accM = 0;
+                for (let k = rawPts.length - 2; k >= 0; k--) {
+                    const pNext = rawPts.at(k + 1), pCur = rawPts.at(k);
+                    const segM = haversineM(pNext.at(0), pNext.at(1), pCur.at(0), pCur.at(1));
+                    if (accM + segM > maxTailM) break;
+                    accM += segM;
+                    tailPts.unshift(pCur);
+                }
+                if (tailPts.length >= 2) {
+                    L.polyline(tailPts, { color: col, weight: 1.0, opacity: 0.35, lineJoin: "round" }).addTo(arLayerGroup);
+                }
+            }
 }
 const lt0 = boats.at(0) && boats.at(0).telemetry;
 const d0 = (idx === 0 || !lt0 || !lt0.lat) ? 0 : haversineM(lt0.lat, lt0.lon, t.lat, t.lon);
 const gStr = formatGap(d0, Number(t.sog || 0), b.boat_class);
-L.marker([t.lat, t.lon], { icon: buildBoatSvgIcon(b, idx, col, wDir, gStr) }).addTo(arLayerGroup);
+const sp = smoothBoatPos[b.client_id] || t; L.marker([sp.lat || t.lat, sp.lon || t.lon], { icon: buildBoatSvgIcon(b, idx, col, wDir, gStr, sp) }).addTo(arLayerGroup);
 });
 }
 function syncRrsSelectors() {
@@ -1074,7 +1169,7 @@ tr.appendChild(mk("td", "", rc.comment_text || "-"));
 tr.appendChild(mk("td", "", rc.race_status || "Официальная"));
 rTbl.appendChild(tr);
 });
-box.appendChild(rTbl);
+makeTableSortable(rTbl); box.appendChild(rTbl);
 if (selectedRaceId) {
 const pdata = await apiJson("/api/races/" + selectedRaceId + "/protocols");
 const errData = await apiJson("/api/races/" + selectedRaceId + "/errors");
@@ -1118,7 +1213,7 @@ loadOfficeData();
 };
 tdDel.appendChild(bDel); tr.appendChild(tdDel); pTbl.appendChild(tr);
 });
-edLeft.appendChild(pTbl);
+makeTableSortable(pTbl); edLeft.appendChild(pTbl);
 const edRight = mk("div", "panel-section");
 edRight.appendChild(mk("h3", "", "Контроль ошибок протоколов (SailingRaces)"));
 if (!errs.length) {
@@ -1288,3 +1383,89 @@ if (bar) bar.classList.add("hidden");
 }
 map.on("zoomend", redrawAllLayers);
 connectWS();
+
+function apply3DCameraTransform() {
+    const mapEl = document.getElementById("map");
+    if (!mapEl) return;
+    camPitchDeg = 0;
+    if (camYawDeg === 0) {
+        mapEl.style.transform = "";
+        mapEl.style.transformOrigin = "center center";
+    } else {
+        mapEl.style.transformOrigin = "50% 50%";
+        mapEl.style.transform = "rotateZ(" + camYawDeg + "deg)";
+    }
+    const ind = document.getElementById("cam-mouse-status");
+    if (ind) ind.textContent = "Обзор акватории · Поворот: " + Math.round(camYawDeg) + "°";
+}
+
+function initMouse3DCameraAndHudTools() {
+    camPitchDeg = 0;
+    const mapEl = document.getElementById("map");
+    if (mapEl && !mapEl.dataset.camBound) {
+        mapEl.dataset.camBound = "1";
+        let isRotating = false, lastX = 0;
+        mapEl.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
+        mapEl.addEventListener("mousedown", function (ev) {
+            if (ev.button === 2 || (ev.button === 0 && ev.shiftKey)) {
+                isRotating = true;
+                lastX = ev.clientX;
+                ev.preventDefault();
+            }
+        });
+        window.addEventListener("mousemove", function (ev) {
+            if (!isRotating) return;
+            const dx = ev.clientX - lastX;
+            lastX = ev.clientX;
+            camYawDeg = ((camYawDeg + dx * 0.45 + 540) % 360) - 180;
+            apply3DCameraTransform();
+        });
+        window.addEventListener("mouseup", function () { isRotating = false; });
+    }
+
+    const mapContainer = document.getElementById("map-wrap") || document.body;
+    if (!document.getElementById("cam-3d-badge")) {
+        const bdg = document.createElement("div");
+        bdg.id = "cam-3d-badge";
+        bdg.style.cssText = "position:absolute;right:14px;bottom:22px;z-index:960;background:rgba(11,18,32,0.9);border:1px solid #334155;border-radius:8px;padding:6px 10px;color:#cbd5e1;font-size:11px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 14px rgba(0,0,0,0.8);";
+        bdg.innerHTML = "<span id='cam-mouse-status'>Обзор акватории · Поворот: 0°</span><button id='cam-reset-btn' style='background:#0284c7;color:#fff;border:none;border-radius:4px;padding:2px 7px;cursor:pointer;font-weight:bold;'>Север ↑</button>";
+        mapContainer.appendChild(bdg);
+        document.getElementById("cam-reset-btn").onclick = function () { camYawDeg = 0; camPitchDeg = 0; apply3DCameraTransform(); };
+    }
+
+    // Возвращаем лидерборд в видимую зону если он уехал за край
+    const hud = document.querySelector(".sailgp-hud-top");
+    if (hud) {
+        hud.style.top = "14px";
+        hud.style.left = "14px";
+    }
+}
+
+apply3DCameraTransform();
+initMouse3DCameraAndHudTools();
+
+
+
+
+function mountRotatePinButton() {
+    if (document.getElementById("btn-rotate-pins")) return;
+    const pinEl = document.getElementById("pin-racer") || document.getElementById("top-racer-pin") || document.getElementById("pins-strip") || document.querySelector(".pin-box");
+    if (!pinEl || !pinEl.parentElement) return;
+    const btn = document.createElement("button");
+    btn.id = "btn-rotate-pins";
+    btn.className = "btn btn-secondary btn-xs";
+    btn.style.marginLeft = "6px";
+    btn.title = "Сгенерировать новые PIN-коды для гонщиков и судей";
+    btn.textContent = "🔄 Сменить PIN";
+    btn.onclick = async function () {
+        if (!confirm("Сменить текущие PIN-коды гонщиков и судей на новые?")) return;
+        const res = await apiJson("/api/regatta/rotate_pins", { method: "POST", body: "{}" });
+        pushBroadcastCard("ДОСТУП", "Новые PIN: Гонщик " + res.racer_pin + " / Судьи " + res.judge_pin, "velocity");
+    };
+    pinEl.parentElement.appendChild(btn);
+}
+setTimeout(mountRotatePinButton, 800);
+
+(function(){ const s = document.createElement("script"); s.src = "/coach_analytics.js?v=3"; document.body.appendChild(s); })();
+
+(function(){ const s = document.createElement("script"); s.src = "/v5_workspace.js?v=5"; document.body.appendChild(s); })();

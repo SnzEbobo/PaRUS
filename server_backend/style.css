@@ -722,3 +722,14 @@ color: #38bdf8;
 .modal-backdrop.hidden { display: none !important; }
 .office-box { width: 92vw !important; max-width: 1180px !important; height: 86vh !important; background: #0f172a !important; border: 1px solid #334155 !important; border-radius: 12px !important; display: flex !important; flex-direction: column !important; overflow: hidden !important; }
 .office-content { flex: 1 !important; overflow-y: auto !important; padding: 16px !important; }
+
+
+/* TRUE_3D_PRESERVE_V4 */
+#map,
+.leaflet-pane,
+.leaflet-map-pane,
+.leaflet-objects-pane,
+.leaflet-marker-pane,
+.leaflet-marker-icon {
+    transform-style: preserve-3d !important;
+}

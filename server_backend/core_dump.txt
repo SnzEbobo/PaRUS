@@ -1,0 +1,1433 @@
+﻿import os
+import json
+import time
+import uuid
+import sqlite3
+import random
+from datetime import datetime
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.join(BASE_DIR, "parus.db")
+BACKUP_DIR = os.path.join(BASE_DIR, "backups")
+os.makedirs(BACKUP_DIR, exist_ok=True)
+
+DEFAULT_BOAT_CLASSES = {
+    "РћРїС‚РёРјРёСЃС‚": {"code": "OPT", "loa": 2.31, "beam": 1.13, "weight": 35.0, "sail": 3.30, "optimal_twa": 45.0, "target_kmh": 7.4, "py": 1642},
+    "РљР°РґРµС‚": {"code": "CAD", "loa": 3.22, "beam": 1.27, "weight": 54.0, "sail": 5.20, "optimal_twa": 43.0, "target_kmh": 8.9, "py": 1430},
+    "Р›СѓС‡": {"code": "LCH", "loa": 4.23, "beam": 1.37, "weight": 60.0, "sail": 7.06, "optimal_twa": 42.0, "target_kmh": 10.2, "py": 1100},
+    "420": {"code": "420", "loa": 4.20, "beam": 1.64, "weight": 80.0, "sail": 10.20, "optimal_twa": 41.0, "target_kmh": 11.1, "py": 1105},
+    "ILCA 4": {"code": "IL4", "loa": 4.23, "beam": 1.39, "weight": 58.0, "sail": 4.70, "optimal_twa": 43.0, "target_kmh": 9.6, "py": 1208},
+    "ILCA 6": {"code": "IL6", "loa": 4.23, "beam": 1.39, "weight": 58.0, "sail": 5.76, "optimal_twa": 42.0, "target_kmh": 10.1, "py": 1150},
+    "ILCA 7": {"code": "IL7", "loa": 4.23, "beam": 1.39, "weight": 59.0, "sail": 7.06, "optimal_twa": 42.0, "target_kmh": 10.6, "py": 1101},
+    "29er": {"code": "29E", "loa": 4.40, "beam": 1.70, "weight": 90.0, "sail": 12.50, "optimal_twa": 40.0, "target_kmh": 13.0, "py": 903},
+    "Р¤РёРЅРЅ": {"code": "FIN", "loa": 4.50, "beam": 1.49, "weight": 110.0, "sail": 10.60, "optimal_twa": 42.0, "target_kmh": 11.0, "py": 1049},
+    "470": {"code": "470", "loa": 4.70, "beam": 1.72, "weight": 120.0, "sail": 12.70, "optimal_twa": 40.0, "target_kmh": 11.8, "py": 973},
+    "РњРёРєСЂРѕ": {"code": "MIC", "loa": 5.50, "beam": 2.45, "weight": 540.0, "sail": 18.50, "optimal_twa": 41.0, "target_kmh": 11.5, "py": 1080},
+    "SB20": {"code": "SB2", "loa": 6.15, "beam": 2.15, "weight": 635.0, "sail": 27.00, "optimal_twa": 38.0, "target_kmh": 13.5, "py": 910},
+    "MX700": {"code": "MX7", "loa": 6.93, "beam": 2.28, "weight": 815.0, "sail": 21.00, "optimal_twa": 38.0, "target_kmh": 14.2, "py": 890},
+    "Open 800": {"code": "OP8", "loa": 8.00, "beam": 2.50, "weight": 1070.0, "sail": 37.00, "optimal_twa": 39.0, "target_kmh": 15.0, "py": 845},
+}
+
+
+def now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+def new_uuid() -> str:
+    return str(uuid.uuid4())
+
+
+def get_db() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_PATH, timeout=30.0, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA synchronous=NORMAL;")
+    conn.execute("PRAGMA busy_timeout=30000;")
+    conn.execute("PRAGMA foreign_keys=ON;")
+    return conn
+
+
+def create_emergency_backup(rotate_keep: int = 40) -> None:
+    try:
+        if not os.path.exists(DB_PATH):
+            return
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        dst = os.path.join(BACKUP_DIR, f"parus_{stamp}.db")
+        src_conn = get_db()
+        dst_conn = sqlite3.connect(dst)
+        src_conn.backup(dst_conn)
+        dst_conn.close()
+        src_conn.close()
+        files = sorted(
+            [os.path.join(BACKUP_DIR, f) for f in os.listdir(BACKUP_DIR) if f.endswith(".db")],
+            key=os.path.getmtime,
+        )
+        for old_f in files[:-rotate_keep]:
+            try:
+                os.remove(old_f)
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+
+def _generate_unique_pins() -> dict:
+    pool = random.sample(range(1000, 9999), 9)
+    keys = [
+        "racer", "coach", "chief_judge", "course_setter",
+        "start_judge", "finish_judge", "umpire", "measurer", "shore_judge"
+    ]
+    return {k: f"{pool[i]:04d}" for i, k in enumerate(keys)}
+
+
+def get_or_rotate_daily_pins(conn: sqlite3.Connection, force_new: bool = False) -> dict:
+    today_str = datetime.now().strftime("%Y-%m-%d")
+    row = conn.execute("SELECT pins_json, pins_date FROM regatta_state WHERE id = 1").fetchone()
+    if row and not force_new:
+        saved_date = row["pins_date"] or ""
+        pins = json.loads(row["pins_json"] or "{}")
+        if saved_date == today_str and len(pins) >= 8:
+            return pins
+    new_pins = _generate_unique_pins()
+    conn.execute(
+        "UPDATE regatta_state SET pins_json = ?, pins_date = ? WHERE id = 1",
+        (json.dumps(new_pins, ensure_ascii=False), today_str),
+    )
+    conn.commit()
+    return new_pins
+
+
+def enqueue_sync(conn: sqlite3.Connection, table_name: str, record_uuid: str, op: str, payload: dict) -> None:
+    conn.execute(
+        "INSERT INTO sync_outbox (event_uuid, table_name, record_uuid, op, payload_json, created_at_ms, synced) VALUES (?, ?, ?, ?, ?, ?, 0)",
+        (new_uuid(), table_name, record_uuid, op, json.dumps(payload, ensure_ascii=False), now_ms()),
+    )
+
+
+def _ensure_column(conn: sqlite3.Connection, table: str, col_def: str) -> None:
+    col_name = col_def.split()[0]
+    cols = [r["name"] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()]
+    if col_name not in cols:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {col_def}")
+
+
+def init_db() -> None:
+    conn = get_db()
+    c = conn.cursor()
+
+    c.execute("""CREATE TABLE IF NOT EXISTS regatta_state (
+        id INTEGER PRIMARY KEY,
+        is_running INTEGER DEFAULT 0,
+        active_regatta_id INTEGER DEFAULT 1,
+        race_number INTEGER DEFAULT 1,
+        race_status TEXT DEFAULT 'PREPARATION',
+        start_timestamp REAL DEFAULT 0,
+        prep_duration_sec INTEGER DEFAULT 300,
+        prep_flag TEXT DEFAULT 'P',
+        wind_dir_deg REAL DEFAULT 180,
+        wind_speed_kts REAL DEFAULT 8.5,
+        wind_mode TEXT DEFAULT 'AUTO',
+        wind_sensor_override INTEGER DEFAULT 0,
+        pins_json TEXT DEFAULT '{}',
+        pins_date TEXT DEFAULT '',
+        mirror_url TEXT DEFAULT '',
+        node_id TEXT DEFAULT '',
+        marks_json TEXT DEFAULT '{}',
+        boundary_json TEXT DEFAULT '[]',
+        routes_json TEXT DEFAULT '{}',
+        umpire_events_json TEXT DEFAULT '[]'
+    )""")
+
+    c.execute("""CREATE TABLE IF NOT EXISTS regattas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sync_uuid TEXT DEFAULT '',
+        updated_at_ms INTEGER DEFAULT 0,
+        name TEXT NOT NULL,
+        place TEXT DEFAULT '',
+        dates TEXT DEFAULT '',
+        regatta_type TEXT DEFAULT 'SPORT',
+        lang TEXT DEFAULT 'RU',
+        chief_judge_name TEXT DEFAULT '',
+        chief_secretary_name TEXT DEFAULT '',
+        discard_after_1 INTEGER DEFAULT 4,
+        discard_after_2 INTEGER DEFAULT 8,
+        finish_multi_rule TEXT DEFAULT 'FIRST',
+        created_at REAL DEFAULT 0
+    )""")
+
+    c.execute("""CREATE TABLE IF NOT EXISTS regatta_classes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sync_uuid TEXT DEFAULT '',
+        updated_at_ms INTEGER DEFAULT 0,
+        regatta_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        short_codes TEXT DEFAULT '',
+        boat_spec_key TEXT DEFAULT 'РћРїС‚РёРјРёСЃС‚',
+        scoring_system TEXT DEFAULT 'LINEAR',
+        bonus_first INTEGER DEFAULT 0,
+        sub_1 TEXT DEFAULT '',
+        sub_2 TEXT DEFAULT '',
+        sort_order INTEGER DEFAULT 1
+    )""")
+
+    c.execute("""CREATE TABLE IF NOT EXISTS entries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sync_uuid TEXT DEFAULT '',
+        updated_at_ms INTEGER DEFAULT 0,
+        regatta_id INTEGER NOT NULL,
+        class_id INTEGER NOT NULL,
+        country TEXT DEFAULT 'RUS',
+        sail_number TEXT NOT NULL,
+        yacht_name TEXT DEFAULT '',
+        helm_name TEXT DEFAULT '',
+        birth_year TEXT DEFAULT '',
+        helm_gender TEXT DEFAULT 'Рњ',
+        rank_title TEXT DEFAULT 'Р±/СЂ',
+        role_title TEXT DEFAULT 'СЂСѓР»РµРІРѕР№',
+        vfps_id TEXT DEFAULT '',
+        city TEXT DEFAULT '',
+        coach_name TEXT DEFAULT '',
+        fleet TEXT DEFAULT 'РћР±С‰РёР№',
+        handicap REAL DEFAULT 1.0,
+        status TEXT DEFAULT 'APPROVED',
+        client_id TEXT DEFAULT '',
+        shore_state TEXT DEFAULT 'ASHORE',
+        measured_ok INTEGER DEFAULT 1,
+        measurement_notes TEXT DEFAULT ''
+    )""")
+
+    c.execute("""CREATE TABLE IF NOT EXISTS races (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sync_uuid TEXT DEFAULT '',
+        updated_at_ms INTEGER DEFAULT 0,
+        regatta_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        race_order INTEGER DEFAULT 1,
+        included INTEGER DEFAULT 1,
+        non_discardable INTEGER DEFAULT 0,
+        is_medal_race INTEGER DEFAULT 0,
+        prep_flag TEXT DEFAULT 'P',
+        weather_info TEXT DEFAULT '',
+        comment_text TEXT DEFAULT '',
+        race_status TEXT DEFAULT 'РћС„РёС†РёР°Р»СЊРЅР°СЏ',
+        race_date TEXT DEFAULT '',
+        start_date TEXT DEFAULT ''
+    )""")
+
+    c.execute("""CREATE TABLE IF NOT EXISTS race_protocols (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sync_uuid TEXT DEFAULT '',
+        updated_at_ms INTEGER DEFAULT 0,
+        race_id INTEGER NOT NULL,
+        protocol_type TEXT NOT NULL,
+        row_order INTEGER DEFAULT 1,
+        sail_number TEXT DEFAULT '',
+        finish_time TEXT DEFAULT '',
+        penalty_code TEXT DEFAULT '',
+        locked INTEGER DEFAULT 0,
+        note TEXT DEFAULT ''
+    )""")
+
+    c.execute("""CREATE TABLE IF NOT EXISTS protest_forms (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sync_uuid TEXT DEFAULT '',
+        updated_at_ms INTEGER DEFAULT 0,
+        regatta_id INTEGER NOT NULL,
+        race_name TEXT DEFAULT 'Р“РѕРЅРєР° 1',
+        protestor_sail TEXT DEFAULT '',
+        protestee_sail TEXT DEFAULT '',
+        rule_cited TEXT DEFAULT '',
+        incident_desc TEXT DEFAULT '',
+        decision TEXT DEFAULT 'РќР° СЂР°СЃСЃРјРѕС‚СЂРµРЅРёРё РџРљ',
+        created_at REAL DEFAULT 0
+    )""")
+
+    c.execute("""CREATE TABLE IF NOT EXISTS measurements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, sync_uuid TEXT DEFAULT "", updated_at_ms INTEGER DEFAULT 0,
+        regatta_id INTEGER NOT NULL, sail_number TEXT DEFAULT "", boat_class TEXT DEFAULT "РћРїС‚РёРјРёСЃС‚",
+        cert_number TEXT DEFAULT "", measurer_name TEXT DEFAULT "РњРµСЂРёС‚РµР»СЊ Р’Р¤РџРЎ", measurer_stamp TEXT DEFAULT "",
+        hull_ok INTEGER DEFAULT 1, sails_ok INTEGER DEFAULT 1, safety_ok INTEGER DEFAULT 1,
+        clothing_weight_kg REAL DEFAULT 0.0, status TEXT DEFAULT "PASSED", notes TEXT DEFAULT "", updated_at REAL DEFAULT 0
+    )""")
+    c.execute("""CREATE TABLE IF NOT EXISTS live_telemetry (
+        client_id TEXT PRIMARY KEY, role TEXT DEFAULT "racer", sail_number TEXT DEFAULT "", helm_name TEXT DEFAULT "",
+        boat_class TEXT DEFAULT "РћРїС‚РёРјРёСЃС‚", vfps_id TEXT DEFAULT "", city TEXT DEFAULT "", coach_name TEXT DEFAULT "",
+        battery INTEGER DEFAULT 100, last_seen REAL DEFAULT 0, auto_ocs_flag TEXT DEFAULT "",
+        boundary_violation INTEGER DEFAULT 0, active_penalty_turns INTEGER DEFAULT 0, telemetry_json TEXT DEFAULT "{}"
+    )""")
+    c.execute("CREATE TABLE IF NOT EXISTS live_trail_history (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, sog REAL DEFAULT 0.0, ts REAL NOT NULL)")
+    c.execute("CREATE TABLE IF NOT EXISTS judge_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, sync_uuid TEXT DEFAULT '', role TEXT DEFAULT '', race_number INTEGER DEFAULT 1, sail_number TEXT DEFAULT '', event TEXT DEFAULT '', lat REAL DEFAULT 0.0, lon REAL DEFAULT 0.0, note TEXT DEFAULT '', ts REAL DEFAULT 0)")
+    c.execute("CREATE TABLE IF NOT EXISTS sync_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, event_uuid TEXT UNIQUE, table_name TEXT NOT NULL, record_uuid TEXT NOT NULL, op TEXT NOT NULL, payload_json TEXT NOT NULL, created_at_ms INTEGER NOT NULL, synced INTEGER DEFAULT 0)")
+    c.execute("CREATE TABLE IF NOT EXISTS boat_classes_catalog (name TEXT PRIMARY KEY, spec_json TEXT NOT NULL)")
+    c.execute("""CREATE TABLE IF NOT EXISTS access_pins (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT NOT NULL DEFAULT "chief_judge",
+        full_name TEXT NOT NULL, birth_date TEXT DEFAULT "", city TEXT DEFAULT "",
+        pin_code TEXT UNIQUE NOT NULL, valid_from TEXT DEFAULT "", valid_to TEXT DEFAULT "",
+        is_active INTEGER DEFAULT 1, last_active_ts REAL DEFAULT 0, active_regatta_id INTEGER DEFAULT 0
+    )""")
+    c.execute("""CREATE TABLE IF NOT EXISTS vfps_calendar (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, place TEXT DEFAULT "",
+        date_start TEXT DEFAULT "", date_end TEXT DEFAULT "", classes_info TEXT DEFAULT "",
+        rank_level TEXT DEFAULT "Р’СЃРµСЂРѕСЃСЃРёР№СЃРєРёРµ", organizer TEXT DEFAULT "Р’Р¤РџРЎ"
+    )""")
+    c.execute("""CREATE TABLE IF NOT EXISTS coach_students (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, coach_pin TEXT NOT NULL, full_name TEXT NOT NULL,
+        birth_date TEXT DEFAULT "", sail_number TEXT DEFAULT "", boat_class TEXT DEFAULT "РћРїС‚РёРјРёСЃС‚",
+        rank_title TEXT DEFAULT "Р±/СЂ", vfps_id TEXT DEFAULT "", total_hours REAL DEFAULT 0.0, total_km REAL DEFAULT 0.0
+    )""")
+    c.execute("""CREATE TABLE IF NOT EXISTS training_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, coach_pin TEXT NOT NULL, session_date TEXT DEFAULT "",
+        student_id INTEGER NOT NULL, attended INTEGER DEFAULT 1, distance_km REAL DEFAULT 0.0,
+        duration_min INTEGER DEFAULT 0, tacks_count INTEGER DEFAULT 0, task_note TEXT DEFAULT ""
+    )""")
+    c.execute("""CREATE TABLE IF NOT EXISTS official_notices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, regatta_id INTEGER NOT NULL, title TEXT NOT NULL,
+        body_text TEXT DEFAULT "", author_role TEXT DEFAULT "РћСЂРіР°РЅРёР·Р°С‚РѕСЂ", created_at TEXT DEFAULT ""
+    )""")
+    _ensure_column(conn, "regattas", "owner_pin_id INTEGER DEFAULT 0")
+    _ensure_column(conn, "regattas", "chief_judge_pin TEXT DEFAULT ''")
+    _ensure_column(conn, "regattas", "calendar_event_id INTEGER DEFAULT 0")
+    _ensure_column(conn, "regattas", "protest_deadline TEXT DEFAULT ''")
+    _ensure_column(conn, "access_pins", "judge_category TEXT DEFAULT 'РЎРЎ1Рљ'")
+    _ensure_column(conn, "access_pins", "session_token TEXT DEFAULT ''")
+    _ensure_column(conn, "regatta_state", "master_pin TEXT DEFAULT '9999'")
+    c.execute("UPDATE regatta_state SET master_pin = '9999' WHERE id = 1 AND (master_pin IS NULL OR master_pin = '')")
+        c.execute("UPDATE access_pins SET judge_category = 'РЎРЎР’Рљ' WHERE pin_code = '0001' AND (judge_category IS NULL OR judge_category = '')")
+    c.execute("CREATE TABLE IF NOT EXISTS alert_rules (code TEXT PRIMARY KEY, category TEXT, title TEXT, threshold_val REAL, unit TEXT, severity TEXT, enabled INTEGER DEFAULT 1, template_text TEXT)")
+    if not c.execute("SELECT code FROM alert_rules LIMIT 1").fetchone():
+        r_list = [
+            ("CAPSIZE", "Р‘РµР·РѕРїР°СЃРЅРѕСЃС‚СЊ", "РћРІРµСЂРєРёР»СЊ СЏС…С‚С‹ (РєСЂРµРЅ > РїРѕСЂРѕРіР°)", 75.0, "РіСЂР°Рґ", "CRITICAL", 1, "рџљЁ РћР’Р•Р РљРР›Р¬: СЏС…С‚Р° {sail} ({cls}) вЂ” РЅР°РїСЂР°РІРёС‚СЊ РєР°С‚РµСЂ СЃРїР°СЃРµРЅРёСЏ!"),
+            ("NO_WAY", "Р‘РµР·РѕРїР°СЃРЅРѕСЃС‚СЊ", "Р”СЂРµР№С„ Р±РµР· С…РѕРґР° РІ РіРѕРЅРєРµ", 0.8, "СѓР·", "CRITICAL", 1, "вљ пёЏ Р”Р Р•Р™Р¤: СЏС…С‚Р° {sail} СЃРєРѕСЂРѕСЃС‚СЊ < {val} СѓР· (РїСЂРѕРІРµСЂРёС‚СЊ РїРѕР»РѕРјРєСѓ/СЃР°РјРѕС‡СѓРІСЃС‚РІРёРµ)"),
+            ("SIGNAL_LOST", "Р‘РµР·РѕРїР°СЃРЅРѕСЃС‚СЊ", "РџРѕС‚РµСЂСЏ СЃРІСЏР·Рё СЃ СЏС…С‚РѕР№ РЅР° РІРѕРґРµ", 45.0, "СЃРµРє", "CRITICAL", 1, "рџ“Ў РџРћРўР•Р РЇ РЎР’РЇР—Р: {sail} РЅРµ РѕС‚РІРµС‡Р°РµС‚ > {val} СЃРµРє (РђРљР‘ {bat}%)"),
+            ("BOUNDARY_BREACH", "Р‘РµР·РѕРїР°СЃРЅРѕСЃС‚СЊ", "Р’С‹С…РѕРґ Р·Р° РіСЂР°РЅРёС†Сѓ Р°РєРІР°С‚РѕСЂРёРё", 0.0, "Рј", "CRITICAL", 1, "рџљ§ Р“Р РђРќРР¦Рђ: СЏС…С‚Р° {sail} РїРѕРєРёРЅСѓР»Р° Р·РѕРЅСѓ РіРѕРЅРѕРє (Boundary)!"),
+            ("ASHORE_MISMATCH", "Р‘РµР·РѕРїР°СЃРЅРѕСЃС‚СЊ", "РќРµРІРѕР·РІСЂР°С‚ РЅР° Р±РµСЂРµРі РїРѕСЃР»Рµ С„Р»Р°РіР° N", 30.0, "РјРёРЅ", "WARN", 1, "рџЏ– Р‘Р•Р Р•Р“: СЏС…С‚Р° {sail} С‡РёСЃР»РёС‚СЃСЏ РЅР° РІРѕРґРµ > {val} РјРёРЅ РїРѕСЃР»Рµ Р·Р°РєСЂС‹С‚РёСЏ"),
+            ("GENERAL_RECALL_HINT", "РЎС‚Р°СЂС‚ / РџРџР“", "РњР°СЃСЃРѕРІС‹Р№ С„Р°Р»СЊСЃС‚Р°СЂС‚ (РџСЂ. 29.2)", 15.0, "%", "WARN", 1, "рџљ© РћР‘Р©РР™ РћРўР—Р«Р’ (1-Р№ Р·Р°РјРµРЅРёС‚РµР»СЊ): Р·Р° Р»РёРЅРёРµР№ > {val}% С„Р»РѕС‚Р°!"),
+            ("OCS_UNRESOLVED", "РЎС‚Р°СЂС‚ / РџРџР“", "РќРµРѕРїСЂР°РІРґР°РІС€РёР№СЃСЏ С„Р°Р»СЊСЃС‚Р°СЂС‚ (РџСЂ. 29.1)", 60.0, "СЃРµРє", "WARN", 1, "рџљ© Р¤Р›РђР“ X: {sail} РЅРµ РІРµСЂРЅСѓР»Р°СЃСЊ Р·Р° Р»РёРЅРёСЋ СЃС‚Р°СЂС‚Р° (РєРѕРґ OCS)"),
+            ("UFD_BFD_VIOLATION", "РЎС‚Р°СЂС‚ / РџРџР“", "РўСЂРµСѓРіРѕР»СЊРЅРёРє СЃС‚Р°СЂС‚Р° U / BLACK (РџСЂ. 30)", 60.0, "СЃРµРє", "CRITICAL", 1, "в¬› РџР . 30.3/30.4: {sail} РІ С‚СЂРµСѓРіРѕР»СЊРЅРёРєРµ СЃС‚Р°СЂС‚Р° (UFD/BFD)"),
+            ("MARK_ZONE_CONFLICT", "Р”РёСЃС‚Р°РЅС†РёСЏ", "РЎР±Р»РёР¶РµРЅРёРµ РІ Р·РѕРЅРµ Р·РЅР°РєР° 3Г—LOA (РџСЂ. 18)", 1.2, "LOA", "INFO", 1, "рџ”„ Р—РћРќРђ 3 LOA: РїР»РѕС‚РЅРѕРµ СЂР°СЃС…РѕР¶РґРµРЅРёРµ Сѓ Р·РЅР°РєР° ({sail})"),
+            ("NSC_ALERT", "Р”РёСЃС‚Р°РЅС†РёСЏ", "РќР°СЂСѓС€РµРЅРёРµ РџСЂР°РІРёР»Р° РІРµСЂС‘РІРѕС‡РєРё (РџСЂ. 28)", 45.0, "Рј", "WARN", 1, "рџ§µ РџР . 28 (NSC): {sail} РїСЂРѕС€Р»Р° РјРёРјРѕ Р·РЅР°РєР° > {val} Рј"),
+            ("RRS_41_COACH", "Р”РёСЃС‚Р°РЅС†РёСЏ", "РљР°С‚РµСЂ С‚СЂРµРЅРµСЂР° СЂСЏРґРѕРј СЃ РіРѕРЅРєРѕР№ (РџСЂ. 41)", 50.0, "Рј", "WARN", 1, "рџљ¤ РџР . 41: РєР°С‚РµСЂ РѕР±РµСЃРїРµС‡РµРЅРёСЏ Р±Р»РёР¶Рµ {val} Рј Рє РіРѕРЅСЏСЋС‰РµР№СЃСЏ СЏС…С‚Рµ"),
+            ("TIME_LIMIT_WARNING", "Р¤РёРЅРёС€", "РСЃС‚РµС‡РµРЅРёРµ РљРѕРЅС‚СЂРѕР»СЊРЅРѕРіРѕ РІСЂРµРјРµРЅРё (РџСЂ. 35)", 5.0, "РјРёРЅ", "WARN", 1, "вЏі РљР’Р¤: РґРѕ Р·Р°РєСЂС‹С‚РёСЏ С„РёРЅРёС€Р° (TLE) РѕСЃС‚Р°Р»РѕСЃСЊ {val} РјРёРЅ!"),
+            ("PROTO_MISMATCH", "РЎРµРєСЂРµС‚Р°СЂРёР°С‚", "РќРµСЃРѕРѕС‚РІРµС‚СЃС‚РІРёРµ РїСЂРѕС‚РѕРєРѕР»РѕРІ / РѕР±РјРµСЂР°", 0.0, "С€С‚", "INFO", 1, "рџ“‹ РЎР•РљР Р•РўРђР Р¬: РµСЃС‚СЊ СЂР°СЃС…РѕР¶РґРµРЅРёСЏ РІ РїСЂРѕС‚РѕРєРѕР»Р°С… РёР»Рё РґРѕРїСѓСЃРєРµ РњРљ"),
+            ("PROTEST_TIME_LIMIT", "РџРљ", "РћРєРѕРЅС‡Р°РЅРёРµ РїСЂРѕС‚РµСЃС‚РѕРІРѕРіРѕ РІСЂРµРјРµРЅРё (РџСЂ. 61.3)", 10.0, "РјРёРЅ", "INFO", 1, "вљ–пёЏ РџРљ: РґРѕ РєРѕРЅС†Р° РїСЂРёС‘РјР° РїСЂРѕС‚РµСЃС‚РѕРІ РѕСЃС‚Р°Р»РѕСЃСЊ {val} РјРёРЅ"),
+        ]
+        c.executemany("INSERT INTO alert_rules VALUES (?, ?, ?, ?, ?, ?, ?, ?)", r_list)
+    conn.commit()
+    get_or_rotate_daily_pins(conn, force_new=False)
+    conn.close()
+    create_emergency_backup()
+
+def get_boat_classes() -> dict:
+    conn = get_db()
+    rows = conn.execute("SELECT name, spec_json FROM boat_classes_catalog ORDER BY name ASC").fetchall()
+    conn.close()
+    return {r["name"]: json.loads(r["spec_json"]) for r in rows}
+
+def upsert_boat_class(name: str, spec: dict) -> None:
+    conn = get_db()
+    conn.execute("INSERT OR REPLACE INTO boat_classes_catalog (name, spec_json) VALUES (?, ?)", (name.strip(), json.dumps(spec, ensure_ascii=False)))
+    conn.commit()
+    conn.close()
+    create_emergency_backup()
+
+import json, time
+from datetime import datetime
+from fastapi import APIRouter, HTTPException
+from database import get_db, _generate_unique_pins, new_uuid, now_ms
+
+router = APIRouter(prefix="/api/v5", tags=["PaRUS v5.0"])
+
+def _calc_age(birth_str: str) -> str:
+    if not birth_str: return "-"
+    for fmt in ("%Y-%m-%d", "%d.%m.%Y", "%Y"):
+        try:
+            dt = datetime.strptime(birth_str.strip(), fmt)
+            now = datetime.now()
+            yrs = now.year - dt.year - ((now.month, now.day) < (dt.month, dt.day) if fmt != "%Y" else 0)
+            return f"{yrs} Р»РµС‚" if 0 <= yrs < 120 else "-"
+        except Exception: pass
+    return "-"
+
+@router.post("/auth/verify_pin")
+async def v5_verify_pin(payload: dict):
+    raw_pin = str(payload.get("pin") or "").strip().upper()
+    clean_pin = raw_pin.replace("-", "").replace(" ", "")
+    if not clean_pin: raise HTTPException(status_code=400, detail="Р’РІРµРґРёС‚Рµ PIN РёР»Рё РјР°РЅРґР°С‚ XX-XXXX")
+    conn = get_db()
+    today = datetime.now().strftime("%Y-%m-%d")
+    st = conn.execute("SELECT * FROM regatta_state WHERE id = 1").fetchone()
+    if clean_pin == str(st["master_pin"] or "9999"):
+        conn.close()
+        return {"status": "ok", "level": 3, "auth_type": "MASTER_ADMIN", "role": "admin", "user": {"full_name": "РЎРёСЃС‚РµРјРЅС‹Р№ Р°РґРјРёРЅРёСЃС‚СЂР°С‚РѕСЂ", "judge_category": "ROOT"}}
+    ap = conn.execute("SELECT * FROM access_pins WHERE pin_code = ?", (clean_pin,)).fetchone()
+    if ap:
+        ap_d = dict(ap)
+        if not ap_d["is_active"]:
+            conn.close(); raise HTTPException(status_code=403, detail="РџР°СЃРїРѕСЂС‚ РїСЂРёРѕСЃС‚Р°РЅРѕРІР»РµРЅ Р°РґРјРёРЅРёСЃС‚СЂР°С‚РѕСЂРѕРј (Р’Р«РљР›)")
+        if ap_d["valid_to"] and ap_d["valid_to"] < today:
+            conn.close(); raise HTTPException(status_code=403, detail=f"РЎСЂРѕРє РґРµР№СЃС‚РІРёСЏ РїР°СЃРїРѕСЂС‚Р° РёСЃС‚С‘Рє ({ap_d['valid_to']})")
+        conn.execute("UPDATE access_pins SET last_active_ts = ? WHERE id = ?", (time.time(), ap_d["id"]))
+        conn.commit()
+        active_reg = None
+        if ap_d["active_regatta_id"]:
+            r = conn.execute("SELECT * FROM regattas WHERE id = ?", (ap_d["active_regatta_id"],)).fetchone()
+            if r: active_reg = dict(r)
+        busy_cals = {r["calendar_event_id"] for r in conn.execute("SELECT calendar_event_id FROM regattas WHERE calendar_event_id > 0").fetchall()}
+        cal = [dict(r) for r in conn.execute("SELECT * FROM vfps_calendar WHERE date_end >= ? ORDER BY date_start ASC", (today,)).fetchall() if r["id"] not in busy_cals]
+        conn.close()
+        return {"status": "ok", "level": 2, "auth_type": "PASSPORT", "user": ap_d, "role": ap_d["role"], "active_regatta": active_reg, "calendar": cal}
+    pins = json.loads(st["pins_json"] or "{}")
+    reg_id = int(st["active_regatta_id"] or 1)
+    role_code = clean_pin[-4:] if len(clean_pin) == 6 else clean_pin
+    if len(clean_pin) == 6 and int(clean_pin[:2]) != reg_id:
+        conn.close(); raise HTTPException(status_code=403, detail=f"РњР°РЅРґР°С‚ РѕС‚ РґСЂСѓРіРѕР№ СЂРµРіР°С‚С‹ (#{int(clean_pin[:2])}), Р°РєС‚РёРІРЅР° #{reg_id}")
+    matched_role = next((rk for rk, code in pins.items() if str(code) == role_code), None)
+    if matched_role:
+        reg = conn.execute("SELECT * FROM regattas WHERE id = ?", (reg_id,)).fetchone()
+        conn.close()
+        return {"status": "ok", "level": 1, "auth_type": "MANDATE", "role": matched_role, "mandate": f"{reg_id:02d}-{role_code}", "active_regatta": dict(reg) if reg else None}
+    conn.close()
+    raise HTTPException(status_code=401, detail="РќРµРІРµСЂРЅС‹Р№ РїР°СЃРїРѕСЂС‚ (4 С†РёС„СЂС‹) РёР»Рё РјР°РЅРґР°С‚ СЂРµРіР°С‚С‹ (XX-XXXX)")
+
+@router.get("/slesarka/pins")
+async def v5_list_pins():
+    conn = get_db()
+    now = time.time()
+    rows = []
+    for r in conn.execute("SELECT * FROM access_pins ORDER BY id ASC").fetchall():
+        d = dict(r)
+        d["age_text"] = _calc_age(d.get("birth_date") or "")
+        d["is_online_now"] = bool(d["is_active"] and (now - float(d["last_active_ts"] or 0)) < 180.0)
+        rows.append(d)
+    st = conn.execute("SELECT pins_json, pins_date, active_regatta_id, master_pin FROM regatta_state WHERE id = 1").fetchone()
+    rid = int(st["active_regatta_id"] or 1)
+    raw_s = json.loads(st["pins_json"] or "{}")
+    mandates = {k: f"{rid:02d}-{v}" for k, v in raw_s.items()}
+    conn.close()
+    return {"personal_pins": rows, "session_pins": raw_s, "mandates": mandates, "pins_date": st["pins_date"], "active_regatta_id": rid, "master_pin": st["master_pin"] or "9999"}
+
+@router.post("/slesarka/pins")
+async def v5_create_pin(payload: dict):
+    conn = get_db()
+    conn.execute("INSERT INTO access_pins (role, full_name, judge_category, birth_date, city, pin_code, valid_from, valid_to, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)", (str(payload.get("role") or "chief_judge"), str(payload.get("full_name") or "").strip(), str(payload.get("judge_category") or "РЎРЎ1Рљ").strip(), str(payload.get("birth_date") or ""), str(payload.get("city") or ""), str(payload.get("pin_code") or "").strip(), str(payload.get("valid_from") or datetime.now().strftime("%Y-%m-%d")), str(payload.get("valid_to") or "2028-12-31")))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+@router.patch("/slesarka/pins/{pin_id}/toggle")
+async def v5_toggle_pin(pin_id: int):
+    conn = get_db()
+    row = conn.execute("SELECT is_active FROM access_pins WHERE id = ?", (pin_id,)).fetchone()
+    if row:
+        conn.execute("UPDATE access_pins SET is_active = ? WHERE id = ?", (0 if row["is_active"] else 1, pin_id))
+        conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+@router.post("/slesarka/kick/{pin_id}")
+async def v5_kick_pin(pin_id: int):
+    conn = get_db()
+    conn.execute("UPDATE access_pins SET last_active_ts = 0 WHERE id = ?", (pin_id,))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+@router.post("/judge/create_regatta")
+async def v5_create_regatta(payload: dict):
+    pin_id = int(payload.get("pin_id") or 0)
+    cal_id = int(payload.get("calendar_id") or 0)
+    conn = get_db()
+    ap = conn.execute("SELECT * FROM access_pins WHERE id = ?", (pin_id,)).fetchone()
+    cj_name = ap["full_name"] if ap else str(payload.get("chief_judge_name") or "Р“Р»Р°РІРЅС‹Р№ СЃСѓРґСЊСЏ")
+    cj_pin = ap["pin_code"] if ap else ""
+    name = str(payload.get("name") or "").strip()
+    place = str(payload.get("place") or "РѕР·. РЎРёРЅР°СЂР°, Рі. РЎРЅРµР¶РёРЅСЃРє").strip()
+    dates = datetime.now().strftime("%d.%m.%Y")
+    if cal_id > 0:
+        ev = conn.execute("SELECT * FROM vfps_calendar WHERE id = ?", (cal_id,)).fetchone()
+        if ev:
+            name = ev["title"]
+            place = ev["place"] or place
+            dates = f"{ev['date_start']} вЂ” {ev['date_end']}"
+    if not name: name = f"Р РµРіР°С‚Р° ({dates})"
+    cur = conn.cursor()
+    cur.execute("INSERT INTO regattas (sync_uuid, updated_at_ms, name, place, dates, chief_judge_name, owner_pin_id, chief_judge_pin, calendar_event_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (new_uuid(), now_ms(), name, place, dates, cj_name, pin_id, cj_pin, cal_id, time.time()))
+    rid = cur.lastrowid
+    for cname in ("РћРїС‚РёРјРёСЃС‚", "Р›СѓС‡"):
+        cur.execute("INSERT INTO regatta_classes (sync_uuid, updated_at_ms, regatta_id, name, boat_spec_key) VALUES (?, ?, ?, ?, ?)", (new_uuid(), now_ms(), rid, cname, cname))
+    cur.execute("INSERT INTO races (sync_uuid, updated_at_ms, regatta_id, name, race_order, included, race_date, start_date) VALUES (?, ?, ?, 'Р“РѕРЅРєР° 1', 1, 1, ?, ?)", (new_uuid(), now_ms(), rid, datetime.now().strftime("%d-%m-%Y"), datetime.now().strftime("%d-%m-%Y")))
+    new_pins = _generate_unique_pins()
+    conn.execute("UPDATE regatta_state SET is_running = 1, active_regatta_id = ?, pins_json = ? WHERE id = 1", (rid, json.dumps(new_pins)))
+    if pin_id > 0: conn.execute("UPDATE access_pins SET active_regatta_id = ? WHERE id = ?", (rid, pin_id))
+    conn.commit()
+    conn.close()
+    return {"status": "ok", "regatta_id": rid, "chief_judge_name": cj_name, "pins": new_pins}
+
+@router.post("/judge/regenerate_pins/{regatta_id}")
+async def v5_regen_regatta_pins(regatta_id: int):
+    new_pins = _generate_unique_pins()
+    conn = get_db()
+    conn.execute("UPDATE regatta_state SET active_regatta_id = ?, pins_json = ? WHERE id = 1", (regatta_id, json.dumps(new_pins)))
+    conn.commit()
+    conn.close()
+    return {"status": "ok", "pins": new_pins}
+
+@router.get("/notices/{regatta_id}")
+async def v5_get_notices(regatta_id: int):
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM official_notices WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
+    conn.close()
+    return {"notices": rows}
+
+@router.post("/notices/{regatta_id}")
+async def v5_add_notice(regatta_id: int, payload: dict):
+    conn = get_db()
+    conn.execute("INSERT INTO official_notices (regatta_id, title, body_text, author_role, created_at) VALUES (?, ?, ?, ?, ?)", (regatta_id, str(payload.get("title") or "РћР±СЉСЏРІР»РµРЅРёРµ Р“Рљ"), str(payload.get("body_text") or ""), str(payload.get("author_role") or "РћСЂРіР°РЅРёР·Р°С‚РѕСЂ"), datetime.now().strftime("%d.%m %H:%M")))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+@router.get("/coach/students")
+async def v5_get_students(coach_pin: str = ""):
+    conn = get_db()
+    q = "SELECT * FROM coach_students WHERE coach_pin = ? ORDER BY id DESC" if coach_pin else "SELECT * FROM coach_students ORDER BY id DESC"
+    rows = [dict(r) for r in (conn.execute(q, (coach_pin,)).fetchall() if coach_pin else conn.execute(q).fetchall())]
+    conn.close()
+    return {"students": rows}
+
+@router.post("/coach/students")
+async def v5_add_student(payload: dict):
+    conn = get_db()
+    conn.execute("INSERT INTO coach_students (coach_pin, full_name, birth_date, sail_number, boat_class, rank_title, vfps_id) VALUES (?, ?, ?, ?, ?, ?, ?)", (str(payload.get("coach_pin") or "0002"), str(payload.get("full_name") or "").strip(), str(payload.get("birth_date") or ""), str(payload.get("sail_number") or "").upper(), str(payload.get("boat_class") or "РћРїС‚РёРјРёСЃС‚"), str(payload.get("rank_title") or "Р±/СЂ"), str(payload.get("vfps_id") or "")))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+@router.post("/coach/training")
+async def v5_log_training(payload: dict):
+    sid = int(payload.get("student_id") or 0)
+    dist = float(payload.get("distance_km") or 0.0)
+    mins = int(payload.get("duration_min") or 0)
+    conn = get_db()
+    conn.execute("INSERT INTO training_logs (coach_pin, session_date, student_id, attended, distance_km, duration_min, tacks_count, task_note) VALUES (?, ?, ?, 1, ?, ?, ?, ?)", (str(payload.get("coach_pin") or "0002"), datetime.now().strftime("%Y-%m-%d"), sid, dist, mins, int(payload.get("tacks_count") or 0), str(payload.get("task_note") or "")))
+    if sid > 0: conn.execute("UPDATE coach_students SET total_hours = total_hours + ?, total_km = total_km + ? WHERE id = ?", (round(mins / 60.0, 2), dist, sid))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+@router.get("/locker/search")
+async def v5_locker_search(q: str = ""):
+    term = f"%{q.strip()}%"
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT e.*, r.name as regatta_name, c.name as class_name FROM entries e LEFT JOIN regattas r ON e.regatta_id = r.id LEFT JOIN regatta_classes c ON e.class_id = c.id WHERE e.sail_number LIKE ? OR e.helm_name LIKE ? OR e.vfps_id LIKE ? ORDER BY e.id DESC LIMIT 30", (term, term, term)).fetchall()]
+    conn.close()
+    return {"results": rows}
+
+@router.get("/slesarka/alerts")
+async def v5_get_alerts():
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM alert_rules ORDER BY rowid ASC").fetchall()]
+    conn.close()
+    return {"rules": rows}
+
+@router.patch("/slesarka/alerts/{code}")
+async def v5_patch_alert(code: str, payload: dict):
+    conn = get_db()
+    if "enabled" in payload: conn.execute("UPDATE alert_rules SET enabled = ? WHERE code = ?", (int(bool(payload["enabled"])), code))
+    if "threshold_val" in payload: conn.execute("UPDATE alert_rules SET threshold_val = ? WHERE code = ?", (float(payload["threshold_val"]), code))
+    if "template_text" in payload: conn.execute("UPDATE alert_rules SET template_text = ? WHERE code = ?", (str(payload["template_text"]), code))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+import io, csv, math, html
+from database import get_db
+
+PENALTY_CODES_INFO = {
+    "OCS": "РќРµ СЃС‚Р°СЂС‚РѕРІР°Р»Р°: Р·Р° Р»РёРЅРёРµР№ СЃС‚Р°СЂС‚Р° / РЅР°СЂСѓС€РµРЅРёРµ РџСЂ. 30.1 (N+1)",
+    "ZFP": "РЁС‚СЂР°С„ 20% РїРѕ РџСЂ. 30.2 (РѕРєСЂСѓРіР»РµРЅРёРµ РґРѕ 0.1 РїРѕ РџСЂ. 44.3c)",
+    "UFD": "Р”РёСЃРєРІР°Р»РёС„РёРєР°С†РёСЏ Р±РµР· СЂР°СЃСЃРјРѕС‚СЂРµРЅРёСЏ РїРѕ РџСЂ. 30.3 (N+1)",
+    "BFD": "Р”РёСЃРєРІР°Р»РёС„РёРєР°С†РёСЏ РїРѕ РџСЂ. 30.4 С‡С‘СЂРЅС‹Р№ С„Р»Р°Рі (N+1)",
+    "SCP": "РќР°РєР°Р·Р°РЅРёРµ С€С‚СЂР°С„РЅС‹РјРё РѕС‡РєР°РјРё РїРѕ РџСЂ. 44.3 (20% РёР»Рё СѓРєР°Р·Р°РЅРЅРѕРµ)",
+    "NSC": "РќРµ РїСЂРѕС€Р»Р° РґРёСЃС‚Р°РЅС†РёСЋ РїРѕ РџСЂР°РІРёР»Сѓ РІРµСЂС‘РІРѕС‡РєРё РџРџР“-25 (N+1)",
+    "DNF": "РќРµ С„РёРЅРёС€РёСЂРѕРІР°Р»Р° (N+1)", "DNS": "РќРµ СЃС‚Р°СЂС‚РѕРІР°Р»Р° (N+1)", "DNC": "РќРµ РїСЂРёР±С‹Р»Р° РІ СЂР°Р№РѕРЅ СЃС‚Р°СЂС‚Р° (N+1)",
+    "RET": "Р’С‹С€Р»Р° РёР· РіРѕРЅРєРё (N+1)", "DSQ": "Р”РёСЃРєРІР°Р»РёС„РёРєР°С†РёСЏ (N+1)",
+    "DNE": "РќРµРёСЃРєР»СЋС‡Р°РµРјР°СЏ РґРёСЃРєРІР°Р»РёС„РёРєР°С†РёСЏ РїРѕ РџСЂ. 2 / 69 (N+1, РЅРµ РІС‹Р±СЂР°СЃС‹РІР°РµС‚СЃСЏ)",
+    "RDG": "РСЃРїСЂР°РІР»РµРЅРЅС‹Р№ СЂРµР·СѓР»СЊС‚Р°С‚ РїРѕ РџСЂ. 61.4 / Рђ9", "DPI": "РќР°РєР°Р·Р°РЅРёРµ РїРѕ СѓСЃРјРѕС‚СЂРµРЅРёСЋ РџРљ",
+}
+
+def round_half_up_tenth(val: float) -> float:
+    return math.floor(val * 10.0 + 0.5) / 10.0
+
+def check_string_rule(track_points: list, marks: dict, sequence: list) -> dict:
+    if not track_points or len(track_points) < 2:
+        return {"valid": False, "code": "DNS", "reason": "РќРµС‚ С‚СЂРµРєР° РїСЂРѕС…РѕР¶РґРµРЅРёСЏ"}
+    rc, sp = marks.get("rc_boat"), marks.get("start_pin")
+    frc, fpin = marks.get("finish_rc") or rc, marks.get("finish_pin") or sp
+    if not rc or not sp:
+        return {"valid": True, "code": "", "reason": "РЎС‚Р°СЂС‚РѕРІР°СЏ Р»РёРЅРёСЏ РЅРµ Р·Р°РґР°РЅР°"}
+    def side_of_line(lat, lon, a_lat, a_lon, b_lat, b_lon):
+        return (b_lon - a_lon) * (lat - a_lat) - (b_lat - a_lat) * (lon - a_lon)
+    clean_seq = [m for m in sequence if m != "finish"]
+    started, finished, seq_idx = False, False, 0
+    m1 = marks.get("mark_1")
+    course_sign = side_of_line(m1["lat"], m1["lon"], sp["lat"], sp["lon"], rc["lat"], rc["lon"]) if m1 else 1.0
+    mark_sweep, prev_brg = 0.0, None
+    for i in range(1, len(track_points)):
+        p0, p1 = track_points[i - 1], track_points[i]
+        lat0, lon0, lat1, lon1 = float(p0["lat"]), float(p0["lon"]), float(p1["lat"]), float(p1["lon"])
+        if not started:
+            s0 = side_of_line(lat0, lon0, sp["lat"], sp["lon"], rc["lat"], rc["lon"])
+            s1 = side_of_line(lat1, lon1, sp["lat"], sp["lon"], rc["lat"], rc["lon"])
+            if (s0 * course_sign) <= 0 and (s1 * course_sign) > 0:
+                started = True
+            continue
+        if seq_idx < len(clean_seq):
+            mk = marks.get(clean_seq[seq_idx])
+            if mk:
+                dx = (lon1 - mk["lon"]) * 111320.0 * math.cos(math.radians(mk["lat"]))
+                dy = (lat1 - mk["lat"]) * 111132.0
+                if math.hypot(dx, dy) <= 45.0:
+                    cur_brg = math.atan2(dy, dx)
+                    if prev_brg is not None:
+                        mark_sweep += (cur_brg - prev_brg + math.pi) % (2.0 * math.pi) - math.pi
+                    prev_brg = cur_brg
+                    rside = (mk.get("round") or "PORT").upper()
+                    if (mark_sweep >= 1.8) if rside == "PORT" else (mark_sweep <= -1.8):
+                        seq_idx += 1
+                        mark_sweep, prev_brg = 0.0, None
+                else:
+                    mark_sweep, prev_brg = 0.0, None
+        if started and seq_idx >= len(clean_seq) and frc and fpin:
+            f0 = side_of_line(lat0, lon0, fpin["lat"], fpin["lon"], frc["lat"], frc["lon"])
+            f1 = side_of_line(lat1, lon1, fpin["lat"], fpin["lon"], frc["lat"], frc["lon"])
+            if (f0 * f1) <= 0:
+                finished = True
+                break
+    if not started: return {"valid": False, "code": "OCS", "reason": "РќРµ Р·Р°С„РёРєСЃРёСЂРѕРІР°РЅ РїСЂР°РІРёР»СЊРЅС‹Р№ СЃС‚Р°СЂС‚"}
+    if seq_idx < len(clean_seq): return {"valid": False, "code": "NSC", "reason": f"РќР°СЂСѓС€РµРЅРѕ РџСЂР°РІРёР»Рѕ РІРµСЂС‘РІРѕС‡РєРё: РїСЂРѕР№РґРµРЅРѕ {seq_idx} РёР· {len(clean_seq)} Р·РЅР°РєРѕРІ"}
+    if not finished: return {"valid": False, "code": "DNF", "reason": "РќРµ РїРµСЂРµСЃРµС‡РµРЅР° Р»РёРЅРёСЏ С„РёРЅРёС€Р°"}
+    return {"valid": True, "code": "", "reason": "Р”РёСЃС‚Р°РЅС†РёСЏ РїСЂРѕР№РґРµРЅР° С‡РёСЃС‚Рѕ РїРѕ РџСЂР°РІРёР»Сѓ РІРµСЂС‘РІРѕС‡РєРё"}
+
+def validate_race_protocols(race_id: int) -> dict:
+    conn = get_db()
+    rc = conn.execute("SELECT regatta_id FROM races WHERE id = ?", (race_id,)).fetchone()
+    if not rc:
+        conn.close()
+        return {"valid": True, "errors": []}
+    reg_id = rc["regatta_id"]
+    approved_sails = {(r["sail_number"] or "").strip().upper() for r in conn.execute("SELECT sail_number FROM entries WHERE regatta_id = ? AND status = 'APPROVED'", (reg_id,)).fetchall()}
+    pending_sails = {(r["sail_number"] or "").strip().upper() for r in conn.execute("SELECT sail_number FROM entries WHERE regatta_id = ? AND status = 'PENDING'", (reg_id,)).fetchall()}
+    rows = [dict(r) for r in conn.execute("SELECT * FROM race_protocols WHERE race_id = ? ORDER BY row_order ASC", (race_id,)).fetchall()]
+    conn.close()
+    errors, seen = [], set()
+    by_type = {"ZONE": set(), "START": set(), "FINISH": set(), "PROTEST": set()}
+    for r in rows:
+        ptype = (r["protocol_type"] or "").upper()
+        sail = (r["sail_number"] or "").strip().upper()
+        if not sail: continue
+        if (ptype, sail) in seen: errors.append(f"Р”СѓР±Р»СЊ РїР°СЂСѓСЃР° {sail} РІ РїСЂРѕС‚РѕРєРѕР»Рµ {ptype}")
+        seen.add((ptype, sail))
+        by_type.setdefault(ptype, set()).add(sail)
+        if sail in pending_sails: errors.append(f"РџР°СЂСѓСЃ {sail} РЅРµ РїРѕРґС‚РІРµСЂР¶РґС‘РЅ СЃРµРєСЂРµС‚Р°СЂС‘Рј")
+        elif approved_sails and sail not in approved_sails: errors.append(f"РџР°СЂСѓСЃ {sail} РѕС‚СЃСѓС‚СЃС‚РІСѓРµС‚ РІ Р·Р°СЏРІРєР°С…")
+    if by_type["START"]:
+        for sail in sorted(by_type["FINISH"] - by_type["START"]):
+            errors.append(f"РџР°СЂСѓСЃ {sail} РµСЃС‚СЊ РЅР° Р¤РёРЅРёС€Рµ, РЅРѕ РѕС‚СЃСѓС‚СЃС‚РІСѓРµС‚ РЅР° РЎС‚Р°СЂС‚Рµ")
+    return {"valid": len(errors) == 0, "errors": errors}
+
+def calculate_class_standings(regatta_id: int, class_id: int) -> dict:
+    conn = get_db()
+    reg = conn.execute("SELECT * FROM regattas WHERE id = ?", (regatta_id,)).fetchone()
+    cls = conn.execute("SELECT * FROM regatta_classes WHERE id = ?", (class_id,)).fetchone()
+    entries = conn.execute("SELECT * FROM entries WHERE regatta_id = ? AND class_id = ? AND status = 'APPROVED' ORDER BY id ASC", (regatta_id, class_id)).fetchall()
+    races = conn.execute("SELECT * FROM races WHERE regatta_id = ? AND included = 1 ORDER BY race_order ASC", (regatta_id,)).fetchall()
+    class_sails = {(e["sail_number"] or "").strip().upper() for e in entries}
+    dnf_pts = float(len(entries) + 1)
+    d1 = int(dict(reg).get("discard_after_1") or 4) if reg else 4
+    d2 = int(dict(reg).get("discard_after_2") or 8) if reg else 8
+    num_discards = 2 if len(races) >= d2 else (1 if len(races) >= d1 else 0)
+    race_protos = {}
+    for rc in races:
+        rows = conn.execute("SELECT * FROM race_protocols WHERE race_id = ? ORDER BY row_order ASC", (rc["id"],)).fetchall()
+        by_t = {"FINISH": [], "START": [], "ZONE": [], "PROTEST": []}
+        for r in rows: by_t.setdefault(r["protocol_type"], []).append(dict(r))
+        race_protos[rc["id"]] = by_t
+    conn.close()
+    standings = []
+    for ent in entries:
+        sail = (ent["sail_number"] or "").strip().upper()
+        race_scores, race_cells = [], []
+        for rc in races:
+            protos = race_protos[rc["id"]]
+            pen_code, non_disc = "", False
+            for pt in ("PROTEST", "START", "ZONE"):
+                for pr in protos.get(pt, []):
+                    if (pr["sail_number"] or "").strip().upper() == sail and pr.get("penalty_code"):
+                        pen_code = pr["penalty_code"].strip().upper()
+                        if pen_code == "DNE": non_disc = True
+            cls_fin = [fr for fr in protos.get("FINISH", []) if (fr["sail_number"] or "").strip().upper() in class_sails]
+            fin_pos = None
+            for idx, fr in enumerate(cls_fin, start=1):
+                if (fr["sail_number"] or "").strip().upper() == sail:
+                    fin_pos = idx
+                    if fr.get("penalty_code") and not pen_code:
+                        pen_code = fr["penalty_code"].strip().upper()
+                        if pen_code == "DNE": non_disc = True
+                    break
+            if pen_code in ("OCS", "UFD", "BFD", "NSC", "DNF", "DNS", "DNC", "RET", "DSQ", "DNE"): pts = dnf_pts
+            elif pen_code in ("ZFP", "SCP"): pts = min(dnf_pts, (float(fin_pos) if fin_pos is not None else dnf_pts) + round_half_up_tenth(0.2 * dnf_pts))
+            elif fin_pos is not None: pts = float(fin_pos)
+            else: pts, pen_code = dnf_pts, "DNC"
+            race_scores.append({"pts": pts, "non_disc": non_disc})
+            lbl = f"{pts:g}" + (f" {pen_code}" if pen_code else "")
+            race_cells.append({"label": lbl, "pts": pts, "disc": False})
+        disc_idx = set()
+        if num_discards > 0 and race_scores:
+            elig = sorted([(i, sc["pts"]) for i, sc in enumerate(race_scores) if not sc["non_disc"]], key=lambda x: (-x[1], x[0]))
+            for i, _ in elig[:num_discards]:
+                disc_idx.add(i)
+                race_cells[i]["disc"] = True
+        tot = sum(sc["pts"] for sc in race_scores)
+        net = sum(sc["pts"] for i, sc in enumerate(race_scores) if i not in disc_idx)
+        kept = sorted(sc["pts"] for i, sc in enumerate(race_scores) if i not in disc_idx)
+        rev = [sc["pts"] for sc in reversed(race_scores)]
+        standings.append({"entry_id": ent["id"], "sail_number": sail, "helm_name": ent["helm_name"], "city": dict(ent).get("city") or "", "race_cells": [f"({c['label']})" if c["disc"] else c["label"] for c in race_cells], "total_points": round(tot, 2), "net_points": round(net, 2), "tie_key": (round(net, 2), kept, rev)})
+    standings.sort(key=lambda x: x["tie_key"])
+    for idx, row in enumerate(standings, start=1):
+        row["place"] = idx
+        row.pop("tie_key", None)
+    return {"regatta": dict(reg) if reg else {}, "class_info": dict(cls) if cls else {}, "races": [dict(r) for r in races], "standings": standings}
+
+def export_standings_csv(data: dict, encoding: str = "utf-8-sig") -> bytes:
+    buf = io.StringIO()
+    w = csv.writer(buf, delimiter=";")
+    races = data.get("races") or []
+    w.writerow(["РњРµСЃС‚Рѕ", "РџР°СЂСѓСЃ", "Р СѓР»РµРІРѕР№", "Р“РѕСЂРѕРґ"] + [r["name"] for r in races] + ["Р’СЃРµРіРѕ", "Р§РёСЃС‚С‹Рµ"])
+    for r in data.get("standings") or []:
+        w.writerow([r["place"], r["sail_number"], r["helm_name"], r["city"]] + r["race_cells"] + [r["total_points"], r["net_points"]])
+    return buf.getvalue().encode(encoding, errors="replace")
+
+def export_standings_html(data: dict) -> str:
+    reg = data.get("regatta") or {}
+    cls = data.get("class_info") or {}
+    races = data.get("races") or []
+    rows_html = ""
+    for r in data.get("standings") or []:
+        cells = "".join(f"<td>{html.escape(str(c))}</td>" for c in r["race_cells"])
+        rows_html += f"<tr><td><b>{r['place']}</b></td><td>{html.escape(str(r['sail_number']))}</td><td style='text-align:left'>{html.escape(str(r['helm_name']))}</td><td>{html.escape(str(r['city'] or ''))}</td>{cells}<td>{r['total_points']}</td><td><b>{r['net_points']}</b></td></tr>"
+    ths = "".join(f"<th>{html.escape(str(r['name']))}</th>" for r in races)
+    title = html.escape(f"{reg.get('name', 'Р РµРіР°С‚Р°')} вЂ” РљР»Р°СЃСЃ: {cls.get('name', '')}")
+    return ("<!DOCTYPE html><html lang='ru'><head><meta charset='utf-8'><title>РџСЂРѕС‚РѕРєРѕР» РџРџР“-25</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #333;padding:6px 8px;text-align:center}th{background:#f1f5f9}</style></head><body>" + f"<h2>РћС„РёС†РёР°Р»СЊРЅС‹Рµ СЂРµР·СѓР»СЊС‚Р°С‚С‹ (РџРџР“ 2025-2028)</h2><p>{title}</p><table><thead><tr><th>РњРµСЃС‚Рѕ</th><th>РџР°СЂСѓСЃ</th><th>Р СѓР»РµРІРѕР№</th><th>Р“РѕСЂРѕРґ</th>{ths}<th>Р’СЃРµРіРѕ</th><th>Р§РёСЃС‚С‹Рµ</th></tr></thead><tbody>{rows_html}</tbody></table></body></html>")
+
+def export_standings_docx(data: dict) -> bytes:
+    from docx import Document
+    doc = Document()
+    reg = data.get("regatta") or {}
+    cls = data.get("class_info") or {}
+    doc.add_heading(f"РћС„РёС†РёР°Р»СЊРЅС‹Р№ РїСЂРѕС‚РѕРєРѕР» СЃРѕСЂРµРІРЅРѕРІР°РЅРёР№ вЂ” {cls.get('name', '')}", level=1)
+    if reg.get("name"): doc.add_paragraph(f"{reg.get('name')} | {reg.get('place', '')} | {reg.get('dates', '')}")
+    races = data.get("races") or []
+    headers = ["РњРµСЃС‚Рѕ", "РџР°СЂСѓСЃ", "Р СѓР»РµРІРѕР№", "Р“РѕСЂРѕРґ"] + [r["name"] for r in races] + ["Р’СЃРµРіРѕ", "Р§РёСЃС‚С‹Рµ"]
+    tbl = doc.add_table(rows=1, cols=len(headers))
+    tbl.style = "Table Grid"
+    for i, h in enumerate(headers): tbl.rows[0].cells[i].text = h
+    for r in data.get("standings") or []:
+        row_cells = tbl.add_row().cells
+        vals = [str(r["place"]), r["sail_number"], r["helm_name"], r["city"] or ""] + r["race_cells"] + [str(r["total_points"]), str(r["net_points"])]
+        for i, v in enumerate(vals): row_cells[i].text = str(v)
+    out = io.BytesIO()
+    doc.save(out)
+    return out.getvalue()
+
+def export_sailingraces_lists(regatta_id: int) -> dict:
+    conn = get_db()
+    entries = [dict(r) for r in conn.execute("SELECT * FROM entries WHERE regatta_id = ? ORDER BY id ASC", (regatta_id,)).fetchall()]
+    conn.close()
+    return {"entries": entries}
+
+def generate_crew_swap_table(num_boats: int, num_races: int) -> list:
+    if num_boats <= 0: return []
+    return [{"race": r + 1, "assignments": [((b + r) % num_boats) + 1 for b in range(num_boats)]} for r in range(num_races)]
+
+def distribute_fleets_snake(entries: list, num_fleets: int = 2) -> list:
+    if num_fleets <= 1: return entries
+    names = ["Р–С‘Р»С‚С‹Р№", "РЎРёРЅРёР№", "РљСЂР°СЃРЅС‹Р№", "Р—РµР»С‘РЅС‹Р№"]
+    res = []
+    for idx, item in enumerate(entries):
+        cycle, rem = idx // num_fleets, idx % num_fleets
+        f_idx = rem if (cycle % 2 == 0) else (num_fleets - 1 - rem)
+        cp = dict(item)
+        cp["fleet"] = names[f_idx] if f_idx < len(names) else f"Р¤Р»РѕС‚ {f_idx + 1}"
+        res.append(cp)
+    return res
+
+def calc_py_corrected_sec(elapsed_sec: float, py_number: float) -> float:
+    if not py_number or py_number <= 0: return float(elapsed_sec)
+    return round((float(elapsed_sec) * 1000.0) / float(py_number), 2)
+
+let v5AuthSession = { verified: false, role: "", user: null, activeRegatta: null, calendar: new Array() };
+let rulerActive = false, rulerStart = null, rulerLayer = L.layerGroup().addTo(map), lastRightClickMs = 0;
+
+function initRulerByDoubleRightClick() {
+    const mapEl = document.getElementById("map");
+    if (!mapEl || mapEl.dataset.rulerBound) return;
+    mapEl.dataset.rulerBound = "1";
+    mapEl.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    mapEl.addEventListener("mousedown", function (e) {
+        if (e.button !== 2) return;
+        const now = Date.now();
+        if (now - lastRightClickMs < 380) {
+            lastRightClickMs = 0;
+            const rect = mapEl.getBoundingClientRect();
+            const pt = map.containerPointToLatLng([e.clientX - rect.left, e.clientY - rect.top]);
+            if (!rulerActive) {
+                rulerActive = true;
+                rulerStart = pt;
+                rulerLayer.clearLayers();
+                L.circleMarker(rulerStart, { radius: 5, color: "#facc15", fillColor: "#facc15", fillOpacity: 1 }).addTo(rulerLayer);
+            } else {
+                rulerActive = false;
+                rulerStart = null;
+                rulerLayer.clearLayers();
+            }
+        } else {
+            lastRightClickMs = now;
+        }
+    });
+    map.on("mousemove", function (ev) {
+        if (!rulerActive || !rulerStart) return;
+        rulerLayer.clearLayers();
+        const p2 = ev.latlng;
+        L.circleMarker(rulerStart, { radius: 5, color: "#facc15", fillColor: "#facc15", fillOpacity: 1 }).addTo(rulerLayer);
+        L.polyline([rulerStart, p2], { color: "#facc15", weight: 2.5, dashArray: "6,6" }).addTo(rulerLayer);
+        const distM = haversineM(rulerStart.lat, rulerStart.lng, p2.lat, p2.lng);
+        const distTxt = distM >= 1000 ? (distM / 1000).toFixed(2) + " РєРј" : Math.round(distM) + " Рј";
+        const loaTxt = (distM / 2.31).toFixed(1) + " LOA(РћРїС‚)";
+        L.marker(p2, {
+            interactive: false,
+            icon: L.divIcon({
+                className: "",
+                html: `<div style="background:rgba(15,23,42,0.95);border:1px solid #facc15;color:#fde047;padding:2px 7px;border-radius:5px;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:0 2px 8px #000;">рџ“Џ ${distTxt} В· ${loaTxt}</div>`,
+                iconAnchor: [-10, 12]
+            })
+        }).addTo(rulerLayer);
+    });
+}
+
+function mountV5TopNav() {
+    if (document.getElementById("v5-top-nav")) return;
+    const topbar = document.querySelector(".topbar");
+    if (!topbar) return;
+    const oldTabs = topbar.querySelector(".tabs") || topbar.querySelector(".tab-btn")?.parentElement;
+    if (oldTabs) oldTabs.style.display = "none";
+    ["btn-stop-regatta", "top-racer-pin", "btn-rotate-pins"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && el.parentElement) el.parentElement.style.display = "none";
+    });
+
+    const nav = document.createElement("div");
+    nav.id = "v5-top-nav";
+    nav.style.cssText = "display:flex;align-items:center;gap:6px;background:#111827;padding:4px 8px;border-radius:8px;border:1px solid #1e293b;";
+    const items = [
+        { id: "efir", label: "рџ“Ў Р­Р¤РР ", bg: "#16a34a" },
+        { id: "regatta", label: "в›µ РўР•РљРЈР©РђРЇ Р Р•Р“РђРўРђ", bg: "#0284c7" },
+        { id: "office", label: "рџЏ› РћР¤РРЎ", bg: "#0284c7" },
+        { id: "slesarka", label: "рџ”§ РЎР›Р•РЎРђР РљРђ", bg: "#d97706" }
+    ];
+    items.forEach(function (it) {
+        const b = document.createElement("button");
+        b.id = "v5-nav-" + it.id;
+        b.className = "btn btn-sm";
+        b.style.background = it.id === "efir" ? it.bg : "#1e293b";
+        b.textContent = it.label;
+        b.onclick = function () { switchV5MainSection(it.id); };
+        nav.appendChild(b);
+    });
+    const brand = topbar.querySelector(".brand");
+    if (brand && brand.nextSibling) topbar.insertBefore(nav, brand.nextSibling);
+    else topbar.appendChild(nav);
+}
+
+function switchV5MainSection(sec) {
+    ["efir", "regatta", "office", "slesarka"].forEach(function (k) {
+        const el = document.getElementById("v5-nav-" + k);
+        if (el) el.style.background = (k === sec) ? (k === "efir" ? "#16a34a" : (k === "slesarka" ? "#d97706" : "#0284c7")) : "#1e293b";
+    });
+    const modal = document.getElementById("v5-workspace-modal");
+    if (sec === "efir") {
+        if (modal) modal.classList.add("hidden");
+        switchTab("live");
+    } else if (sec === "regatta") {
+        if (modal) modal.classList.add("hidden");
+        switchTab("course");
+    } else if (sec === "office") {
+        openV5OfficeModal("judge");
+    } else if (sec === "slesarka") {
+        openV5SlesarkaModal();
+    }
+}
+
+function ensureV5StylesAndModal() {
+    if (!document.getElementById("v5-dynamic-css")) {
+        const st = document.createElement("style");
+        st.id = "v5-dynamic-css";
+        st.textContent = `
+            @keyframes pinBlinkFrame { 0%, 100% { border-color: #facc15; box-shadow: 0 0 8px #facc15; } 50% { border-color: #ffffff; box-shadow: 0 0 2px #fff; } }
+            .pin-live-blink { border: 2px dashed #facc15 !important; animation: pinBlinkFrame 0.9s infinite !important; cursor: pointer; }
+            .slesarka-mini-efir { position: fixed; right: 16px; bottom: 16px; width: 320px; height: 200px; min-width: 240px; min-height: 150px; resize: both; overflow: hidden; background: #090d16; border: 2px solid #0284c7; border-radius: 10px; z-index: 2600; box-shadow: 0 10px 30px rgba(0,0,0,0.85); display: flex; flex-direction: column; }
+        `;
+        document.head.appendChild(st);
+    }
+    if (!document.getElementById("v5-workspace-modal")) {
+        const m = document.createElement("div");
+        m.id = "v5-workspace-modal";
+        m.className = "modal-backdrop hidden";
+        m.innerHTML = `<div class="modal-box office-box" style="width:95vw;max-width:1360px;height:90vh;">
+            <div class="modal-header" id="v5-modal-hdr"></div>
+            <div class="office-subtabs" id="v5-modal-subtabs"></div>
+            <div class="office-content" id="v5-modal-body"></div>
+        </div>`;
+        document.body.appendChild(m);
+    }
+}
+
+let slesarkaUnlocked = (sessionStorage.getItem("parus_sl_ok") === "1");
+async function openV5SlesarkaModal() {
+    ensureV5StylesAndModal();
+    const m = document.getElementById("v5-workspace-modal");
+    const hdr = document.getElementById("v5-modal-hdr");
+    const tabs = document.getElementById("v5-modal-subtabs");
+    const body = document.getElementById("v5-modal-body");
+    m.classList.remove("hidden");
+    tabs.innerHTML = "";
+    hdr.innerHTML = "<b>рџ”§ РЎР›Р•РЎРђР РљРђ В· РРЅР¶РµРЅРµСЂРЅС‹Р№ РїСѓР»СЊС‚ РђРґРјРёРЅРёСЃС‚СЂР°С‚РѕСЂР° PaRUS v5.0 (РЈСЂРѕРІРµРЅСЊ 3)</b><div class='row-inline'><button class='btn btn-secondary btn-xs' id='v5-toggle-miniefir'>рџ“є РЎР»РµСЃР°СЂРєР°-Р­Р¤РР </button><button class='btn btn-danger btn-xs' onclick=\"switchV5MainSection('efir')\">Р—Р°РєСЂС‹С‚СЊ вњ•</button></div>";
+    if (!slesarkaUnlocked) {
+        body.innerHTML = "<div class='panel-section' style='max-width:420px;margin:40px auto;text-align:center;'><h3>рџ”ђ Р’С…РѕРґ РІ В«РЎР»РµСЃР°СЂРєСѓВ» (РЈСЂРѕРІРµРЅСЊ 3 В· ROOT)</h3><p class='hint-lbl' style='margin:8px 0 14px;'>Р’РІРµРґРёС‚Рµ РњР°СЃС‚РµСЂ-PIN СЃРёСЃС‚РµРјРЅРѕРіРѕ Р°РґРјРёРЅРёСЃС‚СЂР°С‚РѕСЂР° (РїРѕ СѓРјРѕР»С‡Р°РЅРёСЋ 9999)</p><input id='sl-master-inp' type='password' class='dark-input' maxlength='6' placeholder='вЂўвЂўвЂўвЂў' style='font-size:28px;text-align:center;letter-spacing:10px;font-weight:900;'><div id='sl-master-err' style='color:#f87171;font-size:12px;margin-top:8px;'></div></div>";
+        const inp = document.getElementById("sl-master-inp");
+        inp.focus();
+        inp.oninput = async function () {
+            if (inp.value.trim().length >= 4) {
+                try {
+                    const res = await apiJson("/api/v5/auth/verify_pin", { method: "POST", body: JSON.stringify({ pin: inp.value.trim() }) });
+                    if (res.level === 3) { slesarkaUnlocked = true; sessionStorage.setItem("parus_sl_ok", "1"); openV5SlesarkaModal(); }
+                } catch (_) { document.getElementById("sl-master-err").textContent = "РќРµРІРµСЂРЅС‹Р№ РњР°СЃС‚РµСЂ-PIN"; }
+            }
+        };
+        return;
+    }
+    const data = await apiJson("/api/v5/slesarka/pins");
+    const pPins = data.personal_pins || new Array();
+    const mandates = data.mandates || data.session_pins || {};
+    const rowsHtml = pPins.map(p => {
+        const clsBlink = p.is_online_now ? "pin-live-blink" : "";
+        const stBtn = p.is_active ? "<button class='btn btn-success btn-xs " + clsBlink + "' onclick=\"onSlesarkaPinStatusClick(" + p.id + ", " + (p.is_online_now ? 1 : 0) + ", '" + p.pin_code + "')\">Р’РљР›" + (p.is_online_now ? " В· Р’ РЎР•РўР" : "") + "</button>" : "<button class='btn btn-danger btn-xs' onclick='toggleSlesarkaPin(" + p.id + ")'>Р’Р«РљР›</button>";
+        const kickBtn = p.is_online_now ? " <button class='btn btn-warning btn-xs' onclick='kickSlesarkaPin(" + p.id + ")'>Kick</button>" : "";
+        const swBtn = p.is_active ? " <button class='btn btn-secondary btn-xs' onclick='toggleSlesarkaPin(" + p.id + ")'>РЎС‚РѕРї</button>" : "";
+        const rName = p.role === "chief_judge" ? "рџ‘‘ Р“Р». СЃСѓРґСЊСЏ" : (p.role === "protest" ? "вљ–пёЏ РџСЂРµРґ. РџРљ" : (p.role === "secretary" ? "рџ“‹ Р“Р». СЃРµРєСЂРµС‚Р°СЂСЊ" : "рџЋ“ РўСЂРµРЅРµСЂ"));
+        return "<tr><td>" + rName + "</td><td><b>" + p.full_name + "</b></td><td>" + (p.judge_category || "-") + "</td><td>" + (p.age_text || "-") + "</td><td>" + (p.city || "-") + "</td><td><b style='color:#38bdf8;font-family:Consolas,monospace;font-size:14px;'>" + p.pin_code + "</b></td><td>" + (p.valid_to || "-") + "</td><td>" + stBtn + kickBtn + swBtn + "</td></tr>";
+    }).join("");
+    const sessHtml = Object.entries(mandates).map(([rk, code]) => "<span class='badge' style='margin:2px;'>" + rk + ": <b style='color:#fde047;font-family:Consolas,monospace;'>" + code + "</b></span>").join("");
+    body.innerHTML = "<details open class='panel-section' style='margin-bottom:12px;'><summary style='cursor:pointer;font-weight:800;color:#38bdf8;font-size:13px;'>рџ”‘ РЈР РћР’Р•РќР¬ 2 В· РРњР•РќРќР«Р• РџРђРЎРџРћР РўРђ РЎРџР•Р¦РРђР›РРЎРўРћР’ (access_pins)</summary><div style='margin-top:10px;'><div class='row-inline' style='flex-wrap:wrap;margin-bottom:10px;gap:6px;'><select id='sl-role' class='dark-input' style='width:155px;'><option value='chief_judge'>Р“Р»Р°РІРЅС‹Р№ СЃСѓРґСЊСЏ</option><option value='protest'>РџСЂРµРґСЃРµРґР°С‚РµР»СЊ РџРљ</option><option value='secretary'>Р“Р»Р°РІРЅС‹Р№ СЃРµРєСЂРµС‚Р°СЂСЊ</option><option value='coach'>РўСЂРµРЅРµСЂ</option></select><input id='sl-name' class='dark-input' style='width:200px;' placeholder='Р¤Р°РјРёР»РёСЏ РРјСЏ РћС‚С‡РµСЃС‚РІРѕ'><select id='sl-cat' class='dark-input' style='width:95px;'><option value='РЎРЎР’Рљ'>РЎРЎР’Рљ</option><option value='РЎРЎ1Рљ'>РЎРЎ1Рљ</option><option value='РЎРЎ2Рљ'>РЎРЎ2Рљ</option><option value='РЎРЎ3Рљ'>РЎРЎ3Рљ</option><option value='РўСЂРµРЅРµСЂ'>РўСЂРµРЅРµСЂ</option></select><input id='sl-birth' class='dark-input' style='width:125px;' type='date'><input id='sl-city' class='dark-input' style='width:125px;' placeholder='Р“РѕСЂРѕРґ'><input id='sl-pin' class='dark-input' style='width:95px;' placeholder='PIN (0003)'><input id='sl-to' class='dark-input' style='width:125px;' type='date' value='2028-12-31'><button class='btn btn-success btn-sm' id='sl-add-btn'>+ Р’С‹РґР°С‚СЊ РїР°СЃРїРѕСЂС‚</button></div><table class='sr-table'><thead><tr><th>Р”РѕР»Р¶РЅРѕСЃС‚СЊ</th><th>Р¤РРћ</th><th>РљР°С‚.</th><th>Р’РѕР·СЂР°СЃС‚</th><th>Р“РѕСЂРѕРґ</th><th>РџР°СЃРїРѕСЂС‚</th><th>Р”Рѕ</th><th>РЎС‚Р°С‚СѓСЃ / РЎРµСЃСЃРёСЏ</th></tr></thead><tbody>" + rowsHtml + "</tbody></table></div></details><div class='panel-section'><h3>рџЋџ РЈР РћР’Р•РќР¬ 1 В· РЎРµСЃСЃРёРѕРЅРЅС‹Рµ РјР°РЅРґР°С‚С‹ Р°РєС‚РёРІРЅРѕР№ СЂРµРіР°С‚С‹ (#" + (data.active_regatta_id || 1) + ", С„РѕСЂРјР°С‚ XX-XXXX)</h3><div style='margin-bottom:8px;'>" + sessHtml + "</div><button class='btn btn-primary btn-xs' onclick=\"apiJson('/api/regatta/rotate_pins',{method:'POST'}).then(openV5SlesarkaModal)\">рџ”„ РџРµСЂРµРІС‹РїСѓСЃС‚РёС‚СЊ РјР°РЅРґР°С‚С‹ СЂРµРіР°С‚С‹</button></div><div class='slesarka-mini-efir' id='sl-miniefir-box'><div style='background:#1e293b;padding:4px 8px;font-size:11px;font-weight:700;display:flex;justify-content:space-between;'><span>рџ“Ў РЎР»РµСЃР°СЂРєР°-Р­Р¤РР </span><span style='color:#38bdf8;'>в† С‚СЏРЅРёС‚Рµ СѓРіРѕР»</span></div><div id='sl-miniefir-body' style='padding:8px;font-size:11px;overflow-y:auto;flex:1;'></div></div>";
+    document.getElementById("sl-add-btn").onclick = async function () {
+        const full_name = document.getElementById("sl-name").value.trim(), pin_code = document.getElementById("sl-pin").value.trim();
+        if (!full_name || !pin_code) return alert("РЈРєР°Р¶РёС‚Рµ Р¤РРћ Рё PIN-РєРѕРґ!");
+        await apiJson("/api/v5/slesarka/pins", { method: "POST", body: JSON.stringify({ role: document.getElementById("sl-role").value, full_name: full_name, judge_category: document.getElementById("sl-cat").value, birth_date: document.getElementById("sl-birth").value, city: document.getElementById("sl-city").value, pin_code: pin_code, valid_to: document.getElementById("sl-to").value }) });
+        openV5SlesarkaModal();
+    };
+    document.getElementById("v5-toggle-miniefir").onclick = function () { document.getElementById("sl-miniefir-box").classList.toggle("hidden"); };
+    updateMiniEfirFeed();
+}
+async function kickSlesarkaPin(id) { await apiJson("/api/v5/slesarka/kick/" + id, { method: "POST" }); openV5SlesarkaModal(); }
+function updateMiniEfirFeed() {
+    const el = document.getElementById("sl-miniefir-body");
+    if (!el || !lastState) return;
+    const boats = rankFleet(Object.values(lastState.boats || {}));
+    const rc = lastState.race || {};
+    el.innerHTML = `<div style="color:#4ade80;font-weight:700;margin-bottom:4px;">Р“РѕРЅРєР° #${rc.race_number || 1} В· Р’РµС‚РµСЂ ${Math.round(rc.wind_dir_deg || 0)}В° В· Р¤Р»РѕС‚: ${boats.length}</div>` +
+        boats.slice(0, 8).map((b, i) => `<div>#${i + 1} <b>${b.sail_number}</b> (${b.boat_class}) вЂ” ${((b.telemetry?.sog || 0) * 1.852).toFixed(1)} РєРј/С‡</div>`).join("");
+}
+
+async function toggleSlesarkaPin(id) {
+    await apiJson(`/api/v5/slesarka/pins/${id}/toggle`, { method: "PATCH" });
+    openV5SlesarkaModal();
+}
+
+async function onSlesarkaPinStatusClick(id, isOnline, pinCode) {
+    if (isOnline) {
+        const res = await apiJson("/api/v5/auth/verify_pin", { method: "POST", body: JSON.stringify({ pin: pinCode }) });
+        v5AuthSession = { verified: true, role: res.role, user: res.user, activeRegatta: res.active_regatta, calendar: res.calendar || new Array() };
+        openV5OfficeModal("judge");
+    } else {
+        toggleSlesarkaPin(id);
+    }
+}
+
+let activeOfficeZone = "judge";
+let activeJudgeRoleTab = "chief_judge";
+
+function openV5OfficeModal(zone) {
+    ensureV5StylesAndModal();
+    activeOfficeZone = zone || activeOfficeZone;
+    const m = document.getElementById("v5-workspace-modal");
+    const hdr = document.getElementById("v5-modal-hdr");
+    const tabs = document.getElementById("v5-modal-subtabs");
+    m.classList.remove("hidden");
+
+    const cjTitle = (v5AuthSession.verified && v5AuthSession.user) ? ` В· Р’РµСЂРёС„РёС†РёСЂРѕРІР°РЅ: ${v5AuthSession.user.full_name}` : "";
+    hdr.innerHTML = `<b>рџЏ› РћР¤РРЎ Р Р•Р“РђРўР« В· PaRUS v5.0${cjTitle}</b>
+        <button class="btn btn-danger btn-xs" onclick="switchV5MainSection('efir')">Р’ Р­С„РёСЂ вњ•</button>`;
+
+    const zones = [
+        { id: "judge", label: "вљ–пёЏ РЎСѓРґРµР№РєР°" },
+        { id: "coach", label: "рџЋ“ РўСЂРµРЅРµСЂСЃРєР°СЏ" },
+        { id: "locker", label: "рџЋЅ Р Р°Р·РґРµРІР°Р»РєР°" },
+        { id: "org", label: "рџЏў РћСЂРіР°РЅРёР·Р°С‚РѕСЂСЃРєР°СЏ" }
+    ];
+    tabs.innerHTML = zones.map(z => `<button class="otab-btn ${activeOfficeZone === z.id ? 'active' : ''}" onclick="openV5OfficeModal('${z.id}')">${z.label}</button>`).join("");
+
+    if (activeOfficeZone === "judge") renderV5JudgeZone();
+    else if (activeOfficeZone === "coach") renderV5CoachZone();
+    else if (activeOfficeZone === "locker") renderV5LockerZone();
+    else renderV5OrgZone();
+}
+
+async function renderV5JudgeZone() {
+    const body = document.getElementById("v5-modal-body");
+    if (v5AuthSession.verified && v5AuthSession.role === "coach") {
+        body.innerHTML = "<div class='panel-section' style='max-width:460px;margin:40px auto;text-align:center;'><h3>в›” Р”РѕСЃС‚СѓРї РѕРіСЂР°РЅРёС‡РµРЅ СЂРµРіР»Р°РјРµРЅС‚РѕРј Р’Р¤РџРЎ</h3><p class='hint-lbl' style='margin:10px 0;'>Р’С‹ РІРѕС€Р»Рё РїРѕРґ PIN-РєРѕРґРѕРј <b>РўСЂРµРЅРµСЂР°</b> (" + (v5AuthSession.user ? v5AuthSession.user.full_name : "") + "). Р Р°Р·РґРµР» В«РЎСѓРґРµР№РєР°В» РґРѕСЃС‚СѓРїРµРЅ С‚РѕР»СЊРєРѕ СЃСѓРґРµР№СЃРєРѕР№ РєРѕР»Р»РµРіРёРё.</p><button class='btn btn-primary' onclick=\"openV5OfficeModal('coach')\">РџРµСЂРµР№С‚Рё РІ В«РўСЂРµРЅРµСЂСЃРєСѓСЋВ»</button> <button class='btn btn-secondary' onclick='v5AuthSession.verified=false;renderV5JudgeZone()'>Р’РІРµСЃС‚Рё PIN СЃСѓРґСЊРё</button></div>";
+        return;
+    }
+    if (!v5AuthSession.verified) {
+        body.innerHTML = `
+            <div class="panel-section" style="max-width:420px;margin:40px auto;text-align:center;">
+                <h3>вљ–пёЏ Р’С…РѕРґ РІ В«РЎСѓРґРµР№РєСѓВ» РїРѕ PIN-РєРѕРґСѓ</h3>
+                <p class="hint-lbl" style="margin:8px 0 14px;">Р’РІРµРґРёС‚Рµ РїРµСЂСЃРѕРЅР°Р»СЊРЅС‹Р№ PIN Р“Р»Р°РІРЅРѕРіРѕ СЃСѓРґСЊРё (РїРѕ СѓРјРѕР»С‡Р°РЅРёСЋ 0001) РёР»Рё СЃРµСЃСЃРёРѕРЅРЅС‹Р№ PIN СЂРѕР»Рё</p>
+                <input id="v5-judge-pin-inp" class="dark-input" maxlength="4" placeholder="0000" style="font-size:28px;text-align:center;letter-spacing:10px;font-weight:900;">
+                <div id="v5-judge-pin-err" style="color:#f87171;font-size:12px;margin-top:8px;"></div>
+            </div>
+        `;
+        const inp = document.getElementById("v5-judge-pin-inp");
+        inp.focus();
+        inp.maxLength = 7;
+        inp.placeholder = "0001 РёР»Рё 01-8392";
+        inp.oninput = async function () {
+            const raw = inp.value.trim(), clean = raw.replace("-", "");
+            if (clean.length === 4 || clean.length === 6) {
+                try {
+                    const res = await apiJson("/api/v5/auth/verify_pin", { method: "POST", body: JSON.stringify({ pin: raw }) });
+                    let usr = res.user;
+                    if (res.auth_type === "MANDATE") {
+                        const savedName = sessionStorage.getItem("parus_mandate_name") || prompt("РњР°РЅРґР°С‚ " + res.mandate + ". Р’РІРµРґРёС‚Рµ Р’Р°С€Рё Р¤Р°РјРёР»РёСЋ Рё РРјСЏ РґР»СЏ РїРѕРґРїРёСЃРё РІ РїСЂРѕС‚РѕРєРѕР»Р°С…:", "РЎСѓРґСЊСЏ Р“Рљ");
+                        if (savedName) sessionStorage.setItem("parus_mandate_name", savedName);
+                        usr = { id: 0, full_name: savedName || "РЎСѓРґСЊСЏ РїРѕ РјР°РЅРґР°С‚Сѓ", judge_category: "РњР°РЅРґР°С‚ " + res.mandate };
+                    }
+                    v5AuthSession = { verified: true, level: res.level, role: res.role, user: usr, activeRegatta: res.active_regatta, calendar: res.calendar || new Array() };
+                    if (res.active_regatta && res.active_regatta.id) activeRegattaId = res.active_regatta.id;
+                    if (res.role !== "chief_judge" && res.role !== "racer" && res.role !== "admin") activeJudgeRoleTab = res.role;
+                    openV5OfficeModal("judge");
+                } catch (e) {
+                    if (clean.length === 6 || (clean.length === 4 && !raw.includes("-"))) document.getElementById("v5-judge-pin-err").textContent = "РќРµРІРµСЂРЅС‹Р№ РїР°СЃРїРѕСЂС‚ РёР»Рё РјР°РЅРґР°С‚ СЂРµРіР°С‚С‹";
+                }
+            }
+        };
+        return;
+    }
+
+    const rTabs = [
+        { id: "chief_judge", label: "рџ‘‘ Р“Р»Р°РІРЅС‹Р№ СЃСѓРґСЊСЏ" },
+        { id: "secretary", label: "рџ“‹ РЎРµРєСЂРµС‚Р°СЂСЊ" },
+        { id: "protest", label: "вљ–пёЏ РџСЂРѕС‚РµСЃС‚РѕРІС‹Р№ РєРѕРјРёС‚РµС‚" },
+        { id: "measurer", label: "рџ“Џ РњРµСЂРёС‚РµР»СЊРЅС‹Р№ РєРѕРјРёС‚РµС‚" },
+        { id: "start_judge", label: "рџљ© РЎС‚Р°СЂС‚" },
+        { id: "finish_judge", label: "рџЏЃ Р¤РёРЅРёС€" },
+        { id: "organizer", label: "рџЏ—пёЏ РћСЂРіР°РЅРёР·Р°С‚РѕСЂ" }
+    ];
+    const barHtml = `<div class="row-inline" style="margin-bottom:12px;flex-wrap:wrap;background:#111827;padding:6px;border-radius:8px;">` +
+        rTabs.map(t => `<button class="btn btn-sm ${activeJudgeRoleTab === t.id ? 'btn-primary' : 'btn-secondary'}" onclick="activeJudgeRoleTab='${t.id}';renderV5JudgeZone()">${t.label}</button>`).join("") +
+        `<button class="btn btn-danger btn-xs" style="margin-left:auto;" onclick="v5AuthSession.verified=false;renderV5JudgeZone()">Р’С‹Р№С‚Рё РёР· PIN</button></div><div id="v5-judge-subbody"></div>`;
+    body.innerHTML = barHtml;
+
+    const sub = document.getElementById("v5-judge-subbody");
+    if (activeJudgeRoleTab === "secretary") {
+        sub.innerHTML = `<div class="office-subtabs" style="margin-bottom:10px;">
+            <button class="otab-btn active" onclick="activeOfficeSubTab='params';loadOfficeDataInto('v5-sec-box')">1. РџР°СЂР°РјРµС‚СЂС‹ Рё РљР»Р°СЃСЃС‹</button>
+            <button class="otab-btn" onclick="activeOfficeSubTab='entries';loadOfficeDataInto('v5-sec-box')">2. РњР°РЅРґР°С‚РЅР°СЏ Рё РЈС‡Р°СЃС‚РЅРёРєРё</button>
+            <button class="otab-btn" onclick="activeOfficeSubTab='protocols';loadOfficeDataInto('v5-sec-box')">3. Р“РѕРЅРєРё Рё 4 РџСЂРѕС‚РѕРєРѕР»Р°</button>
+            <button class="otab-btn" onclick="activeOfficeSubTab='standings';loadOfficeDataInto('v5-sec-box')">4. Р РµР·СѓР»СЊС‚Р°С‚С‹ Рё РџРµС‡Р°С‚СЊ Р’Р¤РџРЎ</button>
+            <button class="otab-btn" onclick="activeOfficeSubTab='docs';loadOfficeDataInto('v5-sec-box')">5. РЎРїСЂР°РІРѕС‡РЅРёРєРё Рё Р‘Р»Р°РЅРєРё</button>
+        </div><div id="v5-sec-box"></div>`;
+        loadOfficeDataInto("v5-sec-box");
+    } else if (activeJudgeRoleTab === "chief_judge") {
+        await renderChiefJudgeTab(sub);
+    } else {
+        await renderSpecialistJudgeTab(sub, activeJudgeRoleTab);
+    }
+}
+
+async function loadOfficeDataInto(targetId) {
+    const orig = document.getElementById("office-body");
+    const box = document.getElementById(targetId);
+    if (!box) return;
+    if (!orig) {
+        box.id = "office-body";
+        await loadOfficeData();
+        box.id = targetId;
+    } else {
+        const tmpId = orig.id;
+        orig.id = "office-body-hidden";
+        box.id = "office-body";
+        await loadOfficeData();
+        box.id = targetId;
+        orig.id = tmpId;
+    }
+}
+
+async function renderChiefJudgeTab(box) {
+    const u = v5AuthSession.user || { id: 0, full_name: "Р“Р»Р°РІРЅС‹Р№ СЃСѓРґСЊСЏ Р“Рљ" };
+    const calOpts = (v5AuthSession.calendar || new Array()).map(c => "<option value='" + c.id + "'>" + c.date_start + ": " + c.title + " (" + c.place + ")</option>").join("");
+    const pinsData = await apiJson("/api/v5/slesarka/pins");
+    const sPins = pinsData.mandates || pinsData.session_pins || {};
+    const alerts = new Array();
+    Object.values((lastState && lastState.boats) || {}).forEach(b => {
+        if (Math.abs(Number((b.telemetry && b.telemetry.heel) || 0)) >= 75) alerts.push("рџљЁ РћРІРµСЂРєРёР»СЊ: " + b.sail_number + " (" + b.boat_class + ") вЂ” РЅР°РїСЂР°РІРёС‚СЊ РєР°С‚РµСЂ СЃРїР°СЃРµРЅРёСЏ!");
+        if (b.boundary_violation) alerts.push("вљ пёЏ Р’С‹С…РѕРґ Р·Р° Р·РѕРЅСѓ РіРѕРЅРѕРє: " + b.sail_number);
+    });
+
+    box.innerHTML = "<div style='display:grid;grid-template-columns:1.2fr 1fr;gap:14px;'>" +
+        "<div class='panel-section'><h3>рџ‘‘ РЈРїСЂР°РІР»РµРЅРёРµ СЂРµРіР°С‚РѕР№ Р“Р»Р°РІРЅРѕРіРѕ СЃСѓРґСЊРё (" + u.full_name + ")</h3>" +
+        "<label class='hint-lbl'>РЎРѕР·РґР°С‚СЊ СЂРµРіР°С‚Сѓ РёР· РћС„РёС†РёР°Р»СЊРЅРѕРіРѕ РєР°Р»РµРЅРґР°СЂСЏ Р’Р¤РџРЎ:</label>" +
+        "<div class='row-inline' style='margin-bottom:8px;'><select id='cj-cal-sel' class='dark-input'><option value='0'>-- РЎРІРѕС‘ РЅР°Р·РІР°РЅРёРµ СЂРµРіР°С‚С‹ --</option>" + calOpts + "</select></div>" +
+        "<div class='row-inline' style='margin-bottom:8px;'><input id='cj-new-name' class='dark-input' placeholder='РР»Рё РІРІРµРґРёС‚Рµ РЅР°Р·РІР°РЅРёРµ РЅРѕРІРѕР№ СЂРµРіР°С‚С‹'><button class='btn btn-success btn-sm' id='cj-create-btn'>+ РќР°С‡Р°С‚СЊ СЂРµРіР°С‚Сѓ</button></div>" +
+        "<div class='rrs-box' style='font-size:11px;margin-top:8px;'>вњ” Р¤РРћ <b>" + u.full_name + "</b> Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё РІРЅРѕСЃРёС‚СЃСЏ РІ В«РЎРµРєСЂРµС‚Р°СЂСЏВ» Рё РІРѕ РІСЃРµ РїСЂРѕС‚РѕРєРѕР»С‹ РїСЂРё СЃРѕР·РґР°РЅРёРё СЂРµРіР°С‚С‹.</div></div>" +
+        "<div class='panel-section'><h3>рџ”‘ PIN-РєРѕРґС‹ Р±СЂРёРіР°РґС‹ Рё РіРѕРЅС‰РёРєРѕРІ РЅР° СЂРµРіР°С‚Сѓ</h3>" +
+        "<div style='display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:12px;margin-bottom:8px;'>" +
+        "<div>Р“РѕРЅС‰РёРєРё: <b style='color:#4ade80;'>" + (sPins.racer || "----") + "</b></div>" +
+        "<div>РўСЂРµРЅРµСЂ: <b style='color:#38bdf8;'>" + (sPins.coach || "----") + "</b></div>" +
+        "<div>РЎРµРєСЂРµС‚Р°СЂСЊ: <b style='color:#fde047;'>" + (sPins.shore_judge || "----") + "</b></div>" +
+        "<div>РџРљ (РђРјРїР°Р№СЂС‹): <b style='color:#fde047;'>" + (sPins.umpire || "----") + "</b></div>" +
+        "<div>РњРµСЂРёС‚РµР»СЊ: <b style='color:#fde047;'>" + (sPins.measurer || "----") + "</b></div>" +
+        "<div>РЎС‚Р°СЂС‚ / Р¤РёРЅРёС€: <b style='color:#fde047;'>" + (sPins.start_judge || "----") + " / " + (sPins.finish_judge || "----") + "</b></div></div>" +
+        "<button class='btn btn-primary btn-xs' id='cj-regen-pins'>рџ”„ РџРµСЂРµРіРµРЅРµСЂРёСЂРѕРІР°С‚СЊ PIN-РєРѕРґС‹ Р±СЂРёРіР°РґС‹</button></div></div>" +
+        "<div class='panel-section' style='margin-top:12px;'><h3>рџ§  РЈРјРЅС‹Р№ СЃСѓРґРµР№СЃРєРёР№ СЃРѕРІРµС‚РЅРёРє (РљРѕРЅС‚СЂРѕР»СЊ РІРѕРґС‹ Рё РџРџР“ 2025вЂ“2028)</h3>" +
+        "<div class='rrs-box'>" + (alerts.length ? alerts.join("<br>") : "вњ” РќР° Р°РєРІР°С‚РѕСЂРёРё С€С‚Р°С‚РЅР°СЏ РѕР±СЃС‚Р°РЅРѕРІРєР°. РћРІРµСЂРєРёР»РµР№ Рё РІС‹С…РѕРґРѕРІ Р·Р° Р·РѕРЅСѓ РіРѕРЅРѕРє РЅРµ Р·Р°С„РёРєСЃРёСЂРѕРІР°РЅРѕ.") + "</div></div>";
+
+    document.getElementById("cj-create-btn").onclick = async function () {
+        const res = await apiJson("/api/v5/judge/create_regatta", {
+            method: "POST",
+            body: JSON.stringify({ pin_id: u.id || 0, calendar_id: Number(document.getElementById("cj-cal-sel").value || 0), name: document.getElementById("cj-new-name").value.trim(), chief_judge_name: u.full_name })
+        });
+        activeRegattaId = res.regatta_id;
+        pushBroadcastCard("РќРћР’РђРЇ Р Р•Р“РђРўРђ", "РЎРѕР·РґР°РЅР° СЂРµРіР°С‚Р° #" + res.regatta_id + " В· Р“Р». СЃСѓРґСЊСЏ: " + res.chief_judge_name, "velocity");
+        renderChiefJudgeTab(box);
+    };
+    document.getElementById("cj-regen-pins").onclick = async function () {
+        await apiJson("/api/v5/judge/regenerate_pins/" + activeRegattaId, { method: "POST" });
+        renderChiefJudgeTab(box);
+    };
+}
+
+async function renderSpecialistJudgeTab(box, roleKey) {
+    if (roleKey === "protest") {
+        const pData = await apiJson("/api/regattas/" + activeRegattaId + "/protests");
+        const offData = await apiJson("/api/regattas/" + activeRegattaId + "/office_full").catch(() => ({ races: new Array() }));
+        const raceOpts = (offData.races || new Array()).map(r => "<option value='" + r.id + "'>" + r.name + "</option>").join("") || "<option value='1'>Р“РѕРЅРєР° 1</option>";
+        const pList = (pData.protests || new Array()).map(p => "<div style='padding:6px;border-bottom:1px solid #1e293b;font-size:12px;display:flex;justify-content:space-between;'><span><b>" + p.protestor_sail + "</b> vs <b>" + p.protestee_sail + "</b> В· " + p.rule_cited + "</span><b style='color:#fde047;'>" + p.decision + "</b></div>").join("");
+        box.innerHTML = "<div class='panel-section'><h3>вљ–пёЏ РџСЂРѕС‚РµСЃС‚РѕРІС‹Р№ РєРѕРјРёС‚РµС‚ (РџРљ) В· Р РµРіР°С‚Р° #" + activeRegattaId + "</h3>" +
+            "<div class='row-inline' style='margin-bottom:8px;flex-wrap:wrap;gap:6px;'>" +
+            "<select id='pk-race' class='dark-input' style='width:110px;'>" + raceOpts + "</select>" +
+            "<input id='pk-inc' class='dark-input' style='width:105px;' placeholder='РСЃС‚РµС† (RUS 101)'>" +
+            "<input id='pk-resp' class='dark-input' style='width:105px;' placeholder='РћС‚РІРµС‚С‡РёРє'>" +
+            "<select id='pk-rule' class='dark-input' style='width:165px;' onchange='drawPkDiagram(this.value)'><option value='РџСЂ. 10'>РџСЂ. 10 (Р’СЃС‚СЂРµС‡. РіР°Р»СЃС‹)</option><option value='РџСЂ. 11'>РџСЂ. 11 (РћРґРёРЅ РіР°Р»СЃ)</option><option value='РџСЂ. 13'>РџСЂ. 13 (РћРІРµСЂС€С‚Р°Рі)</option><option value='РџСЂ. 18'>РџСЂ. 18 (Р—РѕРЅР° 3 LOA)</option><option value='РџСЂ. 31'>РџСЂ. 31 (РљР°СЃР°РЅРёРµ Р·РЅР°РєР°)</option><option value='РџСЂ. 42'>РџСЂ. 42 (Р”РІРёР¶РµРЅРёРµ)</option></select>" +
+            "<select id='pk-dec' class='dark-input' style='width:155px;'><option value='DSQ'>РЈРґРѕРІР»РµС‚РІРѕСЂС‘РЅ (DSQ)</option><option value='RDG'>РСЃРїСЂР°РІР»РµРЅ (RDG)</option><option value='DPI'>РЁС‚СЂР°С„ РџРљ (DPI)</option><option value='DISMISSED'>РћС‚РєР»РѕРЅС‘РЅ (Р‘РµР· С€С‚СЂР°С„Р°)</option></select>" +
+            "<button class='btn btn-danger btn-sm' id='pk-save-btn'>вљ–пёЏ Р’С‹РЅРµСЃС‚Рё СЂРµС€РµРЅРёРµ РІ РїСЂРѕС‚РѕРєРѕР»</button></div>" +
+            "<div style='display:grid;grid-template-columns:220px 1fr;gap:10px;margin-bottom:8px;'>" +
+            "<div id='pk-svg-box' style='background:#090d16;border:1px solid #334155;border-radius:6px;padding:4px;text-align:center;'></div>" +
+            "<div class='rrs-box' style='font-size:11px;line-height:1.45;'><b>РЎРїСЂР°РІРѕС‡РЅРёРє СЃР»СѓС‡Р°РµРІ РРЎРђР¤ / Р’Р¤РџРЎ:</b><br>вЂў <b>РџСЂ. 10:</b> Р›РµРІС‹Р№ РіР°Р»СЃ (РєСЂР°СЃРЅС‹Р№) СѓСЃС‚СѓРїР°РµС‚ РїСЂР°РІРѕРјСѓ (Р¶С‘Р»С‚С‹Р№).<br>вЂў <b>РџСЂ. 18:</b> Р’ Р·РѕРЅРµ 3 LOA РІРЅРµС€РЅСЏСЏ СЏС…С‚Р° РґР°С‘С‚ РјРµСЃС‚Рѕ РІРЅСѓС‚СЂРµРЅРЅРµР№ (РЅРµ РґРµР№СЃС‚РІСѓРµС‚ РЅР° СЃС‚Р°СЂС‚РѕРІС‹С… Р·РЅР°РєР°С…).<br>вЂў РџСЂРё РІС‹Р±РѕСЂРµ <b>DSQ / RDG / DPI</b> РєРѕРґ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё РІРЅРѕСЃРёС‚СЃСЏ РІ РџСЂРѕС‚РѕРєРѕР» в„–4 РІС‹Р±СЂР°РЅРЅРѕР№ РіРѕРЅРєРё!</div></div>" + pList + "</div>";
+        drawPkDiagram("РџСЂ. 10");
+        document.getElementById("pk-save-btn").onclick = async function () {
+            const rid = Number(document.getElementById("pk-race").value || 1);
+            const inc = document.getElementById("pk-inc").value.trim().toUpperCase();
+            const resp = document.getElementById("pk-resp").value.trim().toUpperCase();
+            const rule = document.getElementById("pk-rule").value;
+            const dec = document.getElementById("pk-dec").value;
+            if (!resp && !inc) return alert("РЈРєР°Р¶РёС‚Рµ РЅРѕРјРµСЂР° РїР°СЂСѓСЃРѕРІ!");
+            await apiJson("/api/regattas/" + activeRegattaId + "/protests", { method: "POST", body: JSON.stringify({ protestor_sail: inc, protestee_sail: resp, rule_cited: rule, decision: dec }) });
+            if (dec !== "DISMISSED" && resp) {
+                await apiJson("/api/races/" + rid + "/protocols", { method: "POST", body: JSON.stringify({ protocol_type: "PROTEST", rows: new Array({ row_order: 1, sail_number: resp, penalty_code: dec, note: rule }) }) });
+            }
+            renderSpecialistJudgeTab(box, "protest");
+        };
+    } else if (roleKey === "measurer") {
+        const mData = await apiJson("/api/regattas/" + activeRegattaId + "/measurements");
+        const mList = (mData.measurements || new Array()).map(m => {
+            const stCol = m.status === "PASSED" ? "#4ade80" : "#ef4444";
+            return "<div style='padding:6px;border-bottom:1px solid #1e293b;font-size:12px;'><b>" + (m.sail_number || "Р‘Р•Р— РќРћРњР•Р Рђ") + "</b> (" + m.boat_class + ") В· РЁС‚Р°РјРї: <b>" + (m.measurer_stamp || "-") + "</b> В· РћРґРµР¶РґР°: " + m.clothing_weight_kg + " РєРі В· <b style='color:" + stCol + ";'>" + m.status + "</b> <span style='color:#94a3b8;'>" + (m.notes || "") + "</span></div>";
+        }).join("");
+        box.innerHTML = "<div class='panel-section'><h3>рџ“Џ РњРµСЂРёС‚РµР»СЊРЅС‹Р№ РєРѕРјРёС‚РµС‚ Р’Р¤РџРЎ В· РљРѕРЅС‚СЂРѕР»СЊРЅС‹Р№ РѕР±РјРµСЂ (РџСЂ. 78 РџРџР“)</h3>" +
+            "<div class='rrs-box' style='margin-bottom:8px;font-size:11px;'><b>РќРѕСЂРјР°С‚РёРІС‹ РёР· РџСЂР°РІРёР» РєР»Р°СЃСЃРѕРІ:</b> РћРїС‚РёРјРёСЃС‚ (РєРѕСЂРїСѓСЃ в‰Ґ 35 РєРі, РѕРґРµР¶РґР° в‰¤ 8 РєРі, РїР»Р°РІСѓС‡РµСЃС‚СЊ 3 Р±Р°Р»Р»РѕРЅР°) В· Р›СѓС‡ (в‰Ґ 60 РєРі, РіСЂРѕС‚ 7.06 РјВІ) В· РљР°РґРµС‚ (в‰Ґ 54 РєРі) В· 420 (в‰Ґ 80 РєРі) В· SB20 (в‰Ґ 635 РєРі).</div>" +
+            "<div class='row-inline' style='margin-bottom:8px;flex-wrap:wrap;gap:6px;'>" +
+            "<input id='ms-sail' class='dark-input' style='width:110px;' placeholder='РџР°СЂСѓСЃ (RUS 101)'>" +
+            "<select id='ms-cls' class='dark-input' style='width:115px;'><option>РћРїС‚РёРјРёСЃС‚</option><option>Р›СѓС‡</option><option>РљР°РґРµС‚</option><option>420</option><option>ILCA 4</option><option>SB20</option></select>" +
+            "<input id='ms-stmp' class='dark-input' style='width:120px;' placeholder='в„– РЁС‚Р°РјРїР° / РЎРµСЂС‚.'>" +
+            "<input id='ms-wt' class='dark-input' style='width:105px;' type='number' step='0.1' placeholder='РћРґРµР¶РґР° РєРі'>" +
+            "<label class='mini-chk'><input type='checkbox' id='ms-h' checked>РљРѕСЂРїСѓСЃ</label>" +
+            "<label class='mini-chk'><input type='checkbox' id='ms-s' checked>РџР°СЂСѓСЃР°</label>" +
+            "<label class='mini-chk'><input type='checkbox' id='ms-f' checked>РЎРїР°СЃ.СЃСЂ.</label>" +
+            "<button class='btn btn-success btn-sm' id='ms-add-btn'>вњ” Р”РѕРїСѓС‰РµРЅ (РћРљ)</button>" +
+            "<button class='btn btn-danger btn-sm' id='ms-fail-btn'>вљ  РќР°СЂСѓС€РµРЅРёРµ (РІ РџРљ РџСЂ. 78)</button></div>" + mList + "</div>";
+        const saveMeas = async function (st) {
+            const sail = document.getElementById("ms-sail").value.trim().toUpperCase();
+            if (!sail) return alert("РЈРєР°Р¶РёС‚Рµ РЅРѕРјРµСЂ РїР°СЂСѓСЃР°!");
+            const bcls = document.getElementById("ms-cls").value;
+            const wt = Number(document.getElementById("ms-wt").value || 0);
+            const notes = (document.getElementById("ms-h").checked ? "" : "РљРѕСЂРїСѓСЃ! ") + (document.getElementById("ms-s").checked ? "" : "РџР°СЂСѓСЃР°! ") + (document.getElementById("ms-f").checked ? "" : "РџР»Р°РІСѓС‡РµСЃС‚СЊ!");
+            await apiJson("/api/regattas/" + activeRegattaId + "/measurements", { method: "POST", body: JSON.stringify({ sail_number: sail, boat_class: bcls, measurer_stamp: document.getElementById("ms-stmp").value, clothing_weight_kg: wt, status: st, notes: notes }) });
+            if (st === "FAILED") {
+                await apiJson("/api/regattas/" + activeRegattaId + "/protests", { method: "POST", body: JSON.stringify({ protestor_sail: "РњР•Р РРўР•Р›Р¬", protestee_sail: sail, rule_cited: "РџСЂ. 78 (РџСЂР°РІРёР»Р° РєР»Р°СЃСЃР° " + bcls + ")", decision: "РќР° СЂР°СЃСЃРјРѕС‚СЂРµРЅРёРё РџРљ: " + notes }) });
+            }
+            renderSpecialistJudgeTab(box, "measurer");
+        };
+        document.getElementById("ms-add-btn").onclick = function () { saveMeas("PASSED"); };
+        document.getElementById("ms-fail-btn").onclick = function () { saveMeas("FAILED"); };
+    } else if (roleKey === "organizer") {
+        const nData = await apiJson("/api/v5/notices/" + activeRegattaId);
+        const nList = (nData.notices || new Array()).map((n, idx) => "<div class='rrs-box' style='margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;'><div><b>в„–" + (nData.notices.length - idx) + " В· " + n.created_at + " В· " + n.title + "</b><div style='margin-top:3px;color:#e2e8f0;'>" + n.body_text + "</div></div><button class='btn btn-secondary btn-xs' onclick='printOfficialNotice(" + idx + ")'>рџ–Ё РџРµС‡Р°С‚СЊ / Р‘Р»Р°РЅРє</button></div>").join("");
+        window._lastNoticesList = nData.notices || new Array();
+        box.innerHTML = "<div class='panel-section'><h3>рџЏ—пёЏ РћСЂРіР°РЅРёР·Р°С‚РѕСЂ В· РћС„РёС†РёР°Р»СЊРЅР°СЏ РґРѕСЃРєР° РѕР±СЉСЏРІР»РµРЅРёР№ Рё Р‘Р»Р°РЅРєРё Р’Р¤РџРЎ</h3>" +
+            "<div style='display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;'>" +
+            "<select id='nt-type' class='dark-input'><option value='РР·РјРµРЅРµРЅРёРµ Р“РѕРЅРѕС‡РЅРѕР№ РёРЅСЃС‚СЂСѓРєС†РёРё'>РР·РјРµРЅРµРЅРёРµ Р“РѕРЅРѕС‡РЅРѕР№ РёРЅСЃС‚СЂСѓРєС†РёРё (Р“Р)</option><option value='Р Р°СЃРїРёСЃР°РЅРёРµ РіРѕРЅРѕРє Рё СЃС‚Р°СЂС‚РѕРІ'>Р Р°СЃРїРёСЃР°РЅРёРµ РіРѕРЅРѕРє Рё СЃС‚Р°СЂС‚РѕРІ</option><option value='Р’СЂРµРјСЏ РїРѕРґР°С‡Рё РїСЂРѕС‚РµСЃС‚РѕРІ'>Р’СЂРµРјСЏ РїРѕРґР°С‡Рё РїСЂРѕС‚РµСЃС‚РѕРІ (РџРљ)</option><option value='РЎРёРіРЅР°Р» РЅР° Р±РµСЂРµРіСѓ (AP / N)'>РћС„РёС†РёР°Р»СЊРЅС‹Р№ СЃРёРіРЅР°Р» РЅР° Р±РµСЂРµРіСѓ</option></select>" +
+            "<select id='nt-target' class='dark-input'><option value='Р”Р»СЏ РІСЃРµС… СѓС‡Р°СЃС‚РЅРёРєРѕРІ Рё С‚СЂРµРЅРµСЂРѕРІ'>РљРѕРјСѓ: Р’СЃРµРјСѓ С„Р»РѕС‚Сѓ Рё С‚СЂРµРЅРµСЂР°Рј</option><option value='РљР»Р°СЃСЃ РћРїС‚РёРјРёСЃС‚'>РљРѕРјСѓ: РљР»Р°СЃСЃ В«РћРїС‚РёРјРёСЃС‚В»</option><option value='РљР»Р°СЃСЃ Р›СѓС‡'>РљРѕРјСѓ: РљР»Р°СЃСЃ В«Р›СѓС‡В»</option><option value='РЎСѓРґРµР№СЃРєРѕР№ РєРѕР»Р»РµРіРёРё'>РљРѕРјСѓ: РЎСѓРґРµР№СЃРєРѕР№ РєРѕР»Р»РµРіРёРё</option></select></div>" +
+            "<textarea id='nt-body' class='dark-input' rows='3' placeholder='Р’РІРµРґРёС‚Рµ РѕС„РёС†РёР°Р»СЊРЅС‹Р№ С‚РµРєСЃС‚ РѕР±СЉСЏРІР»РµРЅРёСЏ (РЅР°РїСЂРёРјРµСЂ: РЎС‚Р°СЂС‚ Р“РѕРЅРєРё в„–2 РїРµСЂРµРЅРѕСЃРёС‚СЃСЏ РЅР° 12:30. Р’С‹РІРµС€РµРЅ С„Р»Р°Рі AP РЅР° Р±РµСЂРµРіСѓ)...' style='margin-bottom:8px;'></textarea>" +
+            "<div class='btn-row' style='margin-bottom:12px;'><button class='btn btn-secondary btn-sm' id='nt-prev-btn'>рџ‘Ѓ РџСЂРµРґРїСЂРѕСЃРјРѕС‚СЂ Р±Р»Р°РЅРєР°</button><button class='btn btn-success btn-sm' id='nt-add-btn'>рџ“ў РћРїСѓР±Р»РёРєРѕРІР°С‚СЊ РЅР° Р”РѕСЃРєСѓ Рё РІ Р Р°Р·РґРµРІР°Р»РєСѓ</button></div>" +
+            "<div id='nt-preview-box' class='hidden' style='background:#fff;color:#111;padding:14px;border-radius:6px;margin-bottom:12px;font-family:Times New Roman,serif;'></div>" +
+            nList + "</div>";
+        document.getElementById("nt-prev-btn").onclick = function () {
+            const tp = document.getElementById("nt-type").value;
+            const tg = document.getElementById("nt-target").value;
+            const tx = document.getElementById("nt-body").value.trim() || "(РўРµРєСЃС‚ РѕР±СЉСЏРІР»РµРЅРёСЏ РЅРµ Р·Р°РїРѕР»РЅРµРЅ)";
+            const pb = document.getElementById("nt-preview-box");
+            pb.classList.remove("hidden");
+            pb.innerHTML = "<div style='text-align:center;font-weight:bold;border-bottom:1px solid #000;padding-bottom:6px;'>РћР¤РР¦РРђР›Р¬РќРђРЇ Р”РћРЎРљРђ РћР‘РЄРЇР’Р›Р•РќРР™ Р Р•Р“РђРўР« в„–" + activeRegattaId + "</div><div style='margin-top:8px;'><b>Р”РѕРєСѓРјРµРЅС‚:</b> " + tp + "<br><b>РђРґСЂРµСЃР°С‚:</b> " + tg + "</div><p style='margin:10px 0;font-size:14px;'>" + tx + "</p><div style='font-size:12px;margin-top:12px;'>РџСЂРµРґСЃРµРґР°С‚РµР»СЊ Р“РѕРЅРѕС‡РЅРѕРіРѕ РєРѕРјРёС‚РµС‚Р° ___________________ / " + (v5AuthSession.user ? v5AuthSession.user.full_name : "Р“Р»Р°РІРЅС‹Р№ СЃСѓРґСЊСЏ") + " /</div>";
+        };
+        document.getElementById("nt-add-btn").onclick = async function () {
+            const tx = document.getElementById("nt-body").value.trim();
+            if (!tx) return alert("Р’РІРµРґРёС‚Рµ С‚РµРєСЃС‚ РѕР±СЉСЏРІР»РµРЅРёСЏ РїРµСЂРµРґ РїСѓР±Р»РёРєР°С†РёРµР№!");
+            const fullTitle = document.getElementById("nt-type").value + " (" + document.getElementById("nt-target").value + ")";
+            await apiJson("/api/v5/notices/" + activeRegattaId, { method: "POST", body: JSON.stringify({ title: fullTitle, body_text: tx }) });
+            renderSpecialistJudgeTab(box, "organizer");
+        };
+    } else {
+        const hdrTxt = roleKey === "start_judge" ? "рџљ© РџСѓР»СЊС‚ РЎС‚Р°СЂС‚РѕРІРѕРіРѕ СЃСѓРґРЅР° Р“Рљ" : "рџЏЃ РџСѓР»СЊС‚ Р¤РёРЅРёС€РЅРѕРіРѕ СЃСѓРґРЅР° Р“Рљ";
+        box.innerHTML = "<div class='panel-section'><h3>" + hdrTxt + "</h3><div class='btn-row' style='margin-bottom:10px;'><button class='btn btn-success btn-sm' onclick=\"sendRaceCmd('START_TIMER',{seconds:300})\">РЎС‚Р°СЂС‚ 5 РјРёРЅ (РџСЂ. 26)</button><button class='btn btn-primary btn-sm' onclick=\"sendRaceCmd('START_TIMER',{seconds:180})\">РЎС‚Р°СЂС‚ 3 РјРёРЅ</button><button class='btn btn-danger btn-sm' onclick=\"sendRaceCmd('GENERAL_RECALL')\">РћР±С‰РёР№ РѕС‚Р·С‹РІ (1-Р№ Р·Р°Рј.)</button></div><div class='rrs-box'>Р”Р»СЏ РІРІРѕРґР° СЃС‚Р°СЂС‚РѕРІС‹С… Рё С„РёРЅРёС€РЅС‹С… РїСЂРѕС‚РѕРєРѕР»РѕРІ РїРµСЂРµР№РґРёС‚Рµ РІРѕ РІРєР»Р°РґРєСѓ В«рџ“‹ РЎРµРєСЂРµС‚Р°СЂСЊ в†’ 3. Р“РѕРЅРєРё Рё 4 РџСЂРѕС‚РѕРєРѕР»Р°В».</div></div>";
+    }
+}
+
+async function renderSpecialistJudgeTab(box, roleKey) {
+    if (roleKey === "protest") {
+        const pData = await apiJson("/api/regattas/" + activeRegattaId + "/protests");
+        const pList = (pData.protests || new Array()).map(p => "<div style='padding:5px;border-bottom:1px solid #1e293b;font-size:12px;'><b>" + p.protestor_sail + "</b> vs <b>" + p.protestee_sail + "</b> В· " + p.rule_cited + " в†’ <span style='color:#fde047;'>" + p.decision + "</span></div>").join("");
+        box.innerHTML = "<div class='panel-section'><h3>вљ–пёЏ РџСЂРѕС‚РµСЃС‚РѕРІС‹Р№ РєРѕРјРёС‚РµС‚ (РџРљ) В· Р РµРіР°С‚Р° #" + activeRegattaId + "</h3>" +
+            "<div class='row-inline' style='margin-bottom:8px;flex-wrap:wrap;'>" +
+            "<input id='pk-inc' class='dark-input' style='width:110px;' placeholder='РСЃС‚РµС† (RUS 101)'>" +
+            "<input id='pk-resp' class='dark-input' style='width:110px;' placeholder='РћС‚РІРµС‚С‡РёРє'>" +
+            "<select id='pk-rule' class='dark-input' style='width:170px;'><option>РџСЂ. 10 (Р’СЃС‚СЂРµС‡. РіР°Р»СЃС‹)</option><option>РџСЂ. 11 (РћРґРёРЅ РіР°Р»СЃ)</option><option>РџСЂ. 13 (РћРІРµСЂС€С‚Р°Рі)</option><option>РџСЂ. 14 (РљРѕРЅС‚Р°РєС‚)</option><option>РџСЂ. 18 (Р—РѕРЅР° 3 LOA)</option><option>РџСЂ. 31 (РљР°СЃР°РЅРёРµ Р·РЅР°РєР°)</option><option>РџСЂ. 42 (Р”РІРёР¶РµРЅРёРµ)</option></select>" +
+            "<select id='pk-dec' class='dark-input' style='width:150px;'><option>РЈРґРѕРІР»РµС‚РІРѕСЂС‘РЅ (DSQ)</option><option>РћС‚РєР»РѕРЅС‘РЅ</option><option>РСЃРїСЂР°РІР»РµРЅ (RDG)</option></select>" +
+            "<button class='btn btn-danger btn-sm' id='pk-save-btn'>+ Р—Р°РїРёСЃР°С‚СЊ СЂРµС€РµРЅРёРµ РџРљ</button></div>" +
+            "<div class='rrs-box' style='margin-bottom:8px;font-size:11px;'><b>РЎРїСЂР°РІРѕС‡РЅРёРє СЃР»СѓС‡Р°РµРІ РРЎРђР¤:</b> РџСЂ. 18 РЅРµ РґРµР№СЃС‚РІСѓРµС‚ РЅР° СЃС‚Р°СЂС‚РѕРІС‹С… Р·РЅР°РєР°С…. РџСЂРё РєРѕРЅС‚Р°РєС‚Рµ Р±РµР· СѓС‰РµСЂР±Р° СЏС…С‚Р° СЃ РїСЂР°РІРѕРј РґРѕСЂРѕРіРё РЅРµ РЅР°РєР°Р·С‹РІР°РµС‚СЃСЏ (РџСЂ. 43.1c).</div>" + pList + "</div>";
+        document.getElementById("pk-save-btn").onclick = async function () {
+            await apiJson("/api/regattas/" + activeRegattaId + "/protests", { method: "POST", body: JSON.stringify({ protestor_sail: document.getElementById("pk-inc").value, protestee_sail: document.getElementById("pk-resp").value, rule_cited: document.getElementById("pk-rule").value, decision: document.getElementById("pk-dec").value }) });
+            renderSpecialistJudgeTab(box, "protest");
+        };
+    } else if (roleKey === "measurer") {
+        const mData = await apiJson("/api/regattas/" + activeRegattaId + "/measurements");
+        const mList = (mData.measurements || new Array()).map(m => "<div style='padding:5px;border-bottom:1px solid #1e293b;font-size:12px;'><b>" + m.sail_number + "</b> (" + m.boat_class + ") В· РЁС‚Р°РјРї: " + (m.measurer_stamp || "-") + " В· РћРґРµР¶РґР°: " + m.clothing_weight_kg + " РєРі В· <span style='color:#4ade80;'>" + m.status + "</span></div>").join("");
+        box.innerHTML = "<div class='panel-section'><h3>рџ“Џ РњРµСЂРёС‚РµР»СЊРЅС‹Р№ РєРѕРјРёС‚РµС‚ Р’Р¤РџРЎ В· РљРѕРЅС‚СЂРѕР»СЊРЅС‹Р№ РѕР±РјРµСЂ</h3>" +
+            "<div class='rrs-box' style='margin-bottom:8px;font-size:11px;'><b>РќРѕСЂРјР°С‚РёРІС‹ РєР»Р°СЃСЃРѕРІ Р’Р¤РџРЎ:</b> РћРїС‚РёРјРёСЃС‚ (РјРёРЅ. РІРµСЃ РєРѕСЂРїСѓСЃР° 35 РєРі, РѕРґРµР¶РґР° РґРѕ 8 РєРі) В· Р›СѓС‡ (60 РєРі, РїР°СЂСѓСЃ 7.06 РјВІ) В· 420 (80 РєРі, РїР°СЂСѓСЃ 10.2 РјВІ) В· SB20 (635 РєРі).</div>" +
+            "<div class='row-inline' style='margin-bottom:8px;flex-wrap:wrap;'>" +
+            "<input id='ms-sail' class='dark-input' style='width:110px;' placeholder='РџР°СЂСѓСЃ'>" +
+            "<select id='ms-cls' class='dark-input' style='width:120px;'><option>РћРїС‚РёРјРёСЃС‚</option><option>Р›СѓС‡</option><option>РљР°РґРµС‚</option><option>420</option><option>SB20</option></select>" +
+            "<input id='ms-stmp' class='dark-input' style='width:130px;' placeholder='в„– РЁС‚Р°РјРїР° / РЎРµСЂС‚.'>" +
+            "<input id='ms-wt' class='dark-input' style='width:110px;' placeholder='Р’РµСЃ РѕРґРµР¶РґС‹ РєРі'>" +
+            "<button class='btn btn-success btn-sm' id='ms-add-btn'>+ РђРєС‚ РѕР±РјРµСЂР° (РћРљ)</button></div>" + mList + "</div>";
+        document.getElementById("ms-add-btn").onclick = async function () {
+            await apiJson("/api/regattas/" + activeRegattaId + "/measurements", { method: "POST", body: JSON.stringify({ sail_number: document.getElementById("ms-sail").value, boat_class: document.getElementById("ms-cls").value, measurer_stamp: document.getElementById("ms-stmp").value, clothing_weight_kg: Number(document.getElementById("ms-wt").value || 0), status: "PASSED" }) });
+            renderSpecialistJudgeTab(box, "measurer");
+        };
+    } else if (roleKey === "organizer") {
+        const nData = await apiJson("/api/v5/notices/" + activeRegattaId);
+        const nList = (nData.notices || new Array()).map(n => "<div class='rrs-box' style='margin-bottom:6px;'><b>" + n.created_at + " В· " + n.title + ":</b> " + n.body_text + "</div>").join("");
+        box.innerHTML = "<div class='panel-section'><h3>рџЏ—пёЏ РћСЂРіР°РЅРёР·Р°С‚РѕСЂ В· Р”РѕСЃРєР° РѕС„РёС†РёР°Р»СЊРЅС‹С… РѕР±СЉСЏРІР»РµРЅРёР№</h3>" +
+            "<div class='row-inline' style='margin-bottom:8px;'><input id='nt-title' class='dark-input' style='width:220px;' placeholder='Р—Р°РіРѕР»РѕРІРѕРє (РР·РјРµРЅРµРЅРёРµ Р“Р в„–1)'><input id='nt-body' class='dark-input' placeholder='РўРµРєСЃС‚ РѕР±СЉСЏРІР»РµРЅРёСЏ РґР»СЏ СѓС‡Р°СЃС‚РЅРёРєРѕРІ'><button class='btn btn-primary btn-sm' id='nt-add-btn'>РћРїСѓР±Р»РёРєРѕРІР°С‚СЊ</button></div>" + nList + "</div>";
+        document.getElementById("nt-add-btn").onclick = async function () {
+            await apiJson("/api/v5/notices/" + activeRegattaId, { method: "POST", body: JSON.stringify({ title: document.getElementById("nt-title").value, body_text: document.getElementById("nt-body").value }) });
+            renderSpecialistJudgeTab(box, "organizer");
+        };
+    } else {
+        const hdrTxt = roleKey === "start_judge" ? "рџљ© РџСѓР»СЊС‚ РЎС‚Р°СЂС‚РѕРІРѕРіРѕ СЃСѓРґРЅР° Р“Рљ" : "рџЏЃ РџСѓР»СЊС‚ Р¤РёРЅРёС€РЅРѕРіРѕ СЃСѓРґРЅР° Р“Рљ";
+        box.innerHTML = "<div class='panel-section'><h3>" + hdrTxt + "</h3><div class='btn-row' style='margin-bottom:10px;'><button class='btn btn-success btn-sm' onclick=\"sendRaceCmd('START_TIMER',{seconds:300})\">РЎС‚Р°СЂС‚ 5 РјРёРЅ (РџСЂ. 26)</button><button class='btn btn-primary btn-sm' onclick=\"sendRaceCmd('START_TIMER',{seconds:180})\">РЎС‚Р°СЂС‚ 3 РјРёРЅ</button><button class='btn btn-danger btn-sm' onclick=\"sendRaceCmd('GENERAL_RECALL')\">РћР±С‰РёР№ РѕС‚Р·С‹РІ (1-Р№ Р·Р°Рј.)</button></div><div class='rrs-box'>Р”Р»СЏ РІРІРѕРґР° СЃС‚Р°СЂС‚РѕРІС‹С… Рё С„РёРЅРёС€РЅС‹С… РїСЂРѕС‚РѕРєРѕР»РѕРІ РїРµСЂРµР№РґРёС‚Рµ РІРѕ РІРєР»Р°РґРєСѓ В«рџ“‹ РЎРµРєСЂРµС‚Р°СЂСЊ в†’ 3. Р“РѕРЅРєРё Рё 4 РџСЂРѕС‚РѕРєРѕР»Р°В».</div></div>";
+    }
+}
+
+let coachMiniMap = null, coachMiniLayer = null;
+
+async function renderV5CoachZone() {
+    const body = document.getElementById("v5-modal-body");
+    if (!v5AuthSession.verified) {
+        body.innerHTML = "<div class='panel-section' style='max-width:420px;margin:40px auto;text-align:center;'><h3>рџЋ“ Р’С…РѕРґ РІ В«РўСЂРµРЅРµСЂСЃРєСѓСЋВ» РїРѕ PIN-РєРѕРґСѓ</h3><p class='hint-lbl' style='margin:8px 0 14px;'>Р’РІРµРґРёС‚Рµ РїРµСЂСЃРѕРЅР°Р»СЊРЅС‹Р№ PIN С‚СЂРµРЅРµСЂР° (РїРѕ СѓРјРѕР»С‡Р°РЅРёСЋ 0002) РёР»Рё PIN С‚СЂРµРЅРµСЂР° РЅР° СЂРµРіР°С‚Сѓ</p><input id='v5-coach-pin-inp' class='dark-input' maxlength='4' placeholder='0000' style='font-size:28px;text-align:center;letter-spacing:10px;font-weight:900;'><div id='v5-coach-pin-err' style='color:#f87171;font-size:12px;margin-top:8px;'></div></div>";
+        const inp = document.getElementById("v5-coach-pin-inp");
+        inp.focus();
+        inp.oninput = async function () {
+            if (inp.value.trim().length === 4) {
+                try {
+                    const res = await apiJson("/api/v5/auth/verify_pin", { method: "POST", body: JSON.stringify({ pin: inp.value.trim() }) });
+                    v5AuthSession = { verified: true, role: res.role, user: res.user, activeRegatta: res.active_regatta, calendar: res.calendar || new Array() };
+                    openV5OfficeModal("coach");
+                } catch (e) {
+                    document.getElementById("v5-coach-pin-err").textContent = "РќРµРІРµСЂРЅС‹Р№ PIN-РєРѕРґ С‚СЂРµРЅРµСЂР°";
+                    inp.value = "";
+                }
+            }
+        };
+        return;
+    }
+
+    const stData = await apiJson("/api/v5/coach/students");
+    const students = stData.students || new Array();
+    const boats = Object.values((lastState && lastState.boats) || {});
+    const trData = await apiJson("/api/tracks").catch(() => ({ tracks: new Array() }));
+    const srcOpts = boats.map(b => "<option value='LIVE:" + b.client_id + "'>рџџў " + b.sail_number + " (" + b.boat_class + " В· " + b.helm_name + ")</option>").join("") +
+        (trData.tracks || new Array()).map(fn => "<option value='FILE:" + fn + "'>рџ“Ѓ РђСЂС…РёРІ: " + fn + "</option>").join("");
+    const stRows = students.map(s => "<tr><td><b>" + s.full_name + "</b></td><td>" + s.sail_number + "</td><td>" + s.boat_class + "</td><td>" + s.total_hours + " С‡ / " + s.total_km + " РєРј</td><td><button class='btn btn-primary btn-xs' onclick='logCoachSess(" + s.id + ")'>+ РўСЂРµРЅ.</button></td></tr>").join("");
+
+    body.innerHTML = "<div style='display:grid;grid-template-columns:1.35fr 1fr;gap:14px;'>" +
+        "<div class='panel-section'><div class='section-header'><h3>рџ“Љ Р”РµР±СЂРёС„РёРЅРі Рё РђРЅР°Р»РёС‚РёРєР° (Sail Tactician Engine)</h3><button class='btn btn-danger btn-xs' onclick='v5AuthSession.verified=false;renderV5CoachZone()'>Р’С‹Р№С‚Рё РёР· PIN</button></div>" +
+        "<div class='row-inline' style='margin-bottom:8px;'><select id='cz-src' class='dark-input'>" + srcOpts + "</select><button class='btn btn-success btn-sm' id='cz-run-btn'>Р Р°Р·РѕР±СЂР°С‚СЊ С‚СЂРµРє</button></div>" +
+        "<div style='display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;'>" +
+        "<div><span class='hint-lbl'>РћР±СЂРµР·РєР° СЃС‚Р°СЂС‚: <b id='cz-t0-l'>0%</b></span><input type='range' id='cz-t0' min='0' max='80' value='0' style='width:100%;'></div>" +
+        "<div><span class='hint-lbl'>РћР±СЂРµР·РєР° С„РёРЅРёС€: <b id='cz-t1-l'>100%</b></span><input type='range' id='cz-t1' min='20' max='100' value='100' style='width:100%;'></div></div>" +
+        "<div id='cz-minimap' style='height:250px;border-radius:8px;border:1px solid #334155;margin-bottom:8px;background:#0a2540;'></div>" +
+        "<div id='cz-metrics-box'></div></div>" +
+        "<div style='display:flex;flex-direction:column;gap:10px;'>" +
+        "<div class='panel-section'><h3>рџ‘Ґ Р’РѕСЃРїРёС‚Р°РЅРЅРёРєРё Рё РЈС‡С‘С‚ РЅР°РєР°С‚Р°</h3>" +
+        "<div class='row-inline' style='margin-bottom:6px;flex-wrap:wrap;'><input id='ch-st-name' class='dark-input' style='width:150px;' placeholder='Р¤РРћ'><input id='ch-st-sail' class='dark-input' style='width:85px;' placeholder='РџР°СЂСѓСЃ'><select id='ch-st-cls' class='dark-input' style='width:95px;'><option>РћРїС‚РёРјРёСЃС‚</option><option>Р›СѓС‡</option><option>РљР°РґРµС‚</option><option>420</option></select><button class='btn btn-success btn-xs' id='ch-st-add'>+</button></div>" +
+        "<table class='sr-table'><thead><tr><th>Р¤РРћ</th><th>РџР°СЂСѓСЃ</th><th>РљР»Р°СЃСЃ</th><th>РќР°РєР°С‚</th><th></th></tr></thead><tbody>" + stRows + "</tbody></table></div>" +
+        "<details open class='panel-section'><summary style='cursor:pointer;font-weight:800;color:#38bdf8;font-size:12px;'>рџ“љ Р‘РђР—Рђ Р—РќРђРќРР™ РўР Р•РќР•Р Рђ (РњРµС‚РѕРґРёРєРё Р°РЅР°Р»РёР·Р°)</summary>" +
+        "<div class='rrs-box' style='font-size:11px;line-height:1.45;margin-top:6px;max-height:240px;overflow-y:auto;'>" +
+        "<b>1. РЎС‚Р°СЂС‚ (Line Bias & Burn):</b> РџРµСЂРµРєРѕСЃ Р»РёРЅРёРё 10В° РґР°С‘С‚ РІС‹РёРіСЂС‹С€ РґРѕ 15 Рј РЅР° СЃС‚Р°СЂС‚Рµ. РРґРµР°Р»: РїРµСЂРµСЃРµС‡РµРЅРёРµ Р»РёРЅРёРё РІ 00:00 РЅР° СЃРєРѕСЂРѕСЃС‚Рё в‰Ґ 90%.<br>" +
+        "<b>2. Р›Р°РІРёСЂРѕРІРєР° (VMG & Lift/Header):</b> VMG = SOG Г— cos(TWA). РџРѕРІРѕСЂРѕС‚ РґРµР»Р°РµС‚СЃСЏ РЅР° <i>РѕС‚С…РѕРґРµ</i> РІРµС‚СЂР° (Header); РЅР° <i>Р·Р°С…РѕРґРµ</i> (Lift) РїСЂРѕРґРѕР»Р¶Р°РµРј РіР°Р»СЃ.<br>" +
+        "<b>3. РќРѕСЂРјР° РїРѕРІРѕСЂРѕС‚РѕРІ:</b> 2 Р±Р°Р·РѕРІС‹С… РїРѕРІРѕСЂРѕС‚Р° + 1 РЅР° РєР°Р¶РґС‹Рµ 300 Рј Р»Р°РІРёСЂРѕРІРєРё. Р›РёС€РЅРёР№ РѕРІРµСЂС€С‚Р°Рі СЃС‚РѕРёС‚ 1.5вЂ“3.5 LOA.<br>" +
+        "<b>4. Р‘РёРѕРјРµС…Р°РЅРёРєР° РїРѕРІРѕСЂРѕС‚Р°:</b> РџРѕС‚РµСЂСЏ СЃРєРѕСЂРѕСЃС‚Рё РІ Р°РїРµРєСЃРµ в‰¤ 20%, СЂР°Р·РіРѕРЅ РґРѕ 92% Р·Р° 4вЂ“7 СЃРµРє.<br>" +
+        "<b>5. РђСЃРёРјРјРµС‚СЂРёСЏ РіР°Р»СЃРѕРІ:</b> Р Р°Р·РЅРёС†Р° VMG РјРµР¶РґСѓ Р»РµРІС‹Рј Рё РїСЂР°РІС‹Рј РіР°Р»СЃРѕРј > 3.5% СѓРєР°Р·С‹РІР°РµС‚ РЅР° СЂР°Р·РЅСѓСЋ РЅР°Р±РёРІРєСѓ РІР°РЅС‚ РёР»Рё РїРѕСЃР°РґРєСѓ.<br>" +
+        "<b>6. РћРіРёР±Р°РЅРёРµ Р·РЅР°РєРѕРІ:</b> РўСЂР°РµРєС‚РѕСЂРёСЏ Wide-In, Tight-Out (С€РёСЂРѕРєРёР№ Р·Р°С…РѕРґ 1.5вЂ“2 LOA, РІС‹С…РѕРґ РІРїР»РѕС‚РЅСѓСЋ < 0.5 LOA).</div></details></div></div>";
+
+    setTimeout(function () {
+        if (coachMiniMap) { try { coachMiniMap.remove(); } catch (_) {} }
+        coachMiniMap = L.map("cz-minimap").setView([56.090, 60.730], 14);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18 }).addTo(coachMiniMap);
+        coachMiniLayer = L.layerGroup().addTo(coachMiniMap);
+        runEmbeddedCoachDebrief();
+    }, 100);
+
+    document.getElementById("cz-run-btn").onclick = runEmbeddedCoachDebrief;
+    const t0 = document.getElementById("cz-t0"), t1 = document.getElementById("cz-t1");
+    t0.oninput = function () { document.getElementById("cz-t0-l").textContent = t0.value + "%"; };
+    t1.oninput = function () { document.getElementById("cz-t1-l").textContent = t1.value + "%"; };
+    t0.onchange = runEmbeddedCoachDebrief;
+    t1.onchange = runEmbeddedCoachDebrief;
+    document.getElementById("ch-st-add").onclick = async function () {
+        const fn = document.getElementById("ch-st-name").value.trim();
+        if (!fn) return;
+        await apiJson("/api/v5/coach/students", { method: "POST", body: JSON.stringify({ full_name: fn, sail_number: document.getElementById("ch-st-sail").value, boat_class: document.getElementById("ch-st-cls").value }) });
+        renderV5CoachZone();
+    };
+}
+
+async function runEmbeddedCoachDebrief() {
+    const sel = document.getElementById("cz-src");
+    const box = document.getElementById("cz-metrics-box");
+    if (!sel || !sel.value || !box) return;
+    const t0 = Number(document.getElementById("cz-t0").value || 0);
+    const t1 = Number(document.getElementById("cz-t1").value || 100);
+    const data = sel.value.startsWith("LIVE:")
+        ? await apiJson("/api/analytics/live/" + encodeURIComponent(sel.value.slice(5)) + "?trim_start=" + t0 + "&trim_end=" + t1)
+        : await apiJson("/api/analytics/track/" + encodeURIComponent(sel.value.slice(5)), { method: "POST", body: JSON.stringify({ trim_start: t0, trim_end: t1 }) });
+    if (!data.ok) { box.innerHTML = "<span class='hint-lbl'>" + (data.error || "РќРµС‚ РґР°РЅРЅС‹С…") + "</span>"; return; }
+
+    if (coachMiniMap && coachMiniLayer) {
+        coachMiniLayer.clearLayers();
+        const pts = data.points || new Array();
+        const maxS = Math.max(2, data.summary.max_kts || 8);
+        for (let i = 1; i < pts.length; i++) {
+            const r = Math.min(1, (pts[i].sog || 0) / maxS);
+            const col = r > 0.72 ? "#22c55e" : (r > 0.42 ? "#eab308" : "#ef4444");
+            L.polyline(new Array(new Array(pts[i - 1].lat, pts[i - 1].lon), new Array(pts[i].lat, pts[i].lon)), { color: col, weight: 4 }).addTo(coachMiniLayer);
+        }
+        ((data.maneuvers && data.maneuvers.tacks) || new Array()).forEach((t, idx) => {
+            const bg = t.good ? "#0284c7" : "#dc2626";
+            const ic = L.divIcon({ className: "", html: "<div style='background:" + bg + ";color:#fff;border:1px solid #fff;border-radius:50%;width:16px;height:16px;font-size:9px;font-weight:900;display:flex;align-items:center;justify-content:center;'>T</div>", iconSize: new Array(16, 16) });
+            L.marker(new Array(t.lat, t.lon), { icon: ic }).bindPopup("<b>РћРІРµСЂС€С‚Р°Рі #" + (idx + 1) + "</b><br>" + t.note).addTo(coachMiniLayer);
+        });
+        if (pts.length > 1) coachMiniMap.fitBounds(L.latLngBounds(pts.map(p => new Array(p.lat, p.lon))), { padding: new Array(20, 20) });
+    }
+
+    const s = data.summary, tc = data.tacks_compare;
+    const cards = (data.coach_cards || new Array()).map(c => "<div class='rrs-box' style='margin-bottom:5px;border-left-color:#f59e0b;font-size:11px;'><b>" + c.title + "</b><br>" + c.detail + "</div>").join("");
+    box.innerHTML = "<div class='boat-metrics' style='margin-bottom:6px;'><div><span>Р”РРЎРў.</span>" + s.distance_m + " Рј</div><div><span>РЎР . РљРњ/Р§</span>" + (s.avg_kts * 1.852).toFixed(1) + "</div><div><span>РџРћР’РћР РћРўР«</span>" + s.tacks + " T / " + s.gybes + " G</div><div><span>РџРћРўР•Р Р</span>-" + s.lost_loa + " LOA</div></div>" +"" + cards + "Р›РµРІ. РіР°Р»СЃ: " + tc.port_pct + "% (" + tc.port_vmg + " СѓР· VMG) В· РџСЂР°РІ: " + tc.stbd_pct + "% (" + tc.stbd_vmg + " СѓР· VMG)" + buildPolarSvg(data.polar) + "";
+}
+
+async function logCoachSess(sid) {
+    await apiJson("/api/v5/coach/training", { method: "POST", body: JSON.stringify({ student_id: sid, duration_min: 90, distance_km: 8.5 }) });
+    renderV5CoachZone();
+}
+
+async function renderV5LockerZone() {
+    const body = document.getElementById("v5-modal-body");
+    const nData = await apiJson("/api/v5/notices/" + activeRegattaId);
+    const nHtml = (nData.notices || new Array()).map(n => "<div class='rrs-box' style='margin-bottom:6px;'><b>" + n.created_at + " В· " + n.title + ":</b> " + n.body_text + "</div>").join("") || "<span class='hint-lbl'>РћР±СЉСЏРІР»РµРЅРёР№ РїРѕРєР° РЅРµС‚.</span>";
+    body.innerHTML = "<div style='display:grid;grid-template-columns:1.3fr 1fr;gap:14px;'>" +
+        "<div class='panel-section'><h3>рџЋЅ Р Р°Р·РґРµРІР°Р»РєР° В· Р›РёС‡РЅС‹Р№ РєР°Р±РёРЅРµС‚ СЃРїРѕСЂС‚СЃРјРµРЅР°</h3>" +
+        "<div class='row-inline' style='margin-bottom:10px;'><input id='lk-q' class='dark-input' placeholder='Р’РІРµРґРёС‚Рµ РЅРѕРјРµСЂ РїР°СЂСѓСЃР° (RUS 101), Р¤РРћ РёР»Рё ID Р’Р¤РџРЎ'><button class='btn btn-primary btn-sm' id='lk-search-btn'>РќР°Р№С‚Рё</button></div>" +
+        "<div id='lk-res-box'><span class='hint-lbl'>Р’РІРµРґРёС‚Рµ РґР°РЅРЅС‹Рµ РґР»СЏ РїСЂРѕСЃРјРѕС‚СЂР° Р·Р°СЏРІРѕРє, РїСЂРѕС‚РѕРєРѕР»РѕРІ Рё СЂРµР·СѓР»СЊС‚Р°С‚РѕРІ.</span></div></div>" +
+        "<div class='panel-section'><h3>рџ“ў РћС„РёС†РёР°Р»СЊРЅР°СЏ РґРѕСЃРєР° РѕР±СЉСЏРІР»РµРЅРёР№ СЂРµРіР°С‚С‹</h3>" + nHtml + "</div></div>";
+    document.getElementById("lk-search-btn").onclick = async function () {
+        const q = document.getElementById("lk-q").value.trim();
+        const res = await apiJson("/api/v5/locker/search?q=" + encodeURIComponent(q));
+        const rows = res.results || new Array();
+        document.getElementById("lk-res-box").innerHTML = rows.length
+            ? "<table class='sr-table'><thead><tr><th>Р РµРіР°С‚Р°</th><th>РљР»Р°СЃСЃ</th><th>РџР°СЂСѓСЃ</th><th>Р СѓР»РµРІРѕР№</th><th>Р“РѕСЂРѕРґ</th><th>РЎС‚Р°С‚СѓСЃ</th></tr></thead><tbody>" +
+              rows.map(r => "<tr><td>" + (r.regatta_name || "-") + "</td><td>" + (r.class_name || "-") + "</td><td><b>" + r.sail_number + "</b></td><td>" + r.helm_name + "</td><td>" + (r.city || "-") + "</td><td>" + r.status + "</td></tr>").join("") + "</tbody></table>"
+            : "<span class='hint-lbl'>Р—Р°РїРёСЃРё РЅРµ РЅР°Р№РґРµРЅС‹.</span>";
+    };
+}
+
+async function renderV5OrgZone() {
+    const body = document.getElementById("v5-modal-body");
+    const auth = await apiJson("/api/v5/auth/verify_pin", { method: "POST", body: JSON.stringify({ pin: "0001" }) });
+    const cal = auth.calendar || new Array();
+    const rows = cal.map(c => "<tr><td>" + c.date_start + " вЂ” " + c.date_end + "</td><td><b>" + c.title + "</b></td><td>" + c.place + "</td><td>" + c.classes_info + "</td><td>" + c.rank_level + "</td><td>" + c.organizer + "</td></tr>").join("");
+    body.innerHTML = "<div class='panel-section'><h3>рџЏў РћСЂРіР°РЅРёР·Р°С‚РѕСЂСЃРєР°СЏ В· РћС„РёС†РёР°Р»СЊРЅС‹Р№ РєР°Р»РµРЅРґР°СЂСЊ СЃРѕСЂРµРІРЅРѕРІР°РЅРёР№ Р’Р¤РџРЎ</h3>" +
+        "<table class='sr-table'><thead><tr><th>РЎСЂРѕРєРё</th><th>РќР°РёРјРµРЅРѕРІР°РЅРёРµ СЃРѕСЂРµРІРЅРѕРІР°РЅРёСЏ</th><th>РњРµСЃС‚Рѕ РїСЂРѕРІРµРґРµРЅРёСЏ</th><th>РљР»Р°СЃСЃС‹ СЏС…С‚</th><th>Р Р°РЅРі</th><th>РџСЂРѕРІРѕРґСЏС‰Р°СЏ РѕСЂРіР°РЅРёР·Р°С†РёСЏ</th></tr></thead><tbody>" + rows + "</tbody></table></div>";
+}
+
+setTimeout(function () {
+    mountV5TopNav();
+    initRulerByDoubleRightClick();
+    setInterval(updateMiniEfirFeed, 1500);
+}, 700);
+
+function printOfficialNotice(idx) {
+    const n = (window._lastNoticesList || new Array())[idx];
+    if (!n) return;
+    const w = window.open("", "_blank", "width=760,height=600");
+    w.document.write("<html><head><meta charset='utf-8'><title>Р‘Р»Р°РЅРє РѕР±СЉСЏРІР»РµРЅРёСЏ</title></head><body style='font-family:Times New Roman,serif;padding:30px;'><h3 style='text-align:center;border-bottom:2px solid #000;padding-bottom:8px;'>РћР¤РР¦РРђР›Р¬РќРћР• РћР‘РЄРЇР’Р›Р•РќРР• Р“РћРќРћР§РќРћР“Рћ РљРћРњРРўР•РўРђ</h3><p><b>Р’СЂРµРјСЏ РїСѓР±Р»РёРєР°С†РёРё:</b> " + n.created_at + "</p><p><b>РўРµРјР°:</b> " + n.title + "</p><div style='border:1px solid #333;padding:16px;margin:16px 0;font-size:16px;min-height:100px;'>" + n.body_text + "</div><p style='margin-top:30px;'>РџСЂРµРґСЃРµРґР°С‚РµР»СЊ Р“Рљ ______________________ &nbsp;&nbsp;&nbsp;&nbsp; Р“Р»Р°РІРЅС‹Р№ СЃРµРєСЂРµС‚Р°СЂСЊ ______________________</p><script>window.print();<\/script></body></html>");
+    w.document.close();
+}
+
+function drawPkDiagram(rule) {
+    const el = document.getElementById("pk-svg-box");
+    if (!el) return;
+    el.innerHTML = "<svg width='200' height='110' viewBox='0 0 200 110'><text x='100' y='12' fill='#38bdf8' font-size='9' text-anchor='middle'>в†“ Р’Р•РўР•Р  В· " + rule + " (1в†’5)</text>" +
+        "<polygon points='45,85 52,70 59,85' fill='#3b82f6' opacity='0.35'/><polygon points='70,68 77,53 84,68' fill='#3b82f6' opacity='0.65'/><polygon points='95,52 102,37 109,52' fill='#3b82f6' stroke='#fff'/>" +
+        "<polygon points='155,85 148,70 141,85' fill='#facc15' opacity='0.35'/><polygon points='130,68 123,53 116,68' fill='#facc15' opacity='0.65'/><polygon points='108,52 101,37 94,52' fill='#facc15' stroke='#fff'/></svg>";
+}
+

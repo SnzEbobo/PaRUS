@@ -1,219 +1,48 @@
-﻿# 1. Надёжно добавляем все маршруты Офиса регаты (SailingRaces + ППГ-25 + Меритель) в server.py
-with open("server.py", "r", encoding="utf-8") as f:
-    srv = f.read()
-
-# Находим место перед запуском uvicorn (независимо от одинарных/двойных кавычек в __main__)
-idx_main = srv.find("if __name__")
-if idx_main < 0:
-    idx_main = len(srv)
-
-head_srv = srv[:idx_main]
-tail_srv = srv[idx_main:]
-
-if "/api/all_regattas" not in head_srv:
-    routes_block = '''
-def ensure_sr_tables(conn):
-    for col_sql in [
-        "ALTER TABLE regattas ADD COLUMN regatta_type TEXT DEFAULT 'SPORT'",
-        "ALTER TABLE regattas ADD COLUMN first_place_pts REAL DEFAULT 1.0",
-        "ALTER TABLE entries ADD COLUMN yacht_name TEXT DEFAULT ''",
-        "ALTER TABLE entries ADD COLUMN fleet TEXT DEFAULT ''",
-        "ALTER TABLE entries ADD COLUMN country TEXT DEFAULT 'RUS'",
-        "ALTER TABLE entries ADD COLUMN birth_year TEXT DEFAULT ''",
-        "ALTER TABLE entries ADD COLUMN rank_title TEXT DEFAULT 'б/р'",
-        "ALTER TABLE entries ADD COLUMN role_title TEXT DEFAULT 'рулевой'",
-        "ALTER TABLE entries ADD COLUMN coach_name TEXT DEFAULT ''",
-        "ALTER TABLE entries ADD COLUMN handicap REAL DEFAULT 1.0",
-        "ALTER TABLE races ADD COLUMN race_date TEXT DEFAULT ''",
-        "ALTER TABLE races ADD COLUMN prep_flag TEXT DEFAULT 'P'",
-        "ALTER TABLE races ADD COLUMN weather_info TEXT DEFAULT 'Сев. 10 уз'",
-        "ALTER TABLE races ADD COLUMN comment_text TEXT DEFAULT ''",
-        "ALTER TABLE races ADD COLUMN race_status TEXT DEFAULT 'Включена'",
-        "ALTER TABLE race_protocols ADD COLUMN finish_time TEXT DEFAULT ''"
-    ]:
-        try:
-            conn.execute(col_sql)
-        except Exception:
-            pass
-    conn.execute("""CREATE TABLE IF NOT EXISTS protest_forms (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        regatta_id INTEGER,
-        race_name TEXT,
-        protestor_sail TEXT,
-        protestee_sail TEXT,
-        rule_cited TEXT,
-        incident_desc TEXT,
-        decision TEXT,
-        created_at REAL
-    )""")
-    conn.execute("""CREATE TABLE IF NOT EXISTS measurements (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        regatta_id INTEGER,
-        sail_number TEXT,
-        boat_class TEXT,
-        cert_number TEXT,
-        measurer_name TEXT,
-        measurer_stamp TEXT,
-        hull_ok INTEGER DEFAULT 1,
-        sails_ok INTEGER DEFAULT 1,
-        safety_ok INTEGER DEFAULT 1,
-        clothing_weight_kg REAL DEFAULT 0.0,
-        status TEXT DEFAULT 'PASSED',
-        notes TEXT,
-        updated_at REAL
-    )""")
-    conn.commit()
-
-@app.get("/api/all_regattas")
-async def api_all_regattas():
-    conn = get_db()
-    ensure_sr_tables(conn)
-    rows = [dict(r) for r in conn.execute("SELECT id, name, place, dates FROM regattas ORDER BY id DESC").fetchall()]
-    conn.close()
-    return {"regattas": rows}
-
-@app.post("/api/regattas/{regatta_id}/entries/extended")
-async def api_add_extended_entry(regatta_id: int, payload: dict):
-    conn = get_db()
-    ensure_sr_tables(conn)
-    conn.execute("""INSERT INTO entries
-        (regatta_id, class_id, sail_number, yacht_name, fleet, country, helm_name, birth_year, rank_title, role_title, city, coach_name, handicap)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", (
-        regatta_id,
-        int(payload.get("class_id") or 1),
-        str(payload.get("sail_number") or "").upper().strip(),
-        str(payload.get("yacht_name") or ""),
-        str(payload.get("fleet") or ""),
-        str(payload.get("country") or "RUS").upper(),
-        str(payload.get("helm_name") or ""),
-        str(payload.get("birth_year") or ""),
-        str(payload.get("rank_title") or "б/р"),
-        str(payload.get("role_title") or "рулевой"),
-        str(payload.get("city") or ""),
-        str(payload.get("coach_name") or ""),
-        float(payload.get("handicap") or 1.0)
-    ))
-    conn.commit()
-    conn.close()
-    return {"status": "ok"}
-
-@app.post("/api/regattas/{regatta_id}/distribute_fleets")
-async def api_distribute_fleets(regatta_id: int, payload: dict):
-    conn = get_db()
-    ensure_sr_tables(conn)
-    num_fleets = int(payload.get("num_fleets") or 2)
-    entries = [dict(r) for r in conn.execute("SELECT * FROM entries WHERE regatta_id = ? ORDER BY id ASC", (regatta_id,)).fetchall()]
-    distributed = distribute_fleets_snake(entries, num_fleets)
-    for item in distributed:
-        conn.execute("UPDATE entries SET fleet = ? WHERE id = ?", (item.get("fleet", ""), item["id"]))
-    conn.commit()
-    conn.close()
-    return {"status": "ok", "count": len(distributed)}
-
-@app.get("/api/regattas/{regatta_id}/swap_table")
-async def api_get_swap_table(regatta_id: int, num_races: int = 6):
-    conn = get_db()
-    entries = [dict(r) for r in conn.execute("SELECT id, sail_number, helm_name FROM entries WHERE regatta_id = ? ORDER BY id ASC", (regatta_id,)).fetchall()]
-    conn.close()
-    return {"entries": entries, "swaps": generate_crew_swap_table(len(entries), num_races)}
-
-@app.patch("/api/races/{race_id}/meta")
-async def api_update_race_meta(race_id: int, payload: dict):
-    conn = get_db()
-    ensure_sr_tables(conn)
-    conn.execute("UPDATE races SET included = COALESCE(?, included) WHERE id = ?", (payload.get("included"), race_id))
-    conn.commit()
-    conn.close()
-    return {"status": "ok"}
-
-@app.get("/api/races/{race_id}/errors")
-async def api_check_race_errors(race_id: int):
-    conn = get_db()
-    ensure_sr_tables(conn)
-    rc = conn.execute("SELECT * FROM races WHERE id = ?", (race_id,)).fetchone()
-    reg_id = rc["regatta_id"] if rc else 1
-    known_sails = {r["sail_number"].upper() for r in conn.execute("SELECT sail_number FROM entries WHERE regatta_id = ?", (reg_id,)).fetchall()}
-    protos = [dict(r) for r in conn.execute("SELECT * FROM race_protocols WHERE race_id = ? ORDER BY row_order ASC", (race_id,)).fetchall()]
-    conn.close()
-    errors = list()
-    start_sails = {p["sail_number"].upper() for p in protos if p["protocol_type"] == "START"}
-    seen = set()
-    for p in protos:
-        s = (p["sail_number"] or "").upper()
-        pt = p["protocol_type"]
-        if known_sails and s not in known_sails:
-            errors.append(f"[{pt}] Яхта {s} отсутствует в списке заявленных участников!")
-        if (pt, s) in seen:
-            errors.append(f"[{pt}] Дублирование номера паруса {s}!")
-        seen.add((pt, s))
-        if pt == "FINISH" and start_sails and s not in start_sails:
-            errors.append(f"[FINISH] Яхта {s} есть на финише, но нет в стартовом протоколе!")
-    return {"errors": errors}
-
-@app.get("/api/regattas/{regatta_id}/measurements")
-async def api_get_measurements(regatta_id: int):
-    conn = get_db()
-    ensure_sr_tables(conn)
-    rows = [dict(r) for r in conn.execute("SELECT * FROM measurements WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
-    conn.close()
-    return {"measurements": rows}
-
-@app.post("/api/regattas/{regatta_id}/measurements")
-async def api_save_measurement(regatta_id: int, payload: dict):
-    conn = get_db()
-    ensure_sr_tables(conn)
-    conn.execute("""INSERT INTO measurements
-        (regatta_id, sail_number, boat_class, cert_number, measurer_name, measurer_stamp, clothing_weight_kg, status, notes, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", (
-        regatta_id,
-        str(payload.get("sail_number") or "").upper(),
-        str(payload.get("boat_class") or "Оптимист"),
-        str(payload.get("cert_number") or ""),
-        str(payload.get("measurer_name") or "Меритель ВФПС"),
-        str(payload.get("measurer_stamp") or ""),
-        float(payload.get("clothing_weight_kg") or 0.0),
-        str(payload.get("status") or "PASSED"),
-        str(payload.get("notes") or ""),
-        time.time()
-    ))
-    conn.commit()
-    conn.close()
-    return {"status": "ok"}
-
-@app.get("/api/regattas/{regatta_id}/protests")
-async def api_get_protests(regatta_id: int):
-    conn = get_db()
-    ensure_sr_tables(conn)
-    rows = [dict(r) for r in conn.execute("SELECT * FROM protest_forms WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
-    conn.close()
-    return {"protests": rows}
-
-@app.post("/api/regattas/{regatta_id}/protests")
-async def api_add_protest(regatta_id: int, payload: dict):
-    conn = get_db()
-    ensure_sr_tables(conn)
-    conn.execute("""INSERT INTO protest_forms
-        (regatta_id, race_name, protestor_sail, protestee_sail, rule_cited, incident_desc, decision, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)""", (
-        regatta_id,
-        str(payload.get("race_name") or "Гонка 1"),
-        str(payload.get("protestor_sail") or "").upper(),
-        str(payload.get("protestee_sail") or "").upper(),
-        str(payload.get("rule_cited") or "Пр. 10"),
-        str(payload.get("incident_desc") or ""),
-        str(payload.get("decision") or "На рассмотрении ПК"),
-        time.time()
-    ))
-    conn.commit()
-    conn.close()
-    return {"status": "ok"}
+﻿import shutil, subprocess
+with open("v5_workspace.js", "r", encoding="utf-8") as f:
+    js = f.read()
+# 1. Онлайн-подача протеста спортсменом в Раздевалке
+old_lk = '''        "<div class='panel-section'><h3>📢 Официальная доска объявлений регаты</h3>" + nHtml + "</div></div>";'''
+new_lk = r'''        "<div style='display:flex;flex-direction:column;gap:10px;'>" +
+        "<div class='panel-section'><h3>📢 Официальная доска объявлений регаты</h3>" + nHtml + "</div>" +
+        "<div class='panel-section'><h3>⚖️ Подать протест / заявление на исправление (ППГ Пр. 61)</h3>" +
+        "<div class='row-inline' style='margin-bottom:6px;flex-wrap:wrap;gap:6px;'>" +
+        "<input id='lk-pr-my' class='dark-input' style='width:105px;' placeholder='Ваш парус'>" +
+        "<input id='lk-pr-opp' class='dark-input' style='width:105px;' placeholder='Ответчик / ГК'>" +
+        "<select id='lk-pr-rule' class='dark-input' style='width:140px;'><option>Пр. 10 (Галсы)</option><option>Пр. 11 (Связанные)</option><option>Пр. 18 (Зона знака)</option><option>Пр. 62 (RDG)</option></select></div>" +
+        "<textarea id='lk-pr-desc' class='dark-input' rows='2' placeholder='Кратко опишите инцидент на воде...' style='margin-bottom:6px;'></textarea>" +
+        "<button class='btn btn-danger btn-sm' id='lk-pr-send'>📨 Отправить в Протестовый комитет</button></div></div></div>";'''
+assert old_lk in js, "Anchor renderV5LockerZone not found"
+js = js.replace(old_lk, new_lk, 1)
+old_lk_end = '''    document.getElementById("lk-search-btn").onclick = async function () {'''
+new_lk_end = r'''    document.getElementById("lk-pr-send").onclick = async function () {
+        const my = document.getElementById("lk-pr-my").value.trim().toUpperCase();
+        if (!my) return alert("Укажите ваш номер паруса!");
+        await apiJson("/api/regattas/" + activeRegattaId + "/protests", { method: "POST", body: JSON.stringify({ protestor_sail: my, protestee_sail: document.getElementById("lk-pr-opp").value.trim().toUpperCase(), rule_cited: document.getElementById("lk-pr-rule").value, incident_desc: document.getElementById("lk-pr-desc").value, decision: "Подан спортсменом (Ожидает слушания)" }) });
+        alert("Протест от паруса " + my + " зарегистрирован в Протестовом комитете!");
+        document.getElementById("lk-pr-desc").value = "";
+    };
+    document.getElementById("lk-search-btn").onclick = async function () {'''
+assert old_lk_end in js, "Anchor lk-search-btn not found"
+js = js.replace(old_lk_end, new_lk_end, 1)
+# 2. Добавляем Инспектор БД SQLite и Бэкапы в Слесарку
+sl_anchor = "<div class='slesarka-mini-efir' id='sl-miniefir-box'>"
+assert sl_anchor in js, "Anchor sl-miniefir-box not found"
+db_insp_ui = r'''<details class='panel-section' style='margin-top:12px;'><summary style='cursor:pointer;font-weight:800;color:#4ade80;font-size:13px;'>🗄️ ИНСПЕКТОР БАЗЫ ДАННЫХ SQLITE И БЭКАПЫ</summary><div style='margin-top:8px;'><div class='row-inline' style='margin-bottom:8px;'><select id='sl-db-tbl' class='dark-input' style='width:190px;'><option value='entries'>entries (Участники)</option><option value='regattas'>regattas (Регаты)</option><option value='races'>races (Гонки)</option><option value='race_protocols'>race_protocols (Протоколы)</option><option value='protest_forms'>protest_forms (Протесты ПК)</option><option value='measurements'>measurements (Обмер)</option><option value='access_pins'>access_pins (Паспорта)</option></select><button class='btn btn-primary btn-xs' onclick='inspectV5DbTable()'>Открыть таблицу</button><button class='btn btn-success btn-xs' onclick=\"apiJson('/api/v5/slesarka/backup',{method:'POST'}).then(()=>alert('Резервная копия БД создана!'))\">💾 Создать бэкап БД</button></div><div id='sl-db-view' style='overflow-x:auto;max-height:220px;font-size:11px;'></div></div></details>" + "<div class='slesarka-mini-efir' id='sl-miniefir-box'>'''
+js = js.replace(sl_anchor, db_insp_ui, 1)
+if "function inspectV5DbTable" not in js:
+    js += r'''
+async function inspectV5DbTable() {
+    const tbl = document.getElementById("sl-db-tbl").value;
+    const box = document.getElementById("sl-db-view");
+    const res = await apiJson("/api/v5/slesarka/db/" + tbl);
+    const rows = res.rows || new Array();
+    if (!rows.length) { box.innerHTML = "<span class='hint-lbl'>Таблица пуста</span>"; return; }
+    const cols = Object.keys(rows[0]).slice(0, 9);
+    box.innerHTML = "<table class='sr-table'><thead><tr>" + cols.map(c => "<th>" + c + "</th>").join("") + "</tr></thead><tbody>" + rows.map(r => "<tr>" + cols.map(c => "<td>" + String(r[c] ?? "") + "</td>").join("") + "</tr>").join("") + "</tbody></table>";
+}
 '''
-    with open("server.py", "w", encoding="utf-8") as f:
-        f.write(head_srv.rstrip() + "\n\n" + routes_block + "\n\n" + tail_srv)
-
-# 2. Самопроверка регистрации маршрутов в FastAPI
-import server
-registered = [r.path for r in server.app.routes]
-print("ALL_REGATTAS_REGISTERED:", "/api/all_regattas" in registered)
-print("ERRORS_REGISTERED:", "/api/races/{race_id}/errors" in registered)
-print("MEASUREMENTS_REGISTERED:", "/api/regattas/{regatta_id}/measurements" in registered)
+with open("v5_workspace.js", "w", encoding="utf-8") as f:
+    f.write(js)
+subprocess.run([shutil.which("node"), "--check", "v5_workspace.js"], check=True)
+print("[OK] Step 5: Locker Protest Submission + Slesarka DB Inspector & Backup verified!")

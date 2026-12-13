@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 ﻿import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -53,6 +55,7 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
       'umpire': 'Ампайр (Umpire)',
       'measurer': 'Меритель',
       'shore_judge': 'Береговой судья (Безопасность)',
+      'coach': 'Тренер команды (Аналитика на воде)',
     };
     return map[role] ?? 'Судья / Тренер';
   }
@@ -194,6 +197,7 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
                 if (r == 'umpire') ..._buildUmpirePanel(s),
                 if (r == 'measurer') ..._buildMeasurerPanel(s),
                 if (r == 'shore_judge') ..._buildShoreJudgePanel(s),
+                if (r == 'coach') ..._buildCoachWaterPanel(s),
               ],
             ),
           ),
@@ -476,7 +480,14 @@ const SizedBox(width: 8),
 Expanded(
 child: ElevatedButton(
 style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700),
-onPressed: () => s.sendJudgeLog({'sail_number': _sailCtrl.text, 'measured_ok': false, 'notes': _noteCtrl.text}),
+onPressed: () async {
+  final sail = _sailCtrl.text.trim().toUpperCase();
+  await s.sendJudgeLog({'sail_number': sail, 'measured_ok': false, 'notes': _noteCtrl.text});
+  try {
+    await http.post(s.buildHttpUri('/api/regattas/1/protests'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'protestor_sail': 'МЕРИТЕЛЬ', 'protestee_sail': sail, 'rule_cited': 'Пр. 78 (Обмер)', 'decision': 'На рассмотрении ПК: ${_noteCtrl.text}'}));
+  } catch (_) {}
+  if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Нарушение обмера передано в Протестовый комитет (Пр. 78)')));
+},
 child: const Text('Нарушение обмера'),
 ),
 ),
@@ -514,4 +525,43 @@ child: const Text('Вернулся на берег'),
 ),
 ];
 }
+
+  List<Widget> _buildCoachWaterPanel(TelemetryService s) {
+    final boats = s.allBoats.values.toList();
+    return [
+      const Text('Пульт Тренера на воде (Sail Tactician Live)', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF38BDF8))),
+      const SizedBox(height: 6),
+      Text('Ветер ГК: ${s.targetWindDirDeg.round()}° · Активных яхт: ${boats.length}', style: const TextStyle(fontSize: 12, color: Colors.white70)),
+      const SizedBox(height: 8),
+      ...boats.map((b) {
+        final t = b['telemetry'] ?? {};
+        final kmh = (((t['sog'] ?? 0) as num) * 1.852).toStringAsFixed(1);
+        final cid = (b['boat_id'] ?? b['client_id'] ?? '').toString();
+        return Card(
+          color: const Color(0xFF111827),
+          child: ListTile(
+            dense: true,
+            title: Text('${b['sail_number']} (${b['boat_class']}) · $kmh км/ч', style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text('Курс: ${t['cog'] ?? 0}° · Крен: ${t['heel'] ?? 0}° · Поворотов: ${t['tacks'] ?? 0}'),
+            trailing: ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0284C7), padding: const EdgeInsets.symmetric(horizontal: 8)),
+              onPressed: () async {
+                try {
+                  final res = await http.get(s.buildHttpUri('/api/analytics/live/$cid')).timeout(const Duration(seconds: 5));
+                  if (res.statusCode == 200 && mounted) {
+                    final d = jsonDecode(res.body);
+                    final cards = (d['coach_cards'] as List? ?? []);
+                    final msg = cards.isNotEmpty ? '${cards[0]['title']}: ${cards[0]['detail']}' : 'Недостаточно точек трека';
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 6), content: Text('${b['sail_number']} → $msg')));
+                  }
+                } catch (_) {}
+              },
+              child: const Text('Разбор', style: TextStyle(fontSize: 11)),
+            ),
+          ),
+        );
+      }),
+    ];
+  }
+
 }

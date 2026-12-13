@@ -7,6 +7,7 @@ import math
 import time
 import socket
 import asyncio
+from collections import deque
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
@@ -17,8 +18,9 @@ from pydantic import BaseModel
 
 from database import (
 BASE_DIR, get_db, init_db, create_emergency_backup,
-_generate_unique_pins, get_boat_classes, upsert_boat_class
+_generate_unique_pins, get_or_rotate_daily_pins, get_boat_classes, upsert_boat_class
 )
+from track_analytics import analyze_track_session
 from scoring_engine import (
 PENALTY_CODES_INFO, check_string_rule, validate_race_protocols, calculate_class_standings,
 export_standings_csv, export_standings_html, export_standings_docx,
@@ -29,7 +31,76 @@ TRACKS_DIR = os.path.join(BASE_DIR, "saved_tracks")
 os.makedirs(TRACKS_DIR, exist_ok=True)
 init_db()
 
-app = FastAPI(title="PaRUS Regatta & Telemetry Platform v3.0")
+app = FastAPI(title="PaRUS Regatta & Telemetry Platform v5.0")
+from v5_office_api import router as v5_router
+app.include_router(v5_router)
+
+@app.post("/api/regatta/rotate_pins")
+async def api_rotate_pins_manual():
+    conn = get_db()
+    pins = get_or_rotate_daily_pins(conn, force_new=True)
+    conn.close()
+    await broadcast_state_now()
+    return {"status": "ok", "pins": pins, "racer_pin": pins.get("racer"), "judge_pin": pins.get("chief_judge")}
+
+@app.get("/api/race/state")
+async def api_get_race_state():
+    return build_full_state()
+@app.get("/api/races/{race_id}/protocols")
+async def api_v5_get_protocols(race_id: int):
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM race_protocols WHERE race_id = ? ORDER BY row_order ASC", (race_id,)).fetchall()]
+    conn.close()
+    grouped = {"FINISH": list(), "START": list(), "ZONE": list(), "PROTEST": list()}
+    for r in rows:
+        grouped.setdefault(r["protocol_type"], list()).append(r)
+    return {"protocols": grouped}
+@app.get("/api/races/{race_id}/errors")
+async def api_v5_race_errors(race_id: int):
+    conn = get_db()
+    rc = conn.execute("SELECT * FROM races WHERE id = ?", (race_id,)).fetchone()
+    reg_id = rc["regatta_id"] if rc else 1
+    known = {r["sail_number"].upper() for r in conn.execute("SELECT sail_number FROM entries WHERE regatta_id = ?", (reg_id,)).fetchall()}
+    protos = [dict(r) for r in conn.execute("SELECT * FROM race_protocols WHERE race_id = ? ORDER BY row_order ASC", (race_id,)).fetchall()]
+    conn.close()
+    errs = list()
+    for p in protos:
+        s = (p["sail_number"] or "").upper()
+        if known and s not in known:
+            errs.append("Яхта " + s + " не найдена в заявках регаты")
+    return {"errors": errs}
+@app.get("/api/regattas/{regatta_id}/measurements")
+async def api_v5_get_meas(regatta_id: int):
+    conn = get_db()
+    conn.execute("CREATE TABLE IF NOT EXISTS measurements (id INTEGER PRIMARY KEY AUTOINCREMENT, regatta_id INTEGER, sail_number TEXT, boat_class TEXT, cert_number TEXT, measurer_name TEXT, measurer_stamp TEXT, clothing_weight_kg REAL DEFAULT 0.0, status TEXT DEFAULT 'PASSED', notes TEXT, updated_at REAL)")
+    conn.commit()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM measurements WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
+    conn.close()
+    return {"measurements": rows}
+@app.post("/api/regattas/{regatta_id}/measurements")
+async def api_v5_save_meas(regatta_id: int, payload: dict):
+    conn = get_db()
+    conn.execute("CREATE TABLE IF NOT EXISTS measurements (id INTEGER PRIMARY KEY AUTOINCREMENT, regatta_id INTEGER, sail_number TEXT, boat_class TEXT, cert_number TEXT, measurer_name TEXT, measurer_stamp TEXT, clothing_weight_kg REAL DEFAULT 0.0, status TEXT DEFAULT 'PASSED', notes TEXT, updated_at REAL)")
+    conn.execute("INSERT INTO measurements (regatta_id, sail_number, boat_class, cert_number, measurer_name, measurer_stamp, clothing_weight_kg, status, notes, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (regatta_id, str(payload.get("sail_number") or "").upper(), str(payload.get("boat_class") or "Оптимист"), str(payload.get("cert_number") or ""), str(payload.get("measurer_name") or "Меритель ВФПС"), str(payload.get("measurer_stamp") or ""), float(payload.get("clothing_weight_kg") or 0.0), str(payload.get("status") or "PASSED"), str(payload.get("notes") or ""), time.time()))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+@app.get("/api/regattas/{regatta_id}/protests")
+async def api_v5_get_protests(regatta_id: int):
+    conn = get_db()
+    conn.execute("CREATE TABLE IF NOT EXISTS protest_forms (id INTEGER PRIMARY KEY AUTOINCREMENT, regatta_id INTEGER, race_name TEXT, protestor_sail TEXT, protestee_sail TEXT, rule_cited TEXT, incident_desc TEXT, decision TEXT, created_at REAL)")
+    conn.commit()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM protest_forms WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
+    conn.close()
+    return {"protests": rows}
+@app.post("/api/regattas/{regatta_id}/protests")
+async def api_v5_add_protest(regatta_id: int, payload: dict):
+    conn = get_db()
+    conn.execute("CREATE TABLE IF NOT EXISTS protest_forms (id INTEGER PRIMARY KEY AUTOINCREMENT, regatta_id INTEGER, race_name TEXT, protestor_sail TEXT, protestee_sail TEXT, rule_cited TEXT, incident_desc TEXT, decision TEXT, created_at REAL)")
+    conn.execute("INSERT INTO protest_forms (regatta_id, race_name, protestor_sail, protestee_sail, rule_cited, incident_desc, decision, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (regatta_id, str(payload.get("race_name") or "Гонка 1"), str(payload.get("protestor_sail") or "").upper(), str(payload.get("protestee_sail") or "").upper(), str(payload.get("rule_cited") or "Пр. 10"), str(payload.get("incident_desc") or ""), str(payload.get("decision") or "На рассмотрении ПК"), time.time()))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 def get_local_lan_ip() -> str:
@@ -98,6 +169,7 @@ class ConnectionManager:
             await self.send_to_role(role, msg)
 
 manager = ConnectionManager()
+TRAIL_BUFFER = deque(maxlen=6000)
 
 def build_full_state() -> Dict[str, Any]:
     conn = get_db()
@@ -175,9 +247,29 @@ async def broadcast_loop() -> None:
             except Exception:
                 pass
 
+async def flush_trail_buffer_loop() -> None:
+    while True:
+        await asyncio.sleep(2.5)
+        if not TRAIL_BUFFER:
+            continue
+        batch = []
+        while TRAIL_BUFFER:
+            batch.append(TRAIL_BUFFER.popleft())
+        try:
+            conn = get_db()
+            conn.executemany("INSERT INTO live_trail_history (client_id, lat, lon, sog, ts) VALUES (?, ?, ?, ?, ?)", batch)
+            cids = {row[0] for row in batch}
+            for cid in cids:
+                conn.execute("DELETE FROM live_trail_history WHERE client_id = ? AND id NOT IN (SELECT id FROM live_trail_history WHERE client_id = ? ORDER BY id DESC LIMIT 300)", (cid, cid))
+            conn.commit()
+            conn.close()
+        except Exception:
+            pass
+
 @app.on_event("startup")
 async def on_startup() -> None:
     asyncio.create_task(broadcast_loop())
+    asyncio.create_task(flush_trail_buffer_loop())
 
 @app.get("/")
 async def serve_index():
@@ -186,6 +278,14 @@ async def serve_index():
 @app.get("/style.css")
 async def serve_css():
     return FileResponse(os.path.join(BASE_DIR, "style.css"))
+
+@app.get("/coach_analytics.js")
+async def serve_coach_js():
+    return FileResponse(os.path.join(BASE_DIR, "coach_analytics.js"))
+
+@app.get("/v5_workspace.js")
+async def serve_v5_js():
+    return FileResponse(os.path.join(BASE_DIR, "v5_workspace.js"))
 
 @app.get("/app.js")
 async def serve_js():
@@ -223,10 +323,10 @@ async def api_auth_pin(payload: dict):
 
 @app.post("/api/regatta/start")
 async def api_start_regatta(payload: Optional[dict] = None):
-    pins = _generate_unique_pins()
     reg_id = int((payload or {}).get("regatta_id") or 1)
     conn = get_db()
-    conn.execute("UPDATE regatta_state SET is_running = 1, active_regatta_id = ?, pins_json = ? WHERE id = 1", (reg_id, json.dumps(pins)))
+    pins = get_or_rotate_daily_pins(conn, force_new=False)
+    conn.execute("UPDATE regatta_state SET is_running = 1, active_regatta_id = ? WHERE id = 1", (reg_id,))
     conn.commit()
     conn.close()
     manager.dirty = True
@@ -236,6 +336,7 @@ async def api_start_regatta(payload: Optional[dict] = None):
 async def api_stop_regatta():
     conn = get_db()
     conn.execute("UPDATE regatta_state SET is_running = 0, race_status = 'FINISHED' WHERE id = 1")
+    TRAIL_BUFFER.clear()
     conn.execute("DELETE FROM live_trail_history")
     conn.commit()
     conn.close()
@@ -267,7 +368,7 @@ async def api_create_regatta(payload: dict):
     cur.execute("INSERT INTO regattas (name, place, dates, created_at) VALUES (?, ?, ?, ?)", (payload.get("name") or "Новая регата", "оз. Синара", datetime.now().strftime("%d.%m.%Y"), time.time()))
     rid = cur.lastrowid
     cur.execute("INSERT INTO regatta_classes (regatta_id, name, short_codes, boat_spec_key) VALUES (?, 'Оптимист', 'ОПТ;OPT', 'Оптимист')", (rid,))
-    cur.execute("INSERT INTO races (regatta_id, name, race_order, included, start_date) VALUES (?, 'Гонка 1', 1, 1, ?)", (rid, datetime.now().strftime("%d-%m-%Y")))
+    cur.execute("INSERT INTO races (regatta_id, name, race_order, included, race_date, start_date) VALUES (?, 'Гонка 1', 1, 1, ?, ?)", (rid, datetime.now().strftime("%d-%m-%Y"), datetime.now().strftime("%d-%m-%Y")))
     conn.execute("UPDATE regatta_state SET active_regatta_id = ? WHERE id = 1", (rid,))
     conn.commit()
     conn.close()
@@ -316,7 +417,7 @@ async def api_del_entry(entry_id: int):
 async def api_add_race(regatta_id: int):
     conn = get_db()
     cnt = conn.execute("SELECT COUNT(*) as c FROM races WHERE regatta_id = ?", (regatta_id,)).fetchone()["c"]
-    conn.execute("INSERT INTO races (regatta_id, name, race_order, included, start_date) VALUES (?, ?, ?, 1, ?)", (regatta_id, f"Гонка {cnt + 1}", cnt + 1, datetime.now().strftime("%d-%m-%Y")))
+    conn.execute("INSERT INTO races (regatta_id, name, race_order, included, race_date, start_date) VALUES (?, ?, ?, 1, ?, ?)", (regatta_id, f"Гонка {cnt + 1}", cnt + 1, datetime.now().strftime("%d-%m-%Y"), datetime.now().strftime("%d-%m-%Y")))
     conn.commit()
     conn.close()
     return {"status": "ok"}
@@ -366,6 +467,12 @@ async def api_export(regatta_id: int, class_id: int, fmt: str = Query("csv_utf8"
 class RaceCommand(BaseModel):
     action: str
     value: Optional[dict] = None
+
+async def broadcast_state_now():
+    try:
+        await manager.broadcast_all(build_full_state())
+    except Exception:
+        pass
 @app.post("/api/race/command")
 async def api_race_command(cmd: RaceCommand):
     conn = get_db()
@@ -480,9 +587,22 @@ async def ws_endpoint(ws: WebSocket, role: str, client_id: str):
                     m1["lat"], m1["lon"]) > 0.3:
                         ocs_flag = "OCS"
                 conn.execute("INSERT OR REPLACE INTO live_telemetry (client_id, role, sail_number, helm_name, boat_class, battery, last_seen, auto_ocs_flag, telemetry_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (client_id, role, (data.get("sail_number") or client_id).upper(), data.get("helm_name") or "Спортсмен", data.get("boat_class") or "Оптимист", int(data.get("battery") or 100), time.time(), ocs_flag, json.dumps(data, ensure_ascii=False)))
+                if role == "racer":
+                    sail_u = (data.get("sail_number") or client_id).strip().upper()
+                    b_cls = (data.get("boat_class") or "Оптимист").strip()
+                    reg_id = int(st["active_regatta_id"] or 1)
+                    exists = conn.execute("SELECT id FROM entries WHERE regatta_id = ? AND UPPER(sail_number) = ?", (reg_id, sail_u)).fetchone()
+                    if not exists:
+                        c_row = conn.execute("SELECT id FROM regatta_classes WHERE regatta_id = ? AND LOWER(name) = LOWER(?)", (reg_id, b_cls)).fetchone()
+                        if not c_row:
+                            cur = conn.cursor()
+                            cur.execute("INSERT INTO regatta_classes (regatta_id, name, boat_spec_key) VALUES (?, ?, ?)", (reg_id, b_cls, b_cls))
+                            cid = cur.lastrowid
+                        else:
+                            cid = c_row["id"]
+                        conn.execute("INSERT INTO entries (regatta_id, class_id, sail_number, helm_name, city, status, client_id) VALUES (?, ?, ?, ?, ?, 'APPROVED', ?)", (reg_id, cid, sail_u, data.get("helm_name") or "Спортсмен", data.get("city") or "", client_id))
                 if lat != 0.0 and lon != 0.0:
-                    conn.execute("INSERT INTO live_trail_history (client_id, lat, lon, ts) VALUES (?, ?, ?, ?)", (client_id, lat, lon, time.time()))
-                    conn.execute("DELETE FROM live_trail_history WHERE client_id = ? AND id NOT IN (SELECT id FROM live_trail_history WHERE client_id = ? ORDER BY id DESC LIMIT 300)", (client_id, client_id))
+                    TRAIL_BUFFER.append((client_id, lat, lon, float(data.get("sog") or 0.0), time.time()))
                 conn.commit()
                 conn.close()
                 manager.dirty = True
@@ -565,12 +685,197 @@ async def api_verify_string_rule(boat_id: str, payload: dict):
     return res
 
 
+@app.post("/api/judge/log")
+async def api_judge_log(payload: dict):
+    conn = get_db()
+    conn.execute("""CREATE TABLE IF NOT EXISTS judge_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sail_number TEXT,
+        event TEXT,
+        lat REAL,
+        lon REAL,
+        note TEXT,
+        ts REAL
+    )""")
+    conn.execute("INSERT INTO judge_logs (sail_number, event, lat, lon, note, ts) VALUES (?, ?, ?, ?, ?, ?)", (
+        str(payload.get("sail_number") or "").upper(),
+        str(payload.get("event") or "LOG"),
+        float(payload.get("lat") or 0.0),
+        float(payload.get("lon") or 0.0),
+        str(payload.get("note") or ""),
+        time.time()
+    ))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
 @app.get("/api/all_regattas")
 async def api_all_regattas():
     conn = get_db()
     rows = [dict(r) for r in conn.execute("SELECT id, name, place, dates FROM regattas ORDER BY id DESC").fetchall()]
     conn.close()
     return {"regattas": rows}
+
+@app.get("/api/races/{race_id}/protocols")
+async def api_v4_get_protocols(race_id: int):
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM race_protocols WHERE race_id = ? ORDER BY row_order ASC", (race_id,)).fetchall()]
+    conn.close()
+    grouped = {"FINISH": list(), "START": list(), "ZONE": list(), "PROTEST": list()}
+    for r in rows:
+        grouped.setdefault(r["protocol_type"], list()).append(r)
+    return {"protocols": grouped}
+@app.get("/api/races/{race_id}/errors")
+async def api_v4_race_errors(race_id: int):
+    conn = get_db()
+    rc = conn.execute("SELECT * FROM races WHERE id = ?", (race_id,)).fetchone()
+    reg_id = rc["regatta_id"] if rc else 1
+    known = {r["sail_number"].upper() for r in conn.execute("SELECT sail_number FROM entries WHERE regatta_id = ?", (reg_id,)).fetchall()}
+    protos = [dict(r) for r in conn.execute("SELECT * FROM race_protocols WHERE race_id = ? ORDER BY row_order ASC", (race_id,)).fetchall()]
+    conn.close()
+    errs = list()
+    for p in protos:
+        s = (p["sail_number"] or "").upper()
+        if known and s not in known:
+            errs.append("Яхта " + s + " не найдена в заявках регаты")
+    return {"errors": errs}
+@app.get("/api/regattas/{regatta_id}/measurements")
+async def api_v4_get_meas(regatta_id: int):
+    conn = get_db()
+    conn.execute("CREATE TABLE IF NOT EXISTS measurements (id INTEGER PRIMARY KEY AUTOINCREMENT, regatta_id INTEGER, sail_number TEXT, boat_class TEXT, cert_number TEXT, measurer_name TEXT, measurer_stamp TEXT, clothing_weight_kg REAL DEFAULT 0.0, status TEXT DEFAULT 'PASSED', notes TEXT, updated_at REAL)")
+    conn.commit()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM measurements WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
+    conn.close()
+    return {"measurements": rows}
+@app.post("/api/regattas/{regatta_id}/measurements")
+async def api_v4_save_meas(regatta_id: int, payload: dict):
+    conn = get_db()
+    conn.execute("CREATE TABLE IF NOT EXISTS measurements (id INTEGER PRIMARY KEY AUTOINCREMENT, regatta_id INTEGER, sail_number TEXT, boat_class TEXT, cert_number TEXT, measurer_name TEXT, measurer_stamp TEXT, clothing_weight_kg REAL DEFAULT 0.0, status TEXT DEFAULT 'PASSED', notes TEXT, updated_at REAL)")
+    conn.execute("INSERT INTO measurements (regatta_id, sail_number, boat_class, cert_number, measurer_name, measurer_stamp, clothing_weight_kg, status, notes, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (regatta_id, str(payload.get("sail_number") or "").upper(), str(payload.get("boat_class") or "Оптимист"), str(payload.get("cert_number") or ""), str(payload.get("measurer_name") or "Меритель ВФПС"), str(payload.get("measurer_stamp") or ""), float(payload.get("clothing_weight_kg") or 0.0), str(payload.get("status") or "PASSED"), str(payload.get("notes") or ""), time.time()))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+@app.get("/api/regattas/{regatta_id}/protests")
+async def api_v4_get_protests(regatta_id: int):
+    conn = get_db()
+    conn.execute("CREATE TABLE IF NOT EXISTS protest_forms (id INTEGER PRIMARY KEY AUTOINCREMENT, regatta_id INTEGER, race_name TEXT, protestor_sail TEXT, protestee_sail TEXT, rule_cited TEXT, incident_desc TEXT, decision TEXT, created_at REAL)")
+    conn.commit()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM protest_forms WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
+    conn.close()
+    return {"protests": rows}
+@app.post("/api/regattas/{regatta_id}/protests")
+async def api_v4_add_protest(regatta_id: int, payload: dict):
+    conn = get_db()
+    conn.execute("CREATE TABLE IF NOT EXISTS protest_forms (id INTEGER PRIMARY KEY AUTOINCREMENT, regatta_id INTEGER, race_name TEXT, protestor_sail TEXT, protestee_sail TEXT, rule_cited TEXT, incident_desc TEXT, decision TEXT, created_at REAL)")
+    conn.execute("INSERT INTO protest_forms (regatta_id, race_name, protestor_sail, protestee_sail, rule_cited, incident_desc, decision, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (regatta_id, str(payload.get("race_name") or "Гонка 1"), str(payload.get("protestor_sail") or "").upper(), str(payload.get("protestee_sail") or "").upper(), str(payload.get("rule_cited") or "Пр. 10"), str(payload.get("incident_desc") or ""), str(payload.get("decision") or "На рассмотрении ПК"), time.time()))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+@app.get("/api/races/{race_id}/protocols")
+async def api_office_get_protocols(race_id: int):
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM race_protocols WHERE race_id = ? ORDER BY row_order ASC", (race_id,)).fetchall()]
+    conn.close()
+    grouped = {"FINISH": list(), "START": list(), "ZONE": list(), "PROTEST": list()}
+    for r in rows:
+        grouped.setdefault(r["protocol_type"], list()).append(r)
+    return {"protocols": grouped}
+@app.post("/api/races/{race_id}/protocols/{proto_type}")
+async def api_office_save_protocol(race_id: int, proto_type: str, payload: dict):
+    ptype = proto_type.upper()
+    rows = payload.get("rows") or list()
+    conn = get_db()
+    conn.execute("DELETE FROM race_protocols WHERE race_id = ? AND protocol_type = ?", (race_id, ptype))
+    for idx, r in enumerate(rows, start=1):
+        sail = str(r.get("sail_number") or "").strip().upper()
+        if not sail:
+            continue
+        pen = str(r.get("penalty_code") or "").strip().upper()
+        conn.execute("INSERT INTO race_protocols (race_id, protocol_type, row_order, sail_number, penalty_code) VALUES (?, ?, ?, ?, ?)", (race_id, ptype, idx, sail, pen))
+    conn.commit()
+    conn.close()
+    return {"status": "ok", "count": len(rows)}
+@app.get("/api/races/{race_id}/errors")
+async def api_office_race_errors(race_id: int):
+    conn = get_db()
+    rc = conn.execute("SELECT * FROM races WHERE id = ?", (race_id,)).fetchone()
+    reg_id = rc["regatta_id"] if rc else 1
+    known = {r["sail_number"].upper() for r in conn.execute("SELECT sail_number FROM entries WHERE regatta_id = ?", (reg_id,)).fetchall()}
+    protos = [dict(r) for r in conn.execute("SELECT * FROM race_protocols WHERE race_id = ? ORDER BY row_order ASC", (race_id,)).fetchall()]
+    conn.close()
+    errs = list()
+    for p in protos:
+        s = (p["sail_number"] or "").upper()
+        if known and s not in known:
+            errs.append("Яхта " + s + " не найдена в заявках регаты")
+    return {"errors": errs}
+@app.post("/api/regattas/{regatta_id}/entries/extended")
+async def api_office_add_entry_ext(regatta_id: int, payload: dict):
+    conn = get_db()
+    for col_sql in ["ALTER TABLE entries ADD COLUMN yacht_name TEXT DEFAULT ''", "ALTER TABLE entries ADD COLUMN fleet TEXT DEFAULT ''", "ALTER TABLE entries ADD COLUMN country TEXT DEFAULT 'RUS'", "ALTER TABLE entries ADD COLUMN birth_year TEXT DEFAULT ''", "ALTER TABLE entries ADD COLUMN rank_title TEXT DEFAULT 'б/р'", "ALTER TABLE entries ADD COLUMN role_title TEXT DEFAULT 'рулевой'", "ALTER TABLE entries ADD COLUMN coach_name TEXT DEFAULT ''", "ALTER TABLE entries ADD COLUMN handicap REAL DEFAULT 1.0"]:
+        try:
+            conn.execute(col_sql)
+        except Exception:
+            pass
+    conn.execute("INSERT INTO entries (regatta_id, class_id, sail_number, yacht_name, fleet, country, helm_name, birth_year, rank_title, role_title, city, coach_name, handicap) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (regatta_id, int(payload.get("class_id") or 1), str(payload.get("sail_number") or "").upper().strip(), str(payload.get("yacht_name") or ""), str(payload.get("fleet") or ""), str(payload.get("country") or "RUS").upper(), str(payload.get("helm_name") or ""), str(payload.get("birth_year") or ""), str(payload.get("rank_title") or "б/р"), str(payload.get("role_title") or "рулевой"), str(payload.get("city") or ""), str(payload.get("coach_name") or ""), float(payload.get("handicap") or 1.0)))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+@app.patch("/api/races/{race_id}/meta")
+async def api_patch_race_meta(race_id: int, payload: dict):
+    allowed = {"included", "name", "prep_flag", "weather_info", "comment_text", "race_status"}
+    updates = {k: v for k, v in payload.items() if k in allowed}
+    if updates:
+        conn = get_db()
+        conn.execute("UPDATE races SET " + ", ".join(f"{k} = ?" for k in updates) + " WHERE id = ?", tuple(list(updates.values()) + [race_id]))
+        conn.commit()
+        conn.close()
+    return {"status": "ok"}
+
+@app.post("/api/regattas/{regatta_id}/distribute_fleets")
+async def api_distribute_fleets(regatta_id: int, payload: dict):
+    num_fleets = int(payload.get("num_fleets") or 2)
+    conn = get_db()
+    entries = [dict(r) for r in conn.execute("SELECT * FROM entries WHERE regatta_id = ? ORDER BY id ASC", (regatta_id,)).fetchall()]
+    updated = distribute_fleets_snake(entries, num_fleets)
+    for item in updated:
+        conn.execute("UPDATE entries SET fleet = ? WHERE id = ?", (item.get("fleet") or "Общий", item["id"]))
+    conn.commit()
+    conn.close()
+    return {"status": "ok", "count": len(updated)}
+
+@app.get("/api/regattas/{regatta_id}/swap_table")
+async def api_swap_table(regatta_id: int, num_races: int = Query(6)):
+    conn = get_db()
+    cnt = conn.execute("SELECT COUNT(*) as c FROM entries WHERE regatta_id = ?", (regatta_id,)).fetchone()["c"]
+    conn.close()
+    return {"swaps": generate_crew_swap_table(cnt, num_races)}
+
+@app.get("/api/analytics/live/{client_id}")
+async def api_analytics_live(client_id: str, trim_start: int = Query(0), trim_end: int = Query(100)):
+    conn = get_db()
+    st = conn.execute("SELECT wind_dir_deg FROM regatta_state WHERE id = 1").fetchone()
+    boat = conn.execute("SELECT boat_class, sail_number, helm_name FROM live_telemetry WHERE client_id = ?", (client_id,)).fetchone()
+    rows = conn.execute("SELECT lat, lon, sog, ts FROM live_trail_history WHERE client_id = ? ORDER BY id ASC", (client_id,)).fetchall()
+    conn.close()
+    pts = [{"lat": r["lat"], "lon": r["lon"], "sog": r["sog"], "ts": r["ts"]} for r in rows]
+    res = analyze_track_session(pts, boat["boat_class"] if boat else "Оптимист", float(st["wind_dir_deg"] if st else 0.0), trim_start, trim_end)
+    res["sail_number"] = boat["sail_number"] if boat else client_id
+    res["helm_name"] = boat["helm_name"] if boat else ""
+    return res
+
+@app.post("/api/analytics/track/{filename}")
+async def api_analytics_file(filename: str, payload: dict):
+    import os
+    path = os.path.join(TRACKS_DIR, os.path.basename(filename))
+    if not os.path.exists(path): raise HTTPException(status_code=404, detail="Track not found")
+    with open(path, "r", encoding="utf-8") as tf: pts = json.load(tf)
+    conn = get_db()
+    st = conn.execute("SELECT wind_dir_deg FROM regatta_state WHERE id = 1").fetchone()
+    conn.close()
+    return analyze_track_session(pts, str(payload.get("boat_class") or "Оптимист"), float(payload.get("wind_dir") if payload.get("wind_dir") is not None else (st["wind_dir_deg"] if st else 0.0)), int(payload.get("trim_start") or 0), int(payload.get("trim_end") or 100))
 
 if __name__ == "__main__":
     import uvicorn

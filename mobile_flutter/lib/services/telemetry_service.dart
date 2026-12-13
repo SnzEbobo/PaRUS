@@ -242,6 +242,27 @@ class TelemetryService extends ChangeNotifier {
       serverHost = customHost.trim();
     }
     try {
+      final v5Res = await http
+          .post(buildHttpUri('/api/v5/auth/verify_pin'),
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({'pin': pin.trim()}))
+          .timeout(const Duration(seconds: 6));
+      if (v5Res.statusCode == 200) {
+        final v5 = jsonDecode(v5Res.body);
+        activePin = pin.trim();
+        role = (v5['role'] ?? 'racer').toString();
+        final usr = v5['user'] as Map<String, dynamic>?;
+        if (usr != null && (usr['full_name'] ?? '').toString().isNotEmpty) {
+          helmName = usr['full_name'].toString();
+        }
+        final areg = v5['active_regatta'] as Map<String, dynamic>?;
+        if (areg != null && (areg['name'] ?? '').toString().isNotEmpty) {
+          regattaName = areg['name'].toString();
+        }
+        regattaLocked = (role == 'racer');
+        notifyListeners();
+        return true;
+      }
       final uri = buildHttpUri('/api/auth/pin');
       final res = await http
           .post(uri, headers: {'Content-Type': 'application/json'}, body: jsonEncode({'pin': pin.trim()}))
