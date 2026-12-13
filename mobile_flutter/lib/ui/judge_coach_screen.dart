@@ -510,7 +510,7 @@ children: [
 Expanded(
 child: ElevatedButton(
 style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700),
-onPressed: () async { final sail = _sailCtrl.text.trim().toUpperCase(); await s.sendJudgeLog({'sail_number': sail, 'measured_ok': true, 'notes': _noteCtrl.text}); try { await http.post(s.buildHttpUri('/api/v5/measurer/sync_entry/1'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'sail_number': sail, 'status': 'PASSED', 'notes': _noteCtrl.text})); } catch (_) {} },
+onPressed: () async { final sail = _sailCtrl.text.trim().toUpperCase(); await s.sendJudgeLog({'sail_number': sail, 'measured_ok': true, 'notes': _noteCtrl.text}); try { await http.post(s.buildHttpUri('/api/v5/measurer/save/1'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'sail_number': sail, 'stage_type': 'Контроль на воде/пирсе', 'measurer_name': s.helmName, 'status': 'PASSED', 'notes': _noteCtrl.text})); } catch (_) {} },
 child: const Text('Обмер пройден (ОК)'),
 ),
 ),

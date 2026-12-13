@@ -1,7 +1,7 @@
 <!-- Aider Studio repo map — auto-generated. Do not edit by hand. -->
 # Repository Map
 
-_151 files indexed · 0 summarized. Summaries, outlines (with line numbers) and metadata only — NOT file contents. To work on a file's actual code, `/read` or `/add` it by the path shown._
+_153 files indexed · 0 summarized. Summaries, outlines (with line numbers) and metadata only — NOT file contents. To work on a file's actual code, `/read` or `/add` it by the path shown._
 
 ## .github/workflows/build.yml
 - name: Build PaRUS APK
@@ -503,7 +503,7 @@ _151 files indexed · 0 summarized. Summaries, outlines (with line numbers) and 
 - def enqueue_sync(conn: sqlite3.Connection, table_name: str, record_uuid: str, op: str, payload: dict) -> None:  ·L100
 - def _ensure_column(conn: sqlite3.Connection, table: str, col_def: str) -> None:  ·L107
 - def init_db() -> None:  ·L114
-- def get_boat_classes() -> dict:  ·L346
+- def get_boat_classes() -> dict:  ·L350
 
 ## server_backend/fix_step1.py
 - def now_ms() -> int:  ·L35
@@ -542,7 +542,7 @@ _151 files indexed · 0 summarized. Summaries, outlines (with line numbers) and 
 - SQLite format 3   @    M�   &                                                         M� …
 
 ## server_backend/repair.py
-- import shutil, subprocess
+- import py_compile, shutil, subprocess
 
 ## server_backend/scoring_engine.py
 - def round_half_up_tenth(val: float) -> float: return math.floor(val * 10.0 + 0.5) / 10.0  ·L5
@@ -613,6 +613,18 @@ _151 files indexed · 0 summarized. Summaries, outlines (with line numbers) and 
 ## server_backend/update_ui.py
 - import os
 
+## server_backend/v5_measurer.js
+- const CLASS_MEAS_SPECS = {  ·L1
+- function updateMeasSpecBanner() {  ·L15
+- const cls = (document.getElementById("ms-cls") && document.getElementById("ms-cls").value) || "Оптимист";  ·L16
+- const wt = Number((document.getElementById("ms-wt") && document.getElementById("ms-wt").value) || 0);  ·L17
+- const sp = CLASS_MEAS_SPECS[cls] || CLASS_MEAS_SPECS["Оптимист"];  ·L18
+- const box = document.getElementById("ms-spec-banner");  ·L19
+- const over = wt > sp.cloth_kg;  ·L21
+- function onMeasSailInput() {  ·L25
+- const sail = (document.getElementById("ms-sail") && document.getElementById("ms-sail").value.trim().toUpperCase()) || "";  ·L26
+- const found = (window._measEntries || new Array()).find(e => (e.sail_number || "").toUpperCase() === sail);  ·L27
+
 ## server_backend/v5_office_api.py
 - def _calc_age(birth_str: str) -> str:  ·L8
 - async def v5_verify_pin(payload: dict):  ·L20
@@ -624,6 +636,18 @@ _151 files indexed · 0 summarized. Summaries, outlines (with line numbers) and 
 - async def v5_regen_regatta_pins(regatta_id: int):  ·L134
 - async def v5_get_notices(regatta_id: int):  ·L143
 - async def v5_add_notice(regatta_id: int, payload: dict):  ·L150
+
+## server_backend/v5_secretary_vfps.js
+- const _origLoadOfficeInto = loadOfficeDataInto;  ·L2
+- const box = document.getElementById(targetId);  ·L4
+- const full = await apiJson("/api/regattas/" + activeRegattaId + "/full");  ·L6
+- const reg = full.regatta || {}, classes = full.classes || new Array(), entries = full.entries || new Array(), races = full.races || new Array();  ·L7
+- const clsOpts = classes.map(c => "<option value='" + c.id + "' " + (c.id === activeVfpsClassId ? "selected" : "") + ">" + c.name + "</option>").join("");  ·L10
+- const navHtml = "<div class='row-inline' style='margin-bottom:10px;flex-wrap:wrap;gap:6px;background:#090d16;padding:6px;border-radius:8px;'>" +  ·L11
+- const cn = document.getElementById("sc-new-cls").value.trim();  ·L29
+- const cEnts = entries.filter(e => Number(e.class_id) === Number(activeVfpsClassId));  ·L35
+- const rows = cEnts.map((e, i) => "<tr><td>" + (i + 1) + "</td><td><b>" + e.sail_number + "</b></td><td><b>" + e.helm_name + "</b></td><td>" + (e.birth_date || e.birth_year || "-") + "</td><td>" + (e.rank_title || "б/р") + "</td><td>" + (e.coach_name || "-") + "<br><span class='hint-lbl'>" + (e.club_name || "") + "</span></td><td>" + (e.region_rf || e.city || "-") + "</td><td>" + (e.fleet || "Общий") + "</td><td>" + (e.measured_ok ? "<span style='color:#4ade80;'>✔ МК</span>" : "<span style='color:#f87171;'>✖ МК</span>") + "</td><td><button class='btn btn-danger btn-xs' onclick=\"apiJson('/api/entries/" + e.id + "',{method:'DELETE'}).then(()=>loadOfficeDataInto('" + targetId + "'))\">✕</button></td></tr>").join("");  ·L36
+- const s = document.getElementById("se-sail").value.trim().toUpperCase(), fn = document.getElementById("se-name").value.trim();  ·L49
 
 ## server_backend/v5_su_panel.js
 - async function runStartProc(sec) {  ·L1

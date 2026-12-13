@@ -336,8 +336,12 @@ def init_db() -> None:
         c.executemany("INSERT INTO system_settings VALUES (?, ?, ?, ?)", s_defs)
     c.execute("CREATE TABLE IF NOT EXISTS admin_todo (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, status TEXT DEFAULT 'OPEN', created_at TEXT DEFAULT '')")
     if not c.execute("SELECT id FROM admin_todo LIMIT 1").fetchone():
-                c.execute("INSERT INTO admin_todo (text, status, created_at) VALUES ('Аппаратный PiP-поток видеоповерхности для окна Слесарка-ЭФИР', 'OPEN', '2026-12-13')")
+        c.execute("INSERT INTO admin_todo (text, status, created_at) VALUES ('Аппаратный PiP-поток видеоповерхности для окна Слесарка-ЭФИР', 'OPEN', '2026-12-13')")
     c.execute("CREATE TABLE IF NOT EXISTS signal_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, regatta_id INTEGER NOT NULL, race_num INTEGER DEFAULT 1, flag_code TEXT NOT NULL, sound_info TEXT DEFAULT '', wind_info TEXT DEFAULT '', coords TEXT DEFAULT '', created_at TEXT DEFAULT '')")
+    _ensure_column(conn, "measurements", "stage_type TEXT DEFAULT 'Первичный (берег)'")
+    _ensure_column(conn, "measurements", "rig_ok INTEGER DEFAULT 1")
+    _ensure_column(conn, "measurements", "electronics_ok INTEGER DEFAULT 1")
+    c.execute("CREATE TABLE IF NOT EXISTS equipment_replacements (id INTEGER PRIMARY KEY AUTOINCREMENT, regatta_id INTEGER NOT NULL, sail_number TEXT NOT NULL, boat_class TEXT DEFAULT '', item_type TEXT DEFAULT 'Грот', reason_text TEXT DEFAULT '', new_stamp TEXT DEFAULT '', status TEXT DEFAULT 'PENDING', created_at TEXT DEFAULT '')")
     conn.commit()
     get_or_rotate_daily_pins(conn, force_new=False)
     conn.close()

@@ -970,3 +970,9 @@ async function runSmartJudgeWatchdog() {
 setInterval(runSmartJudgeWatchdog, 3000);
 
 (function(){ const s = document.createElement("script"); s.src = "/v5_su_panel.js?v=5"; document.body.appendChild(s); })();
+
+(function(){ const s = document.createElement("script"); s.src = "/v5_measurer.js?v=5"; document.body.appendChild(s); })();
+
+(function(){ const s = document.createElement("script"); s.src = "/v5_secretary_vfps.js?v=5"; document.body.appendChild(s); })();
+
+(function(){ const s = document.createElement("script"); s.src = "/v5_broadcast_fx.js?v=5"; document.body.appendChild(s); })();

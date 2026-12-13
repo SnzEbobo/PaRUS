@@ -337,6 +337,20 @@ class _RacerScreenState extends State<RacerScreen> {
                           } catch (_) {}
                           if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('GPS-метка ПРОТЕСТА отправлена в Протестовый комитет!')));
                         },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade800, padding: const EdgeInsets.symmetric(vertical: 14)),
+                        icon: const Icon(Icons.build),
+                        label: const Text('ЗАМЕНА МК'),
+                        onPressed: () async {
+                          try {
+                            await http.post(s.buildHttpUri('/api/v5/measurer/replacements/1'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'sail_number': s.sailNumber, 'boat_class': s.boatClass, 'item_type': 'Грот / Рангоут', 'reason_text': 'Запрос с воды (Пр. 78)'}));
+                          } catch (_) {}
+                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Заявка на замену оборудования отправлена Мерителю!')));
+                        },
                         icon: const Icon(Icons.flag),
                         label: const Text('ПРОТЕСТ', style: TextStyle(fontWeight: FontWeight.bold)),
                       ),

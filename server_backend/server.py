@@ -283,6 +283,18 @@ async def serve_css():
 async def serve_coach_js():
     return FileResponse(os.path.join(BASE_DIR, "coach_analytics.js"))
 
+@app.get("/v5_broadcast_fx.js")
+async def serve_v5_fx():
+    return FileResponse(os.path.join(BASE_DIR, "v5_broadcast_fx.js"))
+
+@app.get("/v5_secretary_vfps.js")
+async def serve_v5_sec():
+    return FileResponse(os.path.join(BASE_DIR, "v5_secretary_vfps.js"))
+
+@app.get("/v5_measurer.js")
+async def serve_v5_meas():
+    return FileResponse(os.path.join(BASE_DIR, "v5_measurer.js"))
+
 @app.get("/v5_su_panel.js")
 async def serve_v5_su():
     return FileResponse(os.path.join(BASE_DIR, "v5_su_panel.js"))

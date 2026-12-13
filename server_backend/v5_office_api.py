@@ -338,3 +338,79 @@ async def v5_set_shore_state(regatta_id: int, payload: dict):
     else: conn.execute("UPDATE entries SET shore_state = ? WHERE regatta_id = ?", (st, regatta_id))
     conn.commit(); conn.close()
     return {"status": "ok"}
+
+@router.get("/measurer/full/{regatta_id}")
+async def v5_measurer_full(regatta_id: int):
+    conn = get_db()
+    meas = [dict(r) for r in conn.execute("SELECT * FROM measurements WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
+    reps = [dict(r) for r in conn.execute("SELECT * FROM equipment_replacements WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
+    ents = [dict(r) for r in conn.execute("SELECT e.sail_number, e.helm_name, c.name as boat_class FROM entries e LEFT JOIN regatta_classes c ON e.class_id = c.id WHERE e.regatta_id = ?", (regatta_id,)).fetchall()]
+    conn.close()
+    return {"measurements": meas, "replacements": reps, "entries": ents}
+@router.post("/measurer/save/{regatta_id}")
+async def v5_measurer_save(regatta_id: int, payload: dict):
+    sail = str(payload.get("sail_number") or "").strip().upper()
+    st = str(payload.get("status") or "PASSED")
+    notes = str(payload.get("notes") or "")
+    conn = get_db()
+    conn.execute("INSERT INTO measurements (sync_uuid, updated_at_ms, regatta_id, sail_number, boat_class, cert_number, measurer_name, measurer_stamp, stage_type, hull_ok, rig_ok, sails_ok, safety_ok, electronics_ok, clothing_weight_kg, status, notes, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (new_uuid(), now_ms(), regatta_id, sail, str(payload.get("boat_class") or "Оптимист"), str(payload.get("cert_number") or ""), str(payload.get("measurer_name") or "Меритель ВФПС"), str(payload.get("measurer_stamp") or ""), str(payload.get("stage_type") or "Первичный (берег)"), int(bool(payload.get("hull_ok", 1))), int(bool(payload.get("rig_ok", 1))), int(bool(payload.get("sails_ok", 1))), int(bool(payload.get("safety_ok", 1))), int(bool(payload.get("electronics_ok", 1))), float(payload.get("clothing_weight_kg") or 0.0), st, notes, time.time()))
+    conn.execute("UPDATE entries SET measured_ok = ?, measurement_notes = ? WHERE regatta_id = ? AND UPPER(sail_number) = ?", (1 if st == "PASSED" else 0, notes, regatta_id, sail))
+    if st == "FAILED":
+        conn.execute("INSERT INTO protest_forms (sync_uuid, updated_at_ms, regatta_id, race_name, case_type, protestor_sail, protestee_sail, hail_info, rule_cited, incident_desc, decision, submitted_at, created_at) VALUES (?, ?, ?, 'Контрольный обмер', 'Протест ПК / МК', 'МЕРИТЕЛЬ', ?, 'Не требовалось', ?, ?, 'На рассмотрении ПК', ?, ?)", (new_uuid(), now_ms(), regatta_id, sail, f"Пр. 78 ({payload.get('boat_class','')})", notes, datetime.now().strftime("%d.%m %H:%M"), time.time()))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.post("/measurer/replacements/{regatta_id}")
+async def v5_add_replacement(regatta_id: int, payload: dict):
+    conn = get_db()
+    conn.execute("INSERT INTO equipment_replacements (regatta_id, sail_number, boat_class, item_type, reason_text, status, created_at) VALUES (?, ?, ?, ?, ?, 'PENDING', ?)", (regatta_id, str(payload.get("sail_number") or "").strip().upper(), str(payload.get("boat_class") or ""), str(payload.get("item_type") or "Грот"), str(payload.get("reason_text") or ""), datetime.now().strftime("%d.%m %H:%M")))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.patch("/measurer/replacements/{rep_id}")
+async def v5_decide_replacement(rep_id: int, payload: dict):
+    st = str(payload.get("status") or "APPROVED")
+    stamp = str(payload.get("new_stamp") or "").strip()
+    conn = get_db()
+    row = conn.execute("SELECT * FROM equipment_replacements WHERE id = ?", (rep_id,)).fetchone()
+    if row:
+        conn.execute("UPDATE equipment_replacements SET status = ?, new_stamp = ? WHERE id = ?", (st, stamp, rep_id))
+        if st == "APPROVED": conn.execute("INSERT INTO official_notices (regatta_id, title, body_text, author_role, created_at) VALUES (?, ?, ?, 'Мерительный комитет', ?)", (row["regatta_id"], "Разрешение на замену оборудования (Меритель)", f"Парус {row['sail_number']}: разрешена замена ({row['item_type']}), новый штамп №{stamp}", datetime.now().strftime("%d.%m %H:%M")))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+
+@router.patch("/secretary/regatta/{regatta_id}")
+async def v5_sec_patch_regatta(regatta_id: int, payload: dict):
+    allowed = {"name", "ekp_number", "place", "dates", "chief_judge_name", "chief_secretary_name", "discard_after_1", "discard_after_2"}
+    upd = {k: v for k, v in payload.items() if k in allowed}
+    if upd:
+        conn = get_db()
+        conn.execute("UPDATE regattas SET " + ", ".join(f"{k}=?" for k in upd) + " WHERE id=?", tuple(list(upd.values()) + [regatta_id]))
+        conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.post("/secretary/entries/{regatta_id}")
+async def v5_sec_add_entry(regatta_id: int, payload: dict):
+    conn = get_db()
+    conn.execute("INSERT INTO entries (sync_uuid, updated_at_ms, regatta_id, class_id, sail_number, helm_name, birth_date, helm_gender, rank_title, vfps_id, coach_name, club_name, region_rf, city, fleet, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'APPROVED')", (new_uuid(), now_ms(), regatta_id, int(payload.get("class_id") or 1), str(payload.get("sail_number") or "").strip().upper(), str(payload.get("helm_name") or "").strip(), str(payload.get("birth_date") or "").strip(), str(payload.get("helm_gender") or "М"), str(payload.get("rank_title") or "б/р"), str(payload.get("vfps_id") or ""), str(payload.get("coach_name") or "").strip(), str(payload.get("club_name") or "").strip(), str(payload.get("region_rf") or "").strip(), str(payload.get("region_rf") or "").strip(), str(payload.get("fleet") or "Общий")))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.patch("/secretary/races/{race_id}/medal")
+async def v5_sec_toggle_medal(race_id: int, payload: dict):
+    conn = get_db()
+    conn.execute("UPDATE races SET is_medal_race = ? WHERE id = ?", (int(bool(payload.get("is_medal_race"))), race_id))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.get("/secretary/team_standings/{regatta_id}/{class_id}")
+async def v5_sec_team_standings(regatta_id: int, class_id: int):
+    from scoring_engine import calculate_class_standings
+    data = calculate_class_standings(regatta_id, class_id)
+    teams = {}
+    for r in data.get("standings") or []:
+        tname = (r.get("region_rf") or r.get("club_name") or "Личный зачёт").strip() or "Личный зачёт"
+        teams.setdefault(tname, []).append(r)
+    board = []
+    for tname, members in teams.items():
+        top2 = members[:2]
+        pts = round(sum(m["net_points"] for m in top2), 2)
+        board.append({"team": tname, "count": len(members), "best_sails": ", ".join(f"{m['sail_number']} ({m['place']}м)" for m in top2), "points": pts})
+    board.sort(key=lambda x: (-x["count"] if x["count"] < 2 else 0, x["points"]))
+    for i, b in enumerate(board, 1): b["place"] = i
+    return {"teams": board}

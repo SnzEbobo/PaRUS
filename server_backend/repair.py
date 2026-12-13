@@ -1,88 +1,63 @@
-﻿import shutil, subprocess
-
-su_part2 = r'''
-const _origRenderChiefJudge = renderChiefJudgeTab;
-renderChiefJudgeTab = async function (box) {
-    await _origRenderChiefJudge(box);
-    const sigRes = await apiJson("/api/v5/gk/signals/" + activeRegattaId).catch(() => ({ signals: new Array() }));
-    window._gkSignals = sigRes.signals || new Array();
-    const sRows = window._gkSignals.map(s => "<tr><td><b>" + s.created_at + "</b></td><td>Гонка " + s.race_num + "</td><td><b style='color:#fde047;'>" + s.flag_code + "</b></td><td>" + s.sound_info + "</td><td>" + (s.wind_info || "-") + "</td></tr>").join("");
-    const sec = document.createElement("div");
-    sec.className = "panel-section";
-    sec.style.marginTop = "12px";
-    sec.innerHTML = "<div class='section-header'><h3>🚩 Журнал сигналов и погоды Гоночного комитета (Бланк ВФПС)</h3><div class='row-inline'>" +
-        "<button class='btn btn-warning btn-xs' onclick=\"logAndSendSignal('AP','2 звука · Откладывание старта','').then(()=>renderChiefJudgeTab(document.getElementById('v5-judge-subbody')))\">+ Флаг AP</button>" +
-        "<button class='btn btn-danger btn-xs' onclick=\"logAndSendSignal('N','3 звука · Прекращение гонки','').then(()=>renderChiefJudgeTab(document.getElementById('v5-judge-subbody')))\">+ Флаг N</button>" +
-        "<button class='btn btn-primary btn-xs' onclick=\"logAndSendSignal('S','2 звука · Сокращение дистанции','').then(()=>renderChiefJudgeTab(document.getElementById('v5-judge-subbody')))\">+ Флаг S</button>" +
-        "<button class='btn btn-secondary btn-xs' onclick='printGkSignalLog()'>🖨 Печать журнала ГК</button></div></div>" +
-        "<div style='max-height:170px;overflow-y:auto;'><table class='sr-table'><thead><tr><th>Время</th><th>Гонка</th><th>Флаг / Сигнал</th><th>Звук / Событие</th><th>Ветер</th></tr></thead><tbody>" +
-        (sRows || "<tr><td colspan='5' class='hint-lbl'>Сигналов пока не зафиксировано.</td></tr>") + "</tbody></table></div>";
-    box.appendChild(sec);
-};
-
-function printGkSignalLog() {
-    const list = window._gkSignals || new Array();
-    const w = window.open("", "_blank", "width=800,height=650");
-    const doc = w.document;
-    doc.body.style.cssText = "font-family:Times New Roman,serif;padding:28px;color:#000;";
-    const h = doc.createElement("h3");
-    h.textContent = "ЖУРНАЛ СИГНАЛОВ И ПОГОДЫ ГОНОЧНОГО КОМИТЕТА (Регата #" + activeRegattaId + ")";
-    h.style.cssText = "text-align:center;border-bottom:2px solid #000;padding-bottom:6px;";
-    doc.body.appendChild(h);
-    list.forEach(s => {
-        const p = doc.createElement("p");
-        p.textContent = s.created_at + " | Гонка " + s.race_num + " | Флаг: " + s.flag_code + " | " + s.sound_info + " | Ветер: " + (s.wind_info || "-");
-        p.style.borderBottom = "1px solid #ccc";
-        doc.body.appendChild(p);
+﻿import py_compile, shutil, subprocess
+fx_js = r'''let v5BroadcastPreset = "STANDARD";
+const flagOverlayLayer = L.layerGroup().addTo(map);
+function setV5BroadcastPreset(mode) {
+    v5BroadcastPreset = mode;
+    ["MIN", "STANDARD", "TACTIC"].forEach(k => {
+        const b = document.getElementById("v5-pr-" + k);
+        if (b) b.style.background = (k === mode) ? "#0284c7" : "#1e293b";
     });
-    const sign = doc.createElement("p");
-    sign.textContent = "Председатель Гоночного комитета ______________________";
-    sign.style.marginTop = "30px";
-    doc.body.appendChild(sign);
-    w.print();
+    renderBroadcastFlagpoles();
 }
-
-const _prevRenderSpec2 = renderSpecialistJudgeTab;
-renderSpecialistJudgeTab = async function (box, roleKey) {
-    await _prevRenderSpec2(box, roleKey);
-    if (roleKey === "measurer") {
-        const addBtn = document.getElementById("ms-add-btn"), failBtn = document.getElementById("ms-fail-btn");
-        const hookSync = function (origFn, st) {
-            return async function () {
-                const sail = (document.getElementById("ms-sail") && document.getElementById("ms-sail").value.trim().toUpperCase()) || "";
-                if (sail) await apiJson("/api/v5/measurer/sync_entry/" + activeRegattaId, { method: "POST", body: JSON.stringify({ sail_number: sail, status: st, notes: st === "PASSED" ? "Обмер МК пройден" : "Нарушение обмера Пр.78" }) });
-                if (origFn) await origFn();
-            };
-        };
-        if (addBtn) addBtn.onclick = hookSync(addBtn.onclick, "PASSED");
-        if (failBtn) failBtn.onclick = hookSync(failBtn.onclick, "FAILED");
-    } else if (roleKey === "organizer") {
-        const shData = await apiJson("/api/v5/shore/board/" + activeRegattaId).catch(() => ({ entries: new Array() }));
-        const ents = shData.entries || new Array();
-        const onW = ents.filter(e => e.shore_state === "ON_WATER").length;
-        const eRows = ents.map(e => {
-            const isW = e.shore_state === "ON_WATER";
-            return "<tr><td><b>" + e.sail_number + "</b></td><td>" + e.helm_name + "</td><td>" + (e.measured_ok ? "<span style='color:#4ade80;'>✔ МК</span>" : "<span style='color:#f87171;'>✖ МК</span>") + "</td><td><button class='btn btn-xs " + (isW ? "btn-warning" : "btn-success") + "' onclick=\"toggleEntryShoreState(" + e.id + ",'" + (isW ? "ASHORE" : "ON_WATER") + "')\">" + (isW ? "⛵ На воде" : "🏖 На берегу") + "</button></td></tr>";
-        }).join("");
-        const shSec = document.createElement("div");
-        shSec.className = "panel-section";
-        shSec.style.marginTop = "12px";
-        shSec.innerHTML = "<div class='section-header'><h3>🏖 Электронная бирочная доска безопасности (На воде: " + onW + " / Всего: " + ents.length + ")</h3><button class='btn btn-success btn-xs' onclick=\"toggleEntryShoreState(0,'ASHORE')\">✔ Все вернулись на берег</button></div>" +
-            "<div style='max-height:190px;overflow-y:auto;'><table class='sr-table'><thead><tr><th>Парус №</th><th>Рулевой</th><th>Обмер МК</th><th>Статус бирки</th></tr></thead><tbody>" +
-            (eRows || "<tr><td colspan='4' class='hint-lbl'>Участники ещё не заявлены в регату.</td></tr>") + "</tbody></table></div>";
-        box.appendChild(shSec);
-    }
-};
-
-async function toggleEntryShoreState(eid, newState) {
-    await apiJson("/api/v5/shore/state/" + activeRegattaId, { method: "POST", body: JSON.stringify({ entry_id: eid, shore_state: newState }) });
-    const sub = document.getElementById("v5-judge-subbody");
-    if (sub) renderSpecialistJudgeTab(sub, "organizer");
+function mountBroadcastPresetBar() {
+    if (document.getElementById("v5-preset-bar")) return;
+    const bar = document.createElement("div");
+    bar.id = "v5-preset-bar";
+    bar.style.cssText = "position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:1150;display:flex;gap:4px;background:rgba(9,13,22,0.92);padding:4px 8px;border-radius:8px;border:1px solid #334155;";
+    bar.innerHTML = "<span style='font-size:11px;color:#94a3b8;align-self:center;margin-right:4px;'>ТВ-Эфир:</span>" +
+        "<button id='v5-pr-MIN' class='btn btn-xs' style='background:#1e293b;' onclick=\"setV5BroadcastPreset('MIN')\">Минимум</button>" +
+        "<button id='v5-pr-STANDARD' class='btn btn-xs' style='background:#0284c7;' onclick=\"setV5BroadcastPreset('STANDARD')\">Стандарт (Флагштоки)</button>" +
+        "<button id='v5-pr-TACTIC' class='btn btn-xs' style='background:#1e293b;' onclick=\"setV5BroadcastPreset('TACTIC')\">Тактика (VMG/Крен)</button>";
+    document.body.appendChild(bar);
 }
+function renderBroadcastFlagpoles() {
+    flagOverlayLayer.clearLayers();
+    if (!lastState || !lastState.boats || v5BroadcastPreset === "MIN") return;
+    const ranked = rankFleet(Object.values(lastState.boats));
+    const leader = ranked[0];
+    ranked.forEach((b, idx) => {
+        const t = b.telemetry || {};
+        if (!t.lat || !t.lon) return;
+        const kmh = ((t.sog || 0) * 1.852).toFixed(1);
+        const gapM = (leader && idx > 0 && leader.telemetry) ? Math.round(haversineM(t.lat, t.lon, leader.telemetry.lat, leader.telemetry.lon)) : 0;
+        const extra = v5BroadcastPreset === "TACTIC" ? (" · " + Math.round(t.cog || 0) + "° / крен " + Math.round(t.heel || 0) + "°") : (idx > 0 ? (" · -" + gapM + "м") : " · ЛИДЕР");
+        const html = "<div style='display:flex;flex-direction:column;align-items:center;pointer-events:none;transform:translateY(-28px);'>" +
+            "<div style='background:rgba(9,13,22,0.92);border:1px solid #38bdf8;color:#fff;padding:1px 5px;border-radius:4px;font-size:10px;font-weight:800;white-space:nowrap;'>#" + (idx + 1) + " " + b.sail_number + " · " + kmh + " км/ч" + extra + "</div>" +
+            "<div style='display:flex;align-items:flex-start;'><div style='width:2px;height:18px;background:#e2e8f0;'></div>" +
+            "<div style='width:14px;height:9px;border:1px solid #475569;background:linear-gradient(to bottom,#ffffff 33%,#0039a6 33%,#0039a6 66%,#d52b1e 66%);'></div></div></div>";
+        L.marker([t.lat, t.lon], { interactive: false, icon: L.divIcon({ className: "", html: html, iconSize: [0, 0] }) }).addTo(flagOverlayLayer);
+    });
+}
+setTimeout(function () {
+    mountBroadcastPresetBar();
+    setInterval(renderBroadcastFlagpoles, 750);
+}, 1000);
 '''
-
-with open("v5_su_panel.js", "a", encoding="utf-8") as f:
-    f.write(su_part2)
-
-subprocess.run([shutil.which("node"), "--check", "v5_su_panel.js"], check=True)
-print("[OK] Step 3: Full Judge Brigade Pipeline (GK Signal Log, Measurer Sync & Shore Board) verified!")
+with open("v5_broadcast_fx.js", "w", encoding="utf-8") as f:
+    f.write(fx_js)
+with open("server.py", "r", encoding="utf-8") as f:
+    srv = f.read()
+if '"/v5_broadcast_fx.js"' not in srv:
+    srv = srv.replace('@app.get("/v5_secretary_vfps.js")', '@app.get("/v5_broadcast_fx.js")\nasync def serve_v5_fx():\n    return FileResponse(os.path.join(BASE_DIR, "v5_broadcast_fx.js"))\n\n@app.get("/v5_secretary_vfps.js")', 1)
+    with open("server.py", "w", encoding="utf-8") as f:
+        f.write(srv)
+with open("v5_workspace.js", "r", encoding="utf-8") as f:
+    wjs = f.read()
+if "v5_broadcast_fx.js" not in wjs:
+    wjs += '\n(function(){ const s = document.createElement("script"); s.src = "/v5_broadcast_fx.js?v=5"; document.body.appendChild(s); })();\n'
+    with open("v5_workspace.js", "w", encoding="utf-8") as f:
+        f.write(wjs)
+py_compile.compile("server.py", doraise=True)
+subprocess.run([shutil.which("node"), "--check", "v5_broadcast_fx.js"], check=True)
+subprocess.run([shutil.which("node"), "--check", "v5_workspace.js"], check=True)
+print("[OK] Final FX Module (SailGP Flagpoles & Broadcast Presets) compiled cleanly!")
