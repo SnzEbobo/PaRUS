@@ -94,7 +94,7 @@ function switchV5MainSection(sec) {
         if (modal) modal.classList.add("hidden");
         switchTab("course");
     } else if (sec === "office") {
-        openV5OfficeModal("judge");
+        openV5OfficeAsPanel("judge");
     } else if (sec === "slesarka") {
         openV5SlesarkaModal();
     }
@@ -427,7 +427,7 @@ async function renderSpecialistJudgeTab(box, roleKey) {
             if (!resp && !inc) return alert("Укажите номера парусов!");
             await apiJson("/api/v5/pk/protests/" + activeRegattaId, { method: "POST", body: JSON.stringify({ race_name: rName, case_type: document.getElementById("pk-ctype").value, protestor_sail: inc, protestee_sail: resp, hail_info: document.getElementById("pk-hail").value, witnesses: document.getElementById("pk-wit").value, rule_cited: rule, incident_desc: document.getElementById("pk-desc").value, facts_found: document.getElementById("pk-facts").value, hearing_time: document.getElementById("pk-htime").value, decision: dec }) });
             if (dec !== "DISMISSED" && resp) {
-                await apiJson("/api/races/" + Number(ridStr) + "/protocols", { method: "POST", body: JSON.stringify({ protocol_type: "PROTEST", rows: new Array({ row_order: 1, sail_number: resp, penalty_code: dec, note: rule }) }) });
+                await apiJson("/api/v5/pk/apply_verdict/" + Number(ridStr), { method: "POST", body: JSON.stringify({ sail_number: resp, penalty_code: dec, note: rule }) });
             }
             renderSpecialistJudgeTab(box, "protest");
         };
@@ -976,3 +976,200 @@ setInterval(runSmartJudgeWatchdog, 3000);
 (function(){ const s = document.createElement("script"); s.src = "/v5_secretary_vfps.js?v=5"; document.body.appendChild(s); })();
 
 (function(){ const s = document.createElement("script"); s.src = "/v5_broadcast_fx.js?v=5"; document.body.appendChild(s); })();
+
+let topBarMounted = false;
+let serverStartTime = Date.now();
+function mountV5TopBarLive() {
+  if (topBarMounted) return; topBarMounted = true;
+  const tb = document.getElementById('v5-topbar'); if (!tb) return;
+  document.querySelectorAll('#v5-nav-efir, #v5-nav-regatta, #v5-nav-office, #v5-nav-slesarka').forEach(function(b) {
+    if (b && b.parentElement && b.parentElement.id !== 'v5-topbar') tb.insertBefore(b, tb.querySelector('#tb-regatta'));
+  });
+}
+function updateTopBarFromState() {
+  if (typeof lastState === 'undefined' || !lastState) return;
+  const st = lastState.race || lastState;
+  const regEl = document.getElementById('tb-regatta');
+  const raceEl = document.getElementById('tb-race');
+  const windEl = document.getElementById('tb-wind');
+  const timerEl = document.getElementById('tb-timer');
+  const flagEl = document.getElementById('tb-flag');
+  const critEl = document.getElementById('tb-crit');
+  const warnEl = document.getElementById('tb-warn-n');
+  const userEl = document.getElementById('tb-user');
+  if (regEl) regEl.textContent = (lastState.regatta && lastState.regatta.name) || 'Регата #1';
+  if (raceEl) raceEl.textContent = 'Гонка ' + ((st && st.race_number) || 1) + '/' + (lastState.races_count || '?');
+  if (windEl) windEl.textContent = Math.round(st.wind_dir_deg || 0) + '° ' + (st.wind_speed_kts || 0).toFixed(1) + ' уз';
+  if (timerEl) {
+    if (st.start_timestamp > 0 && st.race_status !== 'FINISHED') {
+      const rem = Math.max(0, st.start_timestamp - Date.now() / 1000);
+      const m = Math.floor(rem / 60); const s = Math.floor(rem % 60);
+      timerEl.textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+      timerEl.style.color = rem < 30 ? '#ef4444' : '#fde047';
+    } else { timerEl.textContent = '00:00'; timerEl.style.color = '#4ade80'; }
+  }
+  if (flagEl) {
+    const f = (st.prep_flag || 'P').toUpperCase();
+    const cols = {'P':'#22c55e','I':'#f59e0b','Z':'#ef4444','U':'#a855f7','BLACK':'#94a3b8'};
+    flagEl.textContent = f; flagEl.style.color = cols[f] || '#22c55e'; flagEl.style.borderColor = cols[f] || '#22c55e';
+  }
+  if (critEl && warnEl) {
+    let cc = 0, wc = 0;
+    Object.values(lastState.boats || {}).forEach(function(b) {
+      if (Math.abs(Number((b.telemetry && b.telemetry.heel) || 0)) >= 75) cc++;
+      if (b.boundary_violation) wc++;
+    });
+    critEl.textContent = cc; warnEl.textContent = wc;
+  }
+  if (userEl && typeof v5AuthSession !== 'undefined') {
+    userEl.textContent = (v5AuthSession.verified && v5AuthSession.user) ? ('👤 ' + v5AuthSession.user.pin_code + ' ' + v5AuthSession.user.full_name) : '👤 Войдите по PIN';
+  }
+  const fWs = document.getElementById('f-ws-n'); if (fWs) fWs.textContent = Object.keys(lastState.boats || {}).length;
+  const fPts = document.getElementById('f-pts-n'); if (fPts) fPts.textContent = lastState.total_trail_points || 0;
+}
+function updateFooterUptime() {
+  const el = document.getElementById('f-uptime'); if (!el) return;
+  const sec = Math.floor((Date.now() - serverStartTime) / 1000);
+  const h = Math.floor(sec / 3600); const m = Math.floor((sec % 3600) / 60); const s = sec % 60;
+  el.textContent = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+}
+setTimeout(function(){ mountV5TopBarLive(); setInterval(updateTopBarFromState, 1000); setInterval(updateFooterUptime, 1000); }, 800);
+function openV5OfficeAsPanel(zone) {
+  if (typeof activeOfficeZone !== 'undefined') activeOfficeZone = zone || activeOfficeZone;
+  const sbEl = document.querySelector('.sidebar'); if (!sbEl) return;
+  sbEl.style.width = '420px'; sbEl.style.minWidth = '420px';
+  if (!document.getElementById('v5-office-panel-hdr')) {
+    const p = document.createElement('div'); p.id = 'v5-office-panel';
+    p.style.cssText = 'width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;';
+    p.innerHTML = "<div id='v5-office-panel-hdr' style='padding:8px 12px;background:#111827;border-bottom:1px solid #1e293b;'></div><div id='v5-office-panel-tabs' style='padding:4px 8px;background:#090d16;border-bottom:1px solid #1e293b;'></div><div id='v5-office-panel-body' style='flex:1;overflow-y:auto;padding:8px;'></div>";
+    sbEl.appendChild(p);
+  }
+  const cj = (typeof v5AuthSession !== 'undefined' && v5AuthSession.verified && v5AuthSession.user) ? (' · ' + v5AuthSession.user.full_name) : '';
+  document.getElementById('v5-office-panel-hdr').innerHTML = '<b>🏛 ОФИС ' + cj + "</b> <button class='btn btn-danger btn-xs' style='float:right;' onclick='closeOfficePanel()'>✕</button>";
+  const zs = new Array({id:'judge',label:'⚖ Судейка'},{id:'coach',label:'🎓 Тренерская'},{id:'locker',label:'🏁 Раздевалка'},{id:'org',label:'🏢 Организаторская'});
+  const curZ = (typeof activeOfficeZone !== 'undefined') ? activeOfficeZone : 'judge';
+  document.getElementById('v5-office-panel-tabs').innerHTML = zs.map(function(z){ return "<button class='otab-btn " + (curZ === z.id ? 'active' : '') + "' onclick='openV5OfficeAsPanel(\"" + z.id + "\")'>" + z.label + '</button>'; }).join('');
+  const ob = document.getElementById('v5-office-panel-body');
+  if (curZ === 'judge' && typeof renderV5JudgeZoneIn === 'function') renderV5JudgeZoneIn(ob);
+  else if (curZ === 'coach' && typeof renderV5CoachZoneIn === 'function') renderV5CoachZoneIn(ob);
+  else if (curZ === 'locker' && typeof renderV5LockerZoneIn === 'function') renderV5LockerZoneIn(ob);
+  else if (typeof renderV5OrgZoneIn === 'function') renderV5OrgZoneIn(ob);
+}
+function closeOfficePanel() {
+  const sbEl = document.querySelector('.sidebar'); if (sbEl) { sbEl.style.width = ''; sbEl.style.minWidth = ''; }
+  const p = document.getElementById('v5-office-panel'); if (p) p.remove();
+  if (typeof switchTab === 'function') switchTab('live');
+}
+
+let ribbonCollapsed = true;
+function toggleRibbon() {
+  ribbonCollapsed = !ribbonCollapsed;
+  const rb = document.getElementById('v5-bottom-ribbon'); const btn = document.getElementById('rb-toggle');
+  const mA = document.querySelector('.map-container') || document.getElementById('map');
+  if (!rb || !btn) return;
+  if (ribbonCollapsed) { rb.classList.add('collapsed'); btn.textContent = '▼ Развернуть'; if (mA) { mA.classList.remove('main-area-with-ribbon'); mA.classList.add('main-area-ribbon-collapsed'); } }
+  else { rb.classList.remove('collapsed'); btn.textContent = '▲ Свернуть'; if (mA) { mA.classList.remove('main-area-ribbon-collapsed'); mA.classList.add('main-area-with-ribbon'); } }
+}
+function updateLeaderboardRibbon() {
+  const body = document.getElementById('rb-body'); const title = document.getElementById('rb-title');
+  if (!body || typeof lastState === 'undefined' || !lastState) return;
+  const raw = Object.values(lastState.boats || {});
+  const boats = (typeof rankFleet === 'function') ? rankFleet(raw) : raw;
+  if (ribbonCollapsed) {
+    const top3 = boats.slice(0, 3).map(function(b, i){ return '#' + (i + 1) + ' ' + b.sail_number + ' (' + ((b.telemetry && b.telemetry.sog) || 0).toFixed(1) + ' уз)'; }).join('  |  ');
+    if (title) title.textContent = 'Лидерборд: ' + (top3 || 'нет яхт на воде'); return;
+  }
+  if (title) title.textContent = 'Лидерборд (' + boats.length + ' яхт)';
+  if (!boats.length) { body.innerHTML = "<span style='color:#94a3b8;'>Нет яхт на воде</span>"; return; }
+  body.innerHTML = boats.slice(0, 12).map(function(b, i) {
+    const sog = ((b.telemetry && b.telemetry.sog) || 0).toFixed(1);
+    const heel = ((b.telemetry && b.telemetry.heel) || 0);
+    const hc = Math.abs(heel) >= 75 ? 'var(--color-capsize)' : (Math.abs(heel) >= 15 ? 'var(--color-alert-warn)' : 'var(--color-opt)');
+    return "<div style='display:flex;gap:8px;padding:2px 0;border-bottom:1px solid #1e293b;'>" +
+      "<span style='width:24px;font-weight:800;color:var(--color-gold);'>" + (i + 1) + '</span>' +
+      "<span style='width:65px;font-weight:700;'>" + b.sail_number + '</span>' +
+      "<span style='width:110px;'>" + (b.helm_name || '-') + '</span>' +
+      "<span style='width:55px;color:#4ade80;'>" + sog + ' уз</span>' +
+      "<span style='width:45px;color:" + hc + ";'>" + heel + '°</span></div>';
+  }).join('');
+}
+const PPG_TIPS = {'OCS':'OCS: Фальстарт (Пр. 30.1). Штраф N+1.','ZFP':'ZFP: 20% штраф по Пр. 30.2 (округление до 0.1).','UFD':'UFD: Дисквалификация по Пр. 30.3 (N+1).','BFD':'BFD: Чёрный флаг Пр. 30.4 (N+1, не выбрасывается).','NSC':'NSC: Нарушение дистанции Пр. 28 (N+1).','DNF':'DNF: Не финишировал (N+1).','DSQ':'DSQ: Дисквалификация (N+1).','DNE':'DNE: Неисключаемая дисквалификация Пр. 2/69.','RDG':'RDG: Исправление результата Пр. 61.4 / А9.','DPI':'DPI: Штраф по усмотрению ПК.','SCP':'SCP: Штрафные очки Пр. 44.3.','TLE':'TLE: Превышение контрольного времени.'};
+function bindTooltips() {
+  document.querySelectorAll('[data-ppg]').forEach(function(el) {
+    const code = el.getAttribute('data-ppg'); const tip = PPG_TIPS[code]; if (!tip) return;
+    el.addEventListener('mouseenter', function(e) {
+      let tt = document.getElementById('v5-tip-' + code);
+      if (!tt) { tt = document.createElement('div'); tt.id = 'v5-tip-' + code; tt.className = 'v5-tooltip'; tt.innerHTML = "<div class='tt-title'>" + code + "</div><div class='tt-body'>" + tip + '</div>'; document.body.appendChild(tt); }
+      tt.style.display = 'block'; tt.style.left = (e.pageX + 12) + 'px'; tt.style.top = (e.pageY - 10) + 'px';
+    });
+    el.addEventListener('mouseleave', function() { const tt = document.getElementById('v5-tip-' + code); if (tt) tt.style.display = 'none'; });
+  });
+}
+function showFirstRunScreen() {
+  if (localStorage.getItem('parus_firstrun_done') || document.getElementById('firstrun-overlay')) return;
+  const fr = document.createElement('div'); fr.id = 'firstrun-overlay';
+  fr.style.cssText = 'position:fixed;inset:0;background:rgba(9,13,22,0.96);z-index:5000;display:flex;align-items:center;justify-content:center;';
+  fr.innerHTML = "<div style='background:#111827;border:2px solid #38bdf8;border-radius:16px;padding:28px 36px;max-width:500px;color:#e2e8f0;text-align:center;'><h2 style='margin:0 0 8px;font-size:22px;color:#fde047;'>🎯 PaRUS v5.0</h2><p style='margin:0 0 18px;font-size:13px;color:#94a3b8;'>Судейский терминал, телеметрия и документооборот ВФПС</p><div style='text-align:left;font-size:13px;line-height:1.9;'><div style='padding:10px;background:#090d16;border:1px solid #1e293b;border-radius:8px;margin-bottom:8px;cursor:pointer;' onclick='firstrunAction(\"judge\")'>👑 <b>Создать регату (Главный судья)</b><br><span style='color:#94a3b8;font-size:11px;'>Введите PIN 0001 для управления регатой</span></div><div style='padding:10px;background:#090d16;border:1px solid #1e293b;border-radius:8px;margin-bottom:8px;cursor:pointer;' onclick='firstrunAction(\"coach\")'>🎓 <b>Войти как тренер</b><br><span style='color:#94a3b8;font-size:11px;'>PIN 0002 для тренировки и дебрифинга</span></div><div style='padding:10px;background:#090d16;border:1px solid #1e293b;border-radius:8px;margin-bottom:8px;cursor:pointer;' onclick='firstrunAction(\"efir\")'>📡 <b>Открыть Эфир (без PIN)</b><br><span style='color:#94a3b8;font-size:11px;'>Карта, яхты, ветер в реальном времени</span></div></div><button style='margin-top:10px;padding:8px 20px;background:#1e293b;border:1px solid #475569;color:#cbd5e1;border-radius:6px;cursor:pointer;' onclick='closeFirstRun()'>Закрыть и перейти к карте</button></div>";
+  document.body.appendChild(fr);
+}
+function firstrunAction(act) { closeFirstRun(); if (act === 'judge') { if (typeof switchV5MainSection === 'function') switchV5MainSection('office'); openV5OfficeAsPanel('judge'); } else if (act === 'coach') { if (typeof switchV5MainSection === 'function') switchV5MainSection('office'); openV5OfficeAsPanel('coach'); } else if (act === 'efir' && typeof switchV5MainSection === 'function') switchV5MainSection('efir'); }
+function closeFirstRun() { localStorage.setItem('parus_firstrun_done', '1'); const fr = document.getElementById('firstrun-overlay'); if (fr) fr.remove(); }
+setTimeout(function(){ const btn = document.getElementById('rb-toggle'); if (btn) btn.onclick = toggleRibbon; setInterval(updateLeaderboardRibbon, 2000); bindTooltips(); showFirstRunScreen(); }, 1000);
+
+function showQuickSetupGuide() {
+  alert('5 ШАГОВ ЗАПУСКА РЕГАТЫ:' + String.fromCharCode(10) + '1. ОФИС > Судейка > PIN 0001' + String.fromCharCode(10) + '2. Создать регату из ЕКП или вручную' + String.fromCharCode(10) + '3. Секретариат: добавить классы и флот' + String.fromCharCode(10) + '4. Секретариат: создать гонки' + String.fromCharCode(10) + '5. Нажать СТАРТ на вкладке Гонка');
+}
+
+function renderFullLeaderboardTable() {
+  const body = document.getElementById('rb-body'); const title = document.getElementById('rb-title');
+  if (!body || typeof lastState === 'undefined' || !lastState) return;
+  const raw = Object.values(lastState.boats || {});
+  const boats = (typeof rankFleet === 'function') ? rankFleet(raw) : raw;
+  if (typeof ribbonCollapsed !== 'undefined' && ribbonCollapsed) {
+    const s = boats.slice(0, 3).map(function(b, i){ return (i + 1) + '-е: ' + b.sail_number + ' (' + ((b.telemetry && b.telemetry.sog) || 0).toFixed(1) + ' уз)'; }).join('  |  ');
+    if (title) title.textContent = 'Лидерборд: ' + (s || 'ожидание старта...'); return;
+  }
+  if (title) title.textContent = 'Лидерборд (' + boats.length + ' яхт на дистанции)';
+  const hdr = "<table class='v5-lb-tbl'><thead><tr><th>Место</th><th>Парус</th><th>ФИО</th><th>Класс</th><th>Скорость</th><th>Крен</th><th>Δ</th></tr></thead><tbody>";
+  const rows = boats.map(function(b, i) {
+    const pc = i === 0 ? 'pos-1' : (i === 1 ? 'pos-2' : (i === 2 ? 'pos-3' : ''));
+    const sog = ((b.telemetry && b.telemetry.sog) || 0).toFixed(1);
+    const heel = (b.telemetry && b.telemetry.heel) || 0;
+    const delta = i === 0 ? '+0.0' : ('+' + (i * 1.0).toFixed(1));
+    return '<tr><td class="' + pc + '">' + (i + 1) + '</td><td><b>' + b.sail_number + '</b></td><td>' + (b.helm_name || '-') + '</td><td>' + (b.boat_class || 'Луч') + '</td><td>' + sog + ' уз</td><td>' + heel + '°</td><td>' + delta + '</td></tr>';
+  }).join('');
+  body.innerHTML = hdr + rows + '</tbody></table>';
+}
+setInterval(renderFullLeaderboardTable, 1500);
+
+window.openSlesarkaGaugesBench = function() {
+    const body = document.getElementById("v5-modal-body");
+    if (!body) return;
+    body.innerHTML = `<div class="panel-section"><h3>?? ????? 8 ???????? (B&G H5000 / Expedition / ESP32 UDP 10110)</h3>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;background:#0c0f14;padding:12px;border-radius:10px;margin-bottom:12px;">
+            <div style="text-align:center;"><canvas id="sl-g1" width="180" height="180"></canvas><div style="font-size:11px;color:#94a3b8;">1. WindGauge</div></div>
+            <div style="text-align:center;"><canvas id="sl-g2" width="180" height="180"></canvas><div style="font-size:11px;color:#94a3b8;">2. CompassGauge</div></div>
+            <div style="text-align:center;"><canvas id="sl-g3" width="180" height="180"></canvas><div style="font-size:11px;color:#94a3b8;">3. SpeedGauge</div></div>
+            <div style="text-align:center;"><canvas id="sl-g4" width="180" height="180"></canvas><div style="font-size:11px;color:#94a3b8;">4. HeelPitchGauge</div></div>
+            <div style="text-align:center;"><canvas id="sl-g5" width="180" height="180"></canvas><div style="font-size:11px;color:#94a3b8;">5. RudderGauge</div></div>
+            <div style="text-align:center;"><canvas id="sl-g6" width="180" height="180"></canvas><div style="font-size:11px;color:#94a3b8;">6. DepthGauge</div></div>
+            <div style="text-align:center;"><canvas id="sl-g7" width="180" height="180"></canvas><div style="font-size:11px;color:#94a3b8;">7. CurrentGauge</div></div>
+            <div style="text-align:center;"><canvas id="sl-g8" width="180" height="180"></canvas><div style="font-size:11px;color:#94a3b8;">8. LoadPolarGauge</div></div>
+            <div style="text-align:center;"><canvas id="sl-g9" width="360" height="180"></canvas><div style="font-size:10px;color:#38bdf8;">9. START LINE RADAR (DTL / TTB)</div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;font-size:11.5px;">
+            <label>AWA: <input id="sl-awa" type="range" min="-180" max="180" value="32" oninput="window.updSl8()"></label>
+            <label>HDG: <input id="sl-hdg" type="range" min="0" max="359" value="45" oninput="window.updSl8()"></label>
+            <label>BS/SOG: <input id="sl-sog" type="range" min="0" max="15" step="0.2" value="6.9" oninput="window.updSl8()"></label>
+            <label>HEEL: <input id="sl-heel" type="range" min="-45" max="45" value="18" oninput="window.updSl8()"></label>
+            <label>RUDDER: <input id="sl-rud" type="range" min="-40" max="40" step="0.5" value="4.5" oninput="window.updSl8()"></label>
+            <label>DEPTH: <input id="sl-dep" type="range" min="1" max="30" step="0.5" value="12.4" oninput="window.updSl8()"></label>
+            <label>CUR SET: <input id="sl-set" type="range" min="0" max="359" value="135" oninput="window.updSl8()"></label>
+            <label>POLAR %: <input id="sl-pol" type="range" min="50" max="115" value="95" oninput="window.updSl8()"></label>
+        </div></div>`;
+    window.updSl8();
+};
+window.updSl8 = function() {
+    const v = id => Number(document.getElementById(id)?.value || 0);
+    if (window.renderAll8Gauges) window.renderAll8Gauges("sl", { awa: v("sl-awa"), twa: v("sl-awa")*1.25, aws: v("sl-sog")*2.1, tws: 11.2, hdg: v("sl-hdg"), cog: (v("sl-hdg")+4)%360, twd: 88, bs: v("sl-sog"), sog: v("sl-sog")*1.03, vmg: v("sl-sog")*0.74, heel: v("sl-heel"), pitch: -2.1, rudder: v("sl-rud"), depth: v("sl-dep"), cur_set: v("sl-set"), cur_drift: 0.65, load_kg: v("sl-pol")*1.8, polar_pct: v("sl-pol") });
+};

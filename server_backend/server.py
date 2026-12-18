@@ -1,4 +1,6 @@
-﻿import os
+﻿import sailing_math_engine as sm
+from fastapi.middleware.gzip import GZipMiddleware
+import os
 import io
 import csv
 import gzip
@@ -34,6 +36,16 @@ init_db()
 app = FastAPI(title="PaRUS Regatta & Telemetry Platform v5.0")
 from v5_office_api import router as v5_router
 app.include_router(v5_router)
+from v5_mark_layer_api import ml_router
+app.include_router(ml_router)
+from v5_math_api import math_router
+import rules_class_specs as rcs
+import rules_class_specs as rcs
+import rules_class_specs as rcs
+import rules_class_specs as rcs
+app.include_router(math_router)
+from v5_admin_tools_api import admin_tools_router
+app.include_router(admin_tools_router)
 
 @app.post("/api/regatta/rotate_pins")
 async def api_rotate_pins_manual():
@@ -101,6 +113,7 @@ async def api_v5_add_protest(regatta_id: int, payload: dict):
     conn.commit()
     conn.close()
     return {"status": "ok"}
+app.add_middleware(GZipMiddleware, minimum_size=512)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 def get_local_lan_ip() -> str:
@@ -169,6 +182,7 @@ class ConnectionManager:
             await self.send_to_role(role, msg)
 
 manager = ConnectionManager()
+RAM_TRAILS = {}
 TRAIL_BUFFER = deque(maxlen=6000)
 
 def build_full_state() -> Dict[str, Any]:
@@ -234,13 +248,14 @@ def build_full_state() -> Dict[str, Any]:
         },
         "boats": boats,
         "judges": judges,
-        "trails": trails_map,
+        "trails": RAM_TRAILS,
         }
 
 async def broadcast_loop() -> None:
     while True:
         await asyncio.sleep(0.65)
-        if manager.dirty and any(manager.channels.values()):
+        if any(manager.channels.values()):
+
             manager.dirty = False
             try:
                 await manager.broadcast_all(build_full_state())
@@ -268,12 +283,26 @@ async def flush_trail_buffer_loop() -> None:
 
 @app.on_event("startup")
 async def on_startup() -> None:
+    try:
+        conn = get_db()
+        conn.execute("UPDATE regatta_state SET is_running = 1, race_status = 'RACING', start_timestamp = ? WHERE id = 1", (time.time(),))
+        conn.commit()
+        conn.close()
+        # [CLEANED] import v5_auto_regatta
+        # disabled old 60-boat sim
+    except Exception as e:
+        print("[STARTUP_SIM_WARN]", e)
     asyncio.create_task(broadcast_loop())
     asyncio.create_task(flush_trail_buffer_loop())
 
 @app.get("/")
 async def serve_index():
     return FileResponse(os.path.join(BASE_DIR, "index.html"))
+
+
+@app.get("/v5_clean_theme.css")
+async def serve_clean_theme():
+    return FileResponse(os.path.join(BASE_DIR, "v5_clean_theme.css"))
 
 @app.get("/style.css")
 async def serve_css():
@@ -282,6 +311,26 @@ async def serve_css():
 @app.get("/coach_analytics.js")
 async def serve_coach_js():
     return FileResponse(os.path.join(BASE_DIR, "coach_analytics.js"))
+
+@app.get("/v5_mark_layer_ui.js")
+async def serve_v5_mark_layer_ui():
+    return FileResponse(os.path.join(BASE_DIR, "v5_mark_layer_ui.js"))
+
+@app.get("/v5_form_editor.js")
+async def serve_v5_form_editor():
+    return FileResponse(os.path.join(BASE_DIR, "v5_form_editor.js"))
+
+@app.get("/v5_coach_edu.js")
+async def serve_v5_coach_edu():
+    return FileResponse(os.path.join(BASE_DIR, "v5_coach_edu.js"))
+
+@app.get("/v5_nav_fix.js")
+async def serve_v5_nav_fix():
+    return FileResponse(os.path.join(BASE_DIR, "v5_nav_fix.js"))
+
+@app.get("/v5_docs_hub.js")
+async def serve_v5_docs_hub():
+    return FileResponse(os.path.join(BASE_DIR, "v5_docs_hub.js"))
 
 @app.get("/v5_broadcast_fx.js")
 async def serve_v5_fx():
@@ -302,6 +351,11 @@ async def serve_v5_su():
 @app.get("/v5_workspace.js")
 async def serve_v5_js():
     return FileResponse(os.path.join(BASE_DIR, "v5_workspace.js"))
+
+
+@app.get("/v5_visual_upgrade.js")
+async def serve_visual_upgrade():
+    return FileResponse(os.path.join(BASE_DIR, "v5_visual_upgrade.js"))
 
 @app.get("/app.js")
 async def serve_js():
@@ -469,6 +523,7 @@ async def api_save_protocol(race_id: int, protocol_type: str, payload: dict):
     conn.close()
     return {"status": "ok"}
 
+@app.get("/api/v5/standings/{regatta_id}/{class_id}")
 @app.get("/api/regattas/{regatta_id}/standings/{class_id}")
 async def api_standings(regatta_id: int, class_id: int):
     return calculate_class_standings(regatta_id, class_id)
@@ -500,6 +555,8 @@ async def api_race_command(cmd: RaceCommand):
         if k:
             marks.setdefault(k, {"name": k, "round": "PORT"}).update({"lat": float(cmd.value["lat"]), "lon": float(cmd.value["lon"])})
             conn.execute("UPDATE regatta_state SET marks_json = ? WHERE id = 1", (json.dumps(marks, ensure_ascii=False),))
+            from v5_rules_export_ext import sync_mark_everywhere
+            sync_mark_everywhere(conn, k, marks)
     elif cmd.action == "SET_BOUNDARY" and cmd.value is not None:
         conn.execute("UPDATE regatta_state SET boundary_json = ? WHERE id = 1", (json.dumps(cmd.value.get("points") or []),))
     elif cmd.action == "SET_WIND" and cmd.value:
@@ -509,8 +566,10 @@ async def api_race_command(cmd: RaceCommand):
         flag = str((cmd.value or {}).get("prep_flag", "P")).upper()
         conn.execute("UPDATE live_telemetry SET auto_ocs_flag = ''")
         conn.execute("UPDATE regatta_state SET race_status = 'STARTING', start_timestamp = ?, prep_duration_sec = ?, prep_flag = ? WHERE id = 1", (now + sec, sec, flag))
+        conn.execute("INSERT INTO signal_logs (regatta_id, race_num, flag_code, sound_info, wind_info, created_at) VALUES (?, ?, ?, ?, ?, ?)", (st["active_regatta_id"], st["race_number"], f"Предупр. + {flag}", f"Старт {sec//60} мин", f"{round(st['wind_dir_deg'])}° / {st['wind_speed_kts']} уз", datetime.now().strftime("%H:%M:%S")))
     elif cmd.action == "GENERAL_RECALL":
         conn.execute("UPDATE regatta_state SET race_status = 'GENERAL_RECALL', start_timestamp = 0 WHERE id = 1")
+        conn.execute("INSERT INTO signal_logs (regatta_id, race_num, flag_code, sound_info, wind_info, created_at) VALUES (?, ?, '1-й заменитель', '2 звука · Общий отзыв', ?, ?)", (st["active_regatta_id"], st["race_number"], f"{round(st['wind_dir_deg'])}° / {st['wind_speed_kts']} уз", datetime.now().strftime("%H:%M:%S")))
     elif cmd.action == "CLEAR_OCS" and cmd.value:
         conn.execute("UPDATE live_telemetry SET auto_ocs_flag = '' WHERE client_id = ?", (cmd.value.get("boat_id", ""),))
     elif cmd.action == "REQUEST_ALL_TRACKS":
@@ -594,6 +653,37 @@ async def ws_endpoint(ws: WebSocket, role: str, client_id: str):
                 st = conn.execute("SELECT * FROM regatta_state WHERE id = 1").fetchone()
                 marks = json.loads(st["marks_json"] or "{}")
                 lat, lon = float(data.get("lat") or 0.0), float(data.get("lon") or 0.0)
+                try:
+                    twd = float(st["wind_dir_deg"] or 0.0)
+                    tws = float(st["wind_speed_kts"] or 12.0)
+                    cog_v = float(data.get("cog") or 0.0)
+                    sog_v = float(data.get("sog") or 0.0)
+                    heel_v = float(data.get("heel") or 0.0)
+                    cal_w = sm.calc_true_wind_calibrated(tws, twd, sog_v, cog_v, heel_v)
+                    twa = abs(((cog_v - cal_w["twd"] + 540.0) % 360.0) - 180.0)
+                    pol = sm.build_polar_from_logs(())
+                    v_targ = sm.bilinear_polar_speed(cal_w["tws"], twa, pol["tws_grid"], pol["twa_grid"], pol["speed_matrix"])
+                    data["tws_cal"] = round(cal_w["tws"], 2)
+                    data["twa_deg"] = round(twa, 1)
+                    data["vpp_target_kts"] = round(v_targ, 2)
+                    data["polar_eff_pct"] = round((sog_v / max(0.5, v_targ)) * 100.0, 1)
+                    m1 = marks.get('mark_1'); m1_lat = float(m1['lat']) if m1 else 56.0918
+                    m1_lon = float(m1["lon"]) if m1 else 60.7302
+                    pipe = sm.process_boat_telemetry_pipeline(
+                        client_id, data.get("boat_class") or "Оптимист", lat, lon, sog_v, cog_v,
+                        m1_lat, m1_lon, aws=data.get("aws"), awa_deg=data.get("awa"),
+                        bs=data.get("bs"), hdg=data.get("hdg"), heel=heel_v
+                    )
+                    data.update(pipe)
+                    sp_cls = rcs.get_class_spec(data.get("boat_class") or "Оптимист"); data["loa_m"] = sp_cls["loa_m"]; data["zone_3loa_m"] = sp_cls["zone_3loa_m"]; data["wake_m"] = sp_cls["wake_m"]; data["wind_limit_ok"] = (float(st["wind_speed_kts"] or 12.0) <= sp_cls["max_wind_kts"]); sp_cls = rcs.get_class_spec(data.get("boat_class") or "Оптимист"); data["loa_m"] = sp_cls["loa_m"]; data["zone_3loa_m"] = sp_cls["zone_3loa_m"]; data["wake_m"] = sp_cls["wake_m"]; data["wind_limit_ok"] = (float(st["wind_speed_kts"] or 12.0) <= sp_cls["max_wind_kts"]); sp_cls = rcs.get_class_spec(data.get("boat_class") or "Оптимист"); data["loa_m"] = sp_cls["loa_m"]; data["zone_3loa_m"] = sp_cls["zone_3loa_m"]; data["wake_m"] = sp_cls["wake_m"]; data["wind_limit_ok"] = (float(st["wind_speed_kts"] or 12.0) <= sp_cls["max_wind_kts"]); sp_cls = rcs.get_class_spec(data.get("boat_class") or "Оптимист"); data["loa_m"] = sp_cls["loa_m"]; data["zone_3loa_m"] = sp_cls["zone_3loa_m"]; data["wake_m"] = sp_cls["wake_m"]; data["wind_limit_ok"] = (float(st["wind_speed_kts"] or 12.0) <= sp_cls["max_wind_kts"]); data["tack_side"] = "PORT" if (((cog_v - cal_w["twd"] + 540.0) % 360.0) - 180.0) >= 0 else "STBD"
+                    if m1 and lat != 0.0:
+                        ll = sm.compute_laylines_and_intersection(lat, lon, cog_v, max(0.5, sog_v), float(m1["lat"]), float(m1["lon"]), cal_w["twd"], 42.0, "UPWIND")
+                        data["dist_m1_m"] = round(float((ll.get("dist_m") or ll.get("dist_to_mark_m") or 0.0) or 0.0), 1)
+                        data["layline_side"] = ll.get("tack") or ""
+                        if float((ll.get("dist_m") or ll.get("dist_to_mark_m") or 0.0) or 999.0) <= 15.0:
+                            data["in_zone_3loa"] = True
+                except Exception:
+                    pass
                 prev = conn.execute("SELECT auto_ocs_flag FROM live_telemetry WHERE client_id = ?", (client_id,)).fetchone()
                 ocs_flag = prev["auto_ocs_flag"] if prev else ""
                 rc, pin, m1 = marks.get("rc_boat"), marks.get("start_pin"), marks.get("mark_1")
@@ -715,10 +805,10 @@ async def api_judge_log(payload: dict):
     )""")
     conn.execute("INSERT INTO judge_logs (sail_number, event, lat, lon, note, ts) VALUES (?, ?, ?, ?, ?, ?)", (
         str(payload.get("sail_number") or "").upper(),
-        str(payload.get("event") or "LOG"),
+        str("FINISH_TAP" if payload.get("finish_time") else (payload.get("event") or "LOG")),
         float(payload.get("lat") or 0.0),
         float(payload.get("lon") or 0.0),
-        str(payload.get("note") or ""),
+        str(payload.get("finish_time") or payload.get("note") or ""),
         time.time()
     ))
     conn.commit()
@@ -893,6 +983,37 @@ async def api_analytics_file(filename: str, payload: dict):
     conn.close()
     return analyze_track_session(pts, str(payload.get("boat_class") or "Оптимист"), float(payload.get("wind_dir") if payload.get("wind_dir") is not None else (st["wind_dir_deg"] if st else 0.0)), int(payload.get("trim_start") or 0), int(payload.get("trim_end") or 100))
 
+
+SIM_PROC = None
+@app.post("/api/v5/sim/toggle_live")
+async def api_toggle_live_sim():
+    global SIM_PROC
+    import subprocess, sys
+    if SIM_PROC and SIM_PROC.poll() is None:
+        SIM_PROC.terminate()
+        SIM_PROC = None
+        return {"ok": True, "running": False}
+    sim_path = os.path.join(BASE_DIR, "sim_fleet.py")
+    SIM_PROC = subprocess.Popen([sys.executable, sim_path], cwd=BASE_DIR)
+    return {"ok": True, "running": True}
+
+
+
+@app.get("/{fname}.js")
+async def serve_any_js(fname: str):
+    fpath = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"{fname}.js")
+    if os.path.exists(fpath):
+        return FileResponse(fpath, media_type="application/javascript")
+    raise HTTPException(status_code=404, detail="JS not found")
+
+
+
+@app.get("/api/v5/esp32/live")
+async def api_v5_esp32_live():
+    import v5_esp32_nmea as nmea
+    return nmea.ESP32_LIVE_NMEA
+
 if __name__ == "__main__":
+    import v5_esp32_nmea; v5_esp32_nmea.start_esp32_udp_listener(10110)
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)

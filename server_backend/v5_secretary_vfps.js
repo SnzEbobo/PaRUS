@@ -9,7 +9,7 @@ loadOfficeDataInto = async function (targetId) {
     if (!activeVfpsRaceId && races.length) activeVfpsRaceId = races[0].id;
     const clsOpts = classes.map(c => "<option value='" + c.id + "' " + (c.id === activeVfpsClassId ? "selected" : "") + ">" + c.name + "</option>").join("");
     const navHtml = "<div class='row-inline' style='margin-bottom:10px;flex-wrap:wrap;gap:6px;background:#090d16;padding:6px;border-radius:8px;'>" +
-        [["params", "1. Паспорт и ЕКП"], ["entries", "2. Мандатная ВФПС"], ["protocols", "3. Гонки и 4 Протокола"], ["standings", "4. Протокол ВФПС (2-строч.)"], ["teams", "5. Командный и Пересадки"]].map(([k, l]) => "<button class='btn btn-xs " + (activeVfpsSecTab === k ? "btn-primary" : "btn-secondary") + "' onclick=\"activeVfpsSecTab='" + k + "';loadOfficeDataInto('" + targetId + "')\">" + l + "</button>").join("") +
+        [["params", "1. Паспорт и ЕКП"], ["entries", "2. Мандатная ВФПС"], ["protocols", "3. Гонки и 4 Протокола"], ["standings", "4. Протокол ВФПС (2-строч.)"], ["teams", "5. Командный и Бланки ВФПС"]].map(([k, l]) => "<button class='btn btn-xs " + (activeVfpsSecTab === k ? "btn-primary" : "btn-secondary") + "' onclick=\"activeVfpsSecTab='" + k + "';loadOfficeDataInto('" + targetId + "')\">" + l + "</button>").join("") +
         "<select class='dark-input' style='width:150px;margin-left:auto;' onchange=\"activeVfpsClassId=Number(this.value);loadOfficeDataInto('" + targetId + "')\">" + clsOpts + "</select></div>";
     if (activeVfpsSecTab === "params") {
         box.innerHTML = navHtml + "<div class='panel-section'><h3>⚙️ Паспорт соревнования и Реквизиты официального бланка ВФПС</h3>" +
@@ -33,7 +33,7 @@ loadOfficeDataInto = async function (targetId) {
         };
     } else if (activeVfpsSecTab === "entries") {
         const cEnts = entries.filter(e => Number(e.class_id) === Number(activeVfpsClassId));
-        const rows = cEnts.map((e, i) => "<tr><td>" + (i + 1) + "</td><td><b>" + e.sail_number + "</b></td><td><b>" + e.helm_name + "</b></td><td>" + (e.birth_date || e.birth_year || "-") + "</td><td>" + (e.rank_title || "б/р") + "</td><td>" + (e.coach_name || "-") + "<br><span class='hint-lbl'>" + (e.club_name || "") + "</span></td><td>" + (e.region_rf || e.city || "-") + "</td><td>" + (e.fleet || "Общий") + "</td><td>" + (e.measured_ok ? "<span style='color:#4ade80;'>✔ МК</span>" : "<span style='color:#f87171;'>✖ МК</span>") + "</td><td><button class='btn btn-danger btn-xs' onclick=\"apiJson('/api/entries/" + e.id + "',{method:'DELETE'}).then(()=>loadOfficeDataInto('" + targetId + "'))\">✕</button></td></tr>").join("");
+        const rows = cEnts.map((e, i) => "<tr><td>" + (i + 1) + "</td><td><b>" + e.sail_number + "</b></td><td><b>" + e.helm_name + "</b></td><td>" + (e.birth_date || e.birth_year || "-") + "</td><td>" + (e.rank_title || "б/р") + "</td><td>" + (e.coach_name || "-") + "<br><span class='hint-lbl'>" + (e.club_name || "") + "</span></td><td>" + (e.region_rf || e.city || "-") + "</td><td>" + (e.fleet || "Общий") + "</td><td>" + (e.status === "HOLD_MEAS" || !e.measured_ok ? "<span style='color:#ef4444;font-weight:800;'>⛔ ЗАДЕРЖАН МК</span>" : "<span style='color:#4ade80;'>✔ ДОПУЩЕН МК</span>") + "</td><td><button class='btn btn-danger btn-xs' onclick=\"apiJson('/api/entries/" + e.id + "',{method:'DELETE'}).then(()=>loadOfficeDataInto('" + targetId + "'))\">✕</button></td></tr>").join("");
         box.innerHTML = navHtml + "<div class='panel-section'><div class='section-header'><h3>📝 Мандатная комиссия и Реестр участников (Участников: " + cEnts.length + ")</h3><button class='btn btn-primary btn-xs' onclick=\"apiJson('/api/regattas/" + activeRegattaId + "/distribute_fleets',{method:'POST',body:JSON.stringify({num_fleets:2})}).then(()=>loadOfficeDataInto('" + targetId + "'))\">🐍 На флоты «змейкой»</button></div>" +
             "<div class='row-inline' style='margin-bottom:8px;flex-wrap:wrap;gap:5px;'>" +
             "<input id='se-sail' class='dark-input' style='width:85px;' placeholder='Парус №'>" +
@@ -63,7 +63,7 @@ async function renderVfpsSecretaryMore(box, targetId, navHtml, full) {
         const pData = await apiJson("/api/races/" + activeVfpsRaceId + "/protocols").catch(() => ({ protocols: {} }));
         const eData = await apiJson("/api/races/" + activeVfpsRaceId + "/errors").catch(() => ({ errors: new Array() }));
         const pr = pData.protocols || {};
-        const finTxt = (pr.FINISH || new Array()).map(x => x.sail_number).join("\n");
+        const finTxt = (pr.FINISH || new Array()).map(x => x.sail_number + (x.finish_time ? " " + x.finish_time : "") + (x.penalty_code ? " " + x.penalty_code : "")).join("\n");
         const stTxt = (pr.START || new Array()).map(x => x.sail_number + (x.penalty_code ? " " + x.penalty_code : "")).join("\n");
         const pkTxt = (pr.PROTEST || new Array()).map(x => x.sail_number + (x.penalty_code ? " " + x.penalty_code : "")).join("\n");
         const curRace = races.find(r => r.id === activeVfpsRaceId) || {};
@@ -83,7 +83,9 @@ async function renderVfpsSecretaryMore(box, targetId, navHtml, full) {
             const parseLines = function (txt, defPen) {
                 return txt.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map((ln, idx) => {
                     const parts = ln.split(/\s+/);
-                    return { row_order: idx + 1, sail_number: parts[0].toUpperCase(), penalty_code: (parts[1] || defPen || "").toUpperCase() };
+                    const p1 = parts[1] || "";
+                    const isTime = p1.includes(":");
+                    return { row_order: idx + 1, sail_number: parts[0].toUpperCase(), finish_time: isTime ? p1 : "", penalty_code: (isTime ? (parts[2] || defPen || "") : (p1 || defPen || "")).toUpperCase() };
                 });
             };
             await apiJson("/api/races/" + activeVfpsRaceId + "/protocols/FINISH", { method: "POST", body: JSON.stringify({ rows: parseLines(document.getElementById("pr-fin-ta").value, "") }) });
@@ -115,6 +117,32 @@ async function renderVfpsSecretaryMore(box, targetId, navHtml, full) {
         const sRows = (sw.swaps || new Array()).map(s => "<tr><td>Гонка " + s.race + "</td><td>" + (s.assignments || new Array()).join(" → ") + "</td></tr>").join("");
         box.innerHTML = navHtml + "<div style='display:grid;grid-template-columns:1.2fr 1fr;gap:12px;'>" +
             "<div class='panel-section'><h3>🏅 Командный зачёт (Субъекты РФ / СШОР · 2 лучших экипажа)</h3><table class='sr-table'><thead><tr><th>Место</th><th>Субъект РФ / Школа</th><th>Зачётные паруса</th><th>Сумма очков</th></tr></thead><tbody>" + (tRows || "<tr><td colspan='4' class='hint-lbl'>Нет данных для командного зачёта</td></tr>") + "</tbody></table></div>" +
-            "<div class='panel-section'><h3>🔄 Таблица пересадок экипажей (SailingRaces)</h3><table class='sr-table'><thead><tr><th>Гонка</th><th>Закрепление корпусов №</th></tr></thead><tbody>" + sRows + "</tbody></table></div></div>";
+            "<div class='panel-section'><h3>📄 Официальные бланки ВФПС (ЕВСК) и Пересадки</h3><div class='btn-row' style='margin-bottom:8px;'><button class='btn btn-primary btn-xs' onclick='printVfpsMandateProtocol()'>🖨 Протокол мандатной комиссии</button><button class='btn btn-success btn-xs' onclick='printVfpsJudgesCertificate()'>🖨 Справка о составе судейской коллегии</button></div><table class='sr-table'><thead><tr><th>Гонка</th><th>Закрепление корпусов №</th></tr></thead><tbody>" + sRows + "</tbody></table></div></div>";
     }
+}
+
+async function printVfpsMandateProtocol() {
+    const d = await apiJson("/api/v5/docs/mandate_report/" + activeRegattaId);
+    const reg = d.regatta || {}, ents = d.entries || new Array();
+    const w = window.open("", "_blank", "width=850,height=700"), doc = w.document;
+    doc.body.style.cssText = "font-family:Times New Roman,serif;padding:28px;color:#000;";
+    const add = (t, s, c) => { const e = doc.createElement(t); e.textContent = s; if (c) e.style.cssText = c; doc.body.appendChild(e); };
+    add("h3", "ПРОТОКОЛ ЗАСЕДАНИЯ МАНДАТНОЙ КОМИССИИ ВФПС", "text-align:center;border-bottom:2px solid #000;padding-bottom:6px;");
+    add("p", "Соревнование: " + (reg.name || "-") + " | № в ЕКП: " + (reg.ekp_number || "-") + " | Место: " + (reg.place || "-"));
+    add("p", "Всего заявлено и допущено спортсменов: " + ents.length + " | Представлено субъектов РФ: " + (d.regions_count || 0) + " (" + (d.regions || new Array()).join(", ") + ")");
+    ents.forEach((e, i) => add("div", (i + 1) + ". Парус " + e.sail_number + " (" + (e.class_name || "-") + ") — " + e.helm_name + ", " + (e.birth_date || "-") + ", р-д " + (e.rank_title || "б/р") + ", " + (e.region_rf || "-") + " [" + e.status + "]", "font-size:12px;border-bottom:1px solid #ddd;padding:2px 0;"));
+    add("p", "Председатель мандатной комиссии (Главный секретарь) ___________________ / " + (reg.chief_secretary_name || "") + " /", "margin-top:26px;");
+    w.print();
+}
+async function printVfpsJudgesCertificate() {
+    const d = await apiJson("/api/v5/docs/judges_cert/" + activeRegattaId);
+    const reg = d.regatta || {}, js = d.judges || new Array();
+    const w = window.open("", "_blank", "width=850,height=700"), doc = w.document;
+    doc.body.style.cssText = "font-family:Times New Roman,serif;padding:28px;color:#000;";
+    const add = (t, s, c) => { const e = doc.createElement(t); e.textContent = s; if (c) e.style.cssText = c; doc.body.appendChild(e); };
+    add("h3", "СПРАВКА О СОСТАВЕ И КВАЛИФИКАЦИИ СУДЕЙСКОЙ КОЛЛЕГИИ (для ЕВСК / ВФПС)", "text-align:center;border-bottom:2px solid #000;padding-bottom:6px;");
+    add("p", "Соревнование: " + (reg.name || "-") + " | № в ЕКП: " + (reg.ekp_number || "-") + " | Сроки: " + (reg.dates || "-"));
+    js.forEach((j, i) => add("div", (i + 1) + ". " + j.full_name + " — Должность: " + j.role + " | Категория: " + (j.judge_category || "СС1К") + " | Город: " + (j.city || "-"), "font-size:13px;border-bottom:1px solid #ddd;padding:4px 0;"));
+    add("p", "Главный судья ___________________ / " + (reg.chief_judge_name || "") + " /     Главный секретарь ___________________ / " + (reg.chief_secretary_name || "") + " /", "margin-top:30px;");
+    w.print();
 }

@@ -17,6 +17,10 @@ class RacerScreen extends StatefulWidget {
 }
 
 class _RacerScreenState extends State<RacerScreen> {
+  bool isRaceCompliant = false;
+  bool showMiniMap = true;
+  double miniMapHeight = 0.3;
+  void toggleRaceCompliant() { setState(() { isRaceCompliant = !isRaceCompliant; }); }
   bool _showMiniMap = false;
   double _tileScale = 1.0;
   Timer? _uiTimer;
@@ -233,7 +237,14 @@ class _RacerScreenState extends State<RacerScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+    Widget _buildMiniMap() {
+    return Container(
+      height: MediaQuery.of(context).size.height * miniMapHeight,
+      decoration: BoxDecoration(color: Color(0xFF090d16), border: Border(top: BorderSide(color: Color(0xFF1e293b)))),
+      child: Center(child: Text('MINIMAP · Пр.42: ' + (isRaceCompliant ? 'BLACK BOX' : 'FULL'), style: TextStyle(color: Colors.cyanAccent, fontSize: 12))),
+    );
+  }
+Widget build(BuildContext context) {
     final s = widget.service;
 
     // РЕЖИМ «ГОНКА» (Блокировка выхода + соблюдение ППГ п. 42)

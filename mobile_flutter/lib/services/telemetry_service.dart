@@ -332,7 +332,7 @@ class TelemetryService extends ChangeNotifier {
 
 Future<Map<String, dynamic>?> fetchPostRaceDebrief() async {
   try {
-    final res = await http.get(buildHttpUri('/api/analytics/live/$boatId')).timeout(const Duration(seconds: 6));
+    final res = await http.get(buildHttpUri('/api/v5/pro_analytics/$boatId')).timeout(const Duration(seconds: 6));
     if (res.statusCode == 200) return jsonDecode(res.body) as Map<String, dynamic>;
   } catch (_) {}
   return null;

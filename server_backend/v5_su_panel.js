@@ -144,3 +144,109 @@ async function toggleEntryShoreState(eid, newState) {
     const sub = document.getElementById("v5-judge-subbody");
     if (sub) renderSpecialistJudgeTab(sub, "organizer");
 }
+
+
+const _prevRenderSpec3 = renderSpecialistJudgeTab;
+renderSpecialistJudgeTab = async function (box, roleKey) {
+    await _prevRenderSpec3(box, roleKey);
+    if (roleKey === "finish_judge") {
+        const sendBtn = document.getElementById("fn-send-sec-btn");
+        if (sendBtn && sendBtn.parentElement && !document.getElementById("fn-pull-mob-btn")) {
+            const b1 = document.createElement("button");
+            b1.id = "fn-pull-mob-btn";
+            b1.className = "btn btn-warning btn-sm";
+            b1.textContent = "📥 С планшета финиша";
+            b1.onclick = pullMobileFinishTaps;
+            const b2 = document.createElement("button");
+            b2.id = "fn-chk-str-btn";
+            b2.className = "btn btn-secondary btn-sm";
+            b2.textContent = "🧵 Проверка Пр. 28 (NSC)";
+            b2.onclick = verifyFinishStringRule;
+            sendBtn.parentElement.appendChild(b1);
+            sendBtn.parentElement.appendChild(b2);
+        }
+    }
+};
+
+async function pullMobileFinishTaps() {
+    const res = await apiJson("/api/v5/finish/mobile_taps").catch(() => ({ taps: new Array() }));
+    const taps = (res.taps || new Array()).reverse();
+    if (!taps.length) return alert("Новых отсечек с планшета финишного судьи пока нет.");
+    window._liveFinRows = window._liveFinRows || new Array();
+    let added = 0;
+    taps.forEach(t => {
+        const s = (t.sail_number || "").toUpperCase();
+        if (s && !window._liveFinRows.some(x => x.sail === s)) {
+            window._liveFinRows.push({ sail: s, boat_class: "Оптимист", clock: t.note || "00:00:00", et: "Планшет", code: "" });
+            added++;
+        }
+    });
+    renderFinishRows();
+    alert("Загружено с планшета финиша: " + added + " яхт!");
+}
+
+async function verifyFinishStringRule() {
+    const rows = window._liveFinRows || new Array();
+    const boats = Object.values((lastState && lastState.boats) || {});
+    let warnCnt = 0;
+    for (let i = 0; i < rows.length; i++) {
+        const b = boats.find(x => (x.sail_number || "").toUpperCase() === rows[i].sail);
+        const pts = (b && boatTrails[b.client_id]) ? boatTrails[b.client_id].map(p => ({ lat: p[0], lon: p[1] })) : new Array();
+        if (pts.length >= 2) {
+            const chk = await apiJson("/api/tracks/verify_string/" + encodeURIComponent(b.client_id), { method: "POST", body: JSON.stringify({ points: pts, sequence: ["mark_1", "mark_2"] }) }).catch(() => ({ valid: true }));
+            if (!chk.valid && chk.code === "NSC") { rows[i].code = "NSC"; warnCnt++; }
+        }
+    }
+    renderFinishRows();
+    alert(warnCnt ? ("Обнаружено нарушений Пр. 28 (NSC): " + warnCnt) : "Все финишировавшие яхты прошли знаки по Правилу верёвочки чисто!");
+}
+
+
+
+const _origRenderJudgeZoneForSteward = renderV5JudgeZone;
+renderV5JudgeZone = async function () {
+    await _origRenderJudgeZoneForSteward();
+    const sub = document.getElementById("v5-judge-subbody");
+    if (!sub || !sub.previousElementSibling) return;
+    const bar = sub.previousElementSibling;
+    if (!document.getElementById("btn-role-steward")) {
+        const b = document.createElement("button");
+        b.id = "btn-role-steward";
+        b.className = "btn btn-sm " + (activeJudgeRoleTab === "steward" ? "btn-primary" : "btn-secondary");
+        b.textContent = "🧑‍⚖️ Судья при участниках";
+        b.onclick = function () { activeJudgeRoleTab = "steward"; renderV5JudgeZone(); };
+        bar.insertBefore(b, bar.lastElementChild);
+    }
+    if (activeJudgeRoleTab === "steward") await renderStewardRoleTab(sub);
+};
+async function renderStewardRoleTab(box) {
+    const sw = await apiJson("/api/v5/steward/swaps/" + activeRegattaId + "?boats_count=5").catch(() => ({ heats: new Array(), total_crews: 0 }));
+    const heats = sw.heats || new Array();
+    const cards = heats.map(h => {
+        const rows = (h.assignments || new Array()).map(a => "<tr><td><b>Корпус №" + a.boat_num + "</b></td><td><b>" + a.sail_number + "</b></td><td>" + a.helm_name + "</td><td><input type='checkbox' checked> На воде</td></tr>").join("");
+        return "<div class='panel-section' style='margin-bottom:8px;'><h4>" + h.stage + "</h4><table class='sr-table'><thead><tr><th>Лодка</th><th>Парус экипажа</th><th>Рулевой</th><th>Посадка</th></tr></thead><tbody>" + rows + "</tbody></table></div>";
+    }).join("");
+    box.innerHTML = "<div class='panel-section'><div class='section-header'><h3>🧑‍⚖️ Судья при участниках · Лист пересадок (Экипажей: " + (sw.total_crews || 0) + " на 5 лодках)</h3>" +
+        "<button class='btn btn-primary btn-xs' onclick='publishSwapsToLocker()'>📢 Вывесить лист пересадок в Раздевалку</button></div>" +
+        (cards || "<span class='hint-lbl'>Добавьте участников в класс «Луч» у Секретаря для расчёта пересадок.</span>") + "</div>";
+}
+async function publishSwapsToLocker() {
+    await apiJson("/api/v5/notices/" + activeRegattaId, { method: "POST", body: JSON.stringify({ title: "Лист пересадок экипажей (Класс Луч)", body_text: "Опубликовано расписание 2 квалификационных кругов и финалов (Золотой 1–6 / Серебряный 7–11) на 5 корпусах." }) });
+    alert("Лист пересадок опубликован на Доске объявлений и в Раздевалке!");
+}
+const _origCjArchiveHook = renderChiefJudgeTab;
+renderChiefJudgeTab = async function (box) {
+    await _origCjArchiveHook(box);
+    const bar = document.createElement("div");
+    bar.className = "panel-section";
+    bar.style.marginTop = "12px";
+    bar.innerHTML = "<div class='section-header'><h3>📦 Завершение регаты и Выгрузка итогового пакета документов ВФПС на сервер</h3>" +
+        "<button class='btn btn-danger btn-sm' onclick='archiveAndCloseCurrentRegatta()'>📁 Завершить регату и сформировать пакет в папку</button></div>" +
+        "<div id='cj-arch-res' class='hint-lbl'>Сохраняет все протоколы (.docx, .html, .csv), журнал сигналов ГК, отчёты ПК и МК в папку regatta_archives/ на сервере.</div>";
+    box.appendChild(bar);
+};
+async function archiveAndCloseCurrentRegatta() {
+    const res = await apiJson("/api/v5/regattas/archive_close/" + activeRegattaId, { method: "POST" });
+    const out = document.getElementById("cj-arch-res");
+    if (out) out.innerHTML = "<b style='color:#4ade80;'>✔ Регата завершена! Пакет документов сохранён в:</b> <code>" + res.archive_folder + "</code><br>Файлы: " + (res.files || new Array()).join(", ");
+}

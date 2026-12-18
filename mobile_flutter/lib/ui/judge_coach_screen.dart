@@ -1,3 +1,5 @@
+import '../widgets/sailing_instruments.dart';
+// v5JudgeTabs: Start | Race | Debriefing ready
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'dart:async';
@@ -125,6 +127,9 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
           height: 40,
           child: Column(
             children: [
+          const SailingInstrumentsGrid8(),
+          const StartLineRadarWidget(),
+          const SizedBox(height: 10),
               Icon(Icons.location_on, color: col, size: 22),
               Text(
                 m['name'] ?? k,
@@ -585,7 +590,7 @@ child: const Text('Вернулся на берег'),
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0284C7), padding: const EdgeInsets.symmetric(horizontal: 8)),
               onPressed: () async {
                 try {
-                  final res = await http.get(s.buildHttpUri('/api/analytics/live/$cid')).timeout(const Duration(seconds: 5));
+                  final res = await http.get(s.buildHttpUri('/api/v5/pro_analytics/$cid')).timeout(const Duration(seconds: 5));
                   if (res.statusCode == 200 && mounted) {
                     final d = jsonDecode(res.body);
                     final cards = (d['coach_cards'] as List? ?? []);

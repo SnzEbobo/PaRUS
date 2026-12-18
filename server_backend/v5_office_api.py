@@ -354,7 +354,7 @@ async def v5_measurer_save(regatta_id: int, payload: dict):
     notes = str(payload.get("notes") or "")
     conn = get_db()
     conn.execute("INSERT INTO measurements (sync_uuid, updated_at_ms, regatta_id, sail_number, boat_class, cert_number, measurer_name, measurer_stamp, stage_type, hull_ok, rig_ok, sails_ok, safety_ok, electronics_ok, clothing_weight_kg, status, notes, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (new_uuid(), now_ms(), regatta_id, sail, str(payload.get("boat_class") or "Оптимист"), str(payload.get("cert_number") or ""), str(payload.get("measurer_name") or "Меритель ВФПС"), str(payload.get("measurer_stamp") or ""), str(payload.get("stage_type") or "Первичный (берег)"), int(bool(payload.get("hull_ok", 1))), int(bool(payload.get("rig_ok", 1))), int(bool(payload.get("sails_ok", 1))), int(bool(payload.get("safety_ok", 1))), int(bool(payload.get("electronics_ok", 1))), float(payload.get("clothing_weight_kg") or 0.0), st, notes, time.time()))
-    conn.execute("UPDATE entries SET measured_ok = ?, measurement_notes = ? WHERE regatta_id = ? AND UPPER(sail_number) = ?", (1 if st == "PASSED" else 0, notes, regatta_id, sail))
+    conn.execute("UPDATE entries SET measured_ok = ?, status = ?, measurement_notes = ? WHERE regatta_id = ? AND UPPER(sail_number) = ?", (1 if st == "PASSED" else 0, "APPROVED" if st == "PASSED" else "HOLD_MEAS", notes, regatta_id, sail))
     if st == "FAILED":
         conn.execute("INSERT INTO protest_forms (sync_uuid, updated_at_ms, regatta_id, race_name, case_type, protestor_sail, protestee_sail, hail_info, rule_cited, incident_desc, decision, submitted_at, created_at) VALUES (?, ?, ?, 'Контрольный обмер', 'Протест ПК / МК', 'МЕРИТЕЛЬ', ?, 'Не требовалось', ?, ?, 'На рассмотрении ПК', ?, ?)", (new_uuid(), now_ms(), regatta_id, sail, f"Пр. 78 ({payload.get('boat_class','')})", notes, datetime.now().strftime("%d.%m %H:%M"), time.time()))
     conn.commit(); conn.close()
@@ -414,3 +414,86 @@ async def v5_sec_team_standings(regatta_id: int, class_id: int):
     board.sort(key=lambda x: (-x["count"] if x["count"] < 2 else 0, x["points"]))
     for i, b in enumerate(board, 1): b["place"] = i
     return {"teams": board}
+
+@router.post("/pk/apply_verdict/{race_id}")
+async def v5_pk_apply_verdict(race_id: int, payload: dict):
+    sail = str(payload.get("sail_number") or "").strip().upper()
+    pen = str(payload.get("penalty_code") or "").strip().upper()
+    note = str(payload.get("note") or "")
+    if not sail: return {"status": "skip"}
+    conn = get_db()
+    conn.execute("DELETE FROM race_protocols WHERE race_id = ? AND protocol_type = 'PROTEST' AND UPPER(sail_number) = ?", (race_id, sail))
+    if pen and pen != "DISMISSED":
+        cnt = conn.execute("SELECT COUNT(*) as c FROM race_protocols WHERE race_id = ? AND protocol_type = 'PROTEST'", (race_id,)).fetchone()["c"] + 1
+        conn.execute("INSERT INTO race_protocols (race_id, protocol_type, row_order, sail_number, penalty_code, note) VALUES (?, 'PROTEST', ?, ?, ?, ?)", (race_id, cnt, sail, pen, note))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.get("/finish/mobile_taps")
+async def v5_get_mobile_finish_taps():
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM judge_logs WHERE event = 'FINISH_TAP' OR note LIKE '%:%' ORDER BY id DESC LIMIT 40").fetchall()]
+    conn.close()
+    return {"taps": rows}
+@router.get("/docs/mandate_report/{regatta_id}")
+async def v5_doc_mandate(regatta_id: int):
+    conn = get_db()
+    reg = dict(conn.execute("SELECT * FROM regattas WHERE id = ?", (regatta_id,)).fetchone() or {})
+    ents = [dict(r) for r in conn.execute("SELECT e.*, c.name as class_name FROM entries e LEFT JOIN regatta_classes c ON e.class_id = c.id WHERE e.regatta_id = ? ORDER BY c.id, e.sail_number", (regatta_id,)).fetchall()]
+    conn.close()
+    regions = sorted({(e.get("region_rf") or e.get("city") or "").strip() for e in ents if (e.get("region_rf") or e.get("city"))})
+    return {"regatta": reg, "entries": ents, "regions_count": len(regions), "regions": regions}
+@router.get("/docs/judges_cert/{regatta_id}")
+async def v5_doc_judges_cert(regatta_id: int):
+    conn = get_db()
+    reg = dict(conn.execute("SELECT * FROM regattas WHERE id = ?", (regatta_id,)).fetchone() or {})
+    judges = [dict(r) for r in conn.execute("SELECT * FROM access_pins WHERE role != 'coach' ORDER BY id ASC").fetchall()]
+    conn.close()
+    return {"regatta": reg, "judges": judges}
+
+@router.get("/steward/swaps/{regatta_id}")
+async def v5_steward_swaps(regatta_id: int, boats_count: int = 5):
+    conn = get_db()
+    luch_cls = conn.execute("SELECT id FROM regatta_classes WHERE regatta_id = ? AND LOWER(name) LIKE '%луч%'", (regatta_id,)).fetchone()
+    cid = luch_cls["id"] if luch_cls else 2
+    ents = [dict(r) for r in conn.execute("SELECT id, sail_number, helm_name FROM entries WHERE regatta_id = ? AND class_id = ? ORDER BY id ASC", (regatta_id, cid)).fetchall()]
+    conn.close()
+    n = len(ents)
+    if n == 0: return {"heats": [], "boats_count": boats_count}
+    heats = []
+    per_round = max(1, (n + boats_count - 1) // boats_count)
+    for rnd in (1, 2):
+        for h in range(per_round):
+            assigns = []
+            for b_idx in range(boats_count):
+                e_idx = (h * boats_count + b_idx + (rnd - 1) * 2) % n
+                assigns.append({"boat_num": b_idx + 1, "sail_number": ents[e_idx]["sail_number"], "helm_name": ents[e_idx]["helm_name"]})
+            heats.append({"stage": f"Круг {rnd} · Заезд {h + 1}", "assignments": assigns})
+    heats.append({"stage": "Финал B (Утешительный · 7–11 места)", "assignments": [{"boat_num": i + 1, "sail_number": ents[min(n - 1, 6 + i)]["sail_number"], "helm_name": ents[min(n - 1, 6 + i)]["helm_name"]} for i in range(min(boats_count, max(0, n - 6)))]})
+    heats.append({"stage": "Финал A (Золотой · 1–6 места)", "assignments": [{"boat_num": i + 1, "sail_number": ents[i]["sail_number"], "helm_name": ents[i]["helm_name"]} for i in range(min(boats_count, n))]})
+    return {"heats": heats, "boats_count": boats_count, "total_crews": n}
+@router.post("/regattas/archive_close/{regatta_id}")
+async def v5_archive_close_regatta(regatta_id: int):
+    import os, re
+    from scoring_engine import calculate_class_standings, export_standings_csv, export_standings_html, export_standings_docx
+    conn = get_db()
+    reg = dict(conn.execute("SELECT * FROM regattas WHERE id = ?", (regatta_id,)).fetchone() or {"name": f"Regatta_{regatta_id}"})
+    classes = [dict(r) for r in conn.execute("SELECT * FROM regatta_classes WHERE regatta_id = ?", (regatta_id,)).fetchall()]
+    signals = [dict(r) for r in conn.execute("SELECT * FROM signal_logs WHERE regatta_id = ? ORDER BY id ASC", (regatta_id,)).fetchall()]
+    protests = [dict(r) for r in conn.execute("SELECT * FROM protest_forms WHERE regatta_id = ? ORDER BY id ASC", (regatta_id,)).fetchall()]
+    meas = [dict(r) for r in conn.execute("SELECT * FROM measurements WHERE regatta_id = ? ORDER BY id ASC", (regatta_id,)).fetchall()]
+    conn.close()
+    safe_name = re.sub(r"[^0-9A-Za-zА-Яа-яЁё_-]+", "_", reg.get("name") or f"Regatta_{regatta_id}").strip("_")
+    out_dir = os.path.join(os.path.dirname(__file__), "regatta_archives", safe_name)
+    os.makedirs(out_dir, exist_ok=True)
+    saved_files = []
+    for c in classes:
+        st = calculate_class_standings(regatta_id, c["id"])
+        cname = re.sub(r"[^0-9A-Za-zА-Яа-яЁё_-]+", "_", c["name"])
+        for ext, blob in [("html", export_standings_html(st).encode("utf-8")), ("csv", export_standings_csv(st)), ("docx", export_standings_docx(st))]:
+            fn = f"Протокол_{cname}.{ext}"
+            with open(os.path.join(out_dir, fn), "wb") as f: f.write(blob)
+            saved_files.append(fn)
+    summary_txt = f"ИТОГОВЫЙ ПАКЕТ ДОКУМЕНТОВ РЕГАТЫ: {reg.get('name')}\nГл. судья: {reg.get('chief_judge_name')}\nСигналов ГК: {len(signals)} | Дел ПК: {len(protests)} | Актов МК: {len(meas)}\n"
+    with open(os.path.join(out_dir, "00_Итоговый_отчет_регаты.txt"), "w", encoding="utf-8") as f: f.write(summary_txt)
+    saved_files.append("00_Итоговый_отчет_регаты.txt")
+    return {"status": "ok", "archive_folder": out_dir, "files": saved_files}

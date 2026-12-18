@@ -1,0 +1,119 @@
+{
+  "doc_title": "Правила постройки и обмера буеров класса DN (ред. февраль 2021 + интерпретации ТК, 18 с.)",
+  "units": "мм, кг",
+  "regatta_equipment_limits": {
+    "hulls": 1,
+    "planks": 1,
+    "masts": 1,
+    "booms": 1,
+    "sails": 2,
+    "runners": 9
+  },
+  "fuselage_A": {
+    "length_mm": [
+      3562.0,
+      3733.0
+    ],
+    "width_mm": [
+      445.0,
+      546.0
+    ],
+    "deck_bottom_thickness_mm": [
+      3.0,
+      6.3
+    ],
+    "cockpit_total_thickness_min_mm": 15.9,
+    "cockpit_back_to_steering_axis_mm": [
+      2496.0,
+      2800.0
+    ],
+    "nose_to_cockpit_front_mm": [
+      1372.0,
+      1676.0
+    ],
+    "seat_back_angle_deg": "45° ± 10°",
+    "min_weight_kg": 21.0,
+    "allowed_materials": "Только дерево (+ стеклопластик для усиления); углеволокно, кевлар и композиты запрещены (кевлар разрешён только в румпеле <= 203 мм).",
+    "hull_letters_min_mm": [
+      140,
+      20
+    ]
+  },
+  "plank_B": {
+    "length_mm": [
+      2388.0,
+      2438.0
+    ],
+    "center_width_mm": [
+      165.2,
+      190.5
+    ],
+    "center_thickness_mm": [
+      28.6,
+      41.2
+    ],
+    "min_weight_kg": 9.0,
+    "allowed_materials": "Только дерево (+ стеклопластик снаружи); углеволокно, пена и соты внутри запрещены."
+  },
+  "mast_C_and_boom_D": {
+    "mast_length_mm": [
+      4724.4,
+      4876.8
+    ],
+    "mast_max_width_thickness_mm": [
+      101.6,
+      63.5
+    ],
+    "mast_min_weight_kg": 6.8,
+    "mast_balance_point_min_mm": 2133.6,
+    "boom_max_length_mm": 2743.0,
+    "boom_band_max_mm": 2692.0,
+    "boom_materials": "Дерево или алюминий (углеволокно в гике запрещено)."
+  },
+  "runners_E_and_stance_F": {
+    "plate_runner_thickness_mm": [
+      5.9,
+      6.8
+    ],
+    "plate_runner_length_mm": [
+      660.4,
+      762.0
+    ],
+    "wood_insert_runner_length_mm": [
+      763.0,
+      914.0
+    ],
+    "insert_blade_max_exposure_mm": 38.1,
+    "max_single_runner_weight_kg": 7.7,
+    "wheelbase_mm": [
+      2464.0,
+      2616.0
+    ],
+    "track_width_max_mm": 2413.0
+  },
+  "sail_G_and_rigging_H": {
+    "luff_max_mm": 4267.0,
+    "foot_max_mm": 2692.0,
+    "leech_max_mm": 4343.0,
+    "half_widths_max_mm": [
+      990.6,
+      1727.0,
+      2286.0
+    ],
+    "battens_count": 4,
+    "forbidden_sail_colors": [
+      "Красный",
+      "Оранжевый"
+    ],
+    "window_area_cm2": [
+      645,
+      6452
+    ],
+    "letters_min_height_mm": 255,
+    "shroud_min_diam_mm": 3.0,
+    "halyard_min_diam_mm": 2.4,
+    "sheet_blocks_exact_count": 6,
+    "max_ratchet_blocks": 2
+  },
+  "source_raw_file": "lif4qo375w5fsqgk47d9f1se1yp9mgmt.pdf"
+}

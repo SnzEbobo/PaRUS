@@ -1,0 +1,41 @@
+{
+  "doc_title": "?????-?????????, ???????????? ? ??????? (Expedition / B&G H5000 / Sailmon)",
+  "version": "2026.1",
+  "sections": {
+    "pre_start": [
+      "Line Bias (deg/m)",
+      "DTL (Bow offset)",
+      "TTL",
+      "TTB = TimeToStart - TTL",
+      "HTW Line"
+    ],
+    "maneuvers": [
+      "Tack/Gybe Loss (m/s)",
+      "Maneuver Duration (to 95% Target BS)",
+      "Min BS in Tack",
+      "Exit Angle & Speed",
+      "Tacks per Leg"
+    ],
+    "wind_meteo": [
+      "Wind Shift (TWD Delta)",
+      "Shift Period & Amplitude (FFT)",
+      "Wind Shear / Twist",
+      "Gust Factor (TWS_max/TWS_avg)",
+      "Upwash Correction"
+    ],
+    "trim_aero": [
+      "Leeway Angle (CTW = HDG + lambda)",
+      "Rudder Angle (opt 2-4 deg)",
+      "Optimal Heel & Pitch RMS",
+      "Forestay Load",
+      "Foil Ride Height / Cant"
+    ],
+    "tactical_fleet": [
+      "Distance to Layline (DTLay)",
+      "Overstand Distance",
+      "Cross Margin (m & LOA)",
+      "Gain/Loss vs Fleet (VMC)",
+      "Current Delta"
+    ]
+  }
+}

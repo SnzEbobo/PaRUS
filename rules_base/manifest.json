@@ -1,0 +1,50 @@
+{
+  "total_docs": 37,
+  "categories": {
+    "racing_rules": [
+      "rrs_2025_2028_complete.json",
+      "ws_wingfoil_appendix_wf_2025.json"
+    ],
+    "national_vfps": [
+      "minsport_vfps_program_642.json",
+      "minsport_vrvs_inclusion.json",
+      "vfps_accreditation_reg.json",
+      "vfps_athlete_transfers_reg.json",
+      "vfps_calendar_2026.json",
+      "vfps_class_recognition.json",
+      "vfps_commissions_reg.json",
+      "vfps_committees_reg.json",
+      "vfps_day_skipper_22sqm.json",
+      "vfps_insurance_rules.json",
+      "vfps_judges_vk_mk_2026.json",
+      "vfps_licensing_rules.json",
+      "vfps_measurers_reg.json",
+      "vfps_membership_reg.json",
+      "vfps_national_prescriptions_2025.json",
+      "vfps_official_forms_album.json",
+      "vfps_online_registration_guide.json",
+      "vfps_rusada_antidoping.json",
+      "vfps_skipper_qualification.json",
+      "vfps_umpires_2026.json"
+    ],
+    "class_and_rating": [
+      "class_specs_v5.json",
+      "iceboat_dn_class_rules.json",
+      "orc_ims_2025_rules.json",
+      "orc_ims_2026_rules.json",
+      "orc_rating_systems_2026.json"
+    ],
+    "safety_and_meteo": [
+      "abc_cruising_basics_part1.json",
+      "good_seamanship_anchoring.json",
+      "meteo_wind_analytics_2026.json",
+      "sailing_math_and_polars_v5.json",
+      "ws_match_racing_callbook_2025.json",
+      "ws_offshore_special_regs_2026.json",
+      "ws_rule42_29er_guide.json",
+      "ws_rule42_420_guide.json",
+      "ws_rule42_interpretations.json",
+      "ws_team_racing_callbook_2025.json"
+    ]
+  }
+}

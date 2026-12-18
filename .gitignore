@@ -1,11 +1,12 @@
-﻿**/venv/
-**/build/
-**/.dart_tool/
-**/__pycache__/
-*.zip
-all_code.txt
-*.db
-
-# Aider Studio (auto-added)
-REPO_MAP.md
-.aider/
+server_backend/venv/
+server_backend/_archive_trash/
+server_backend/Results_All_Regata/
+server_backend/*.db
+server_backend/*.db-wal
+server_backend/*.db-shm
+*.mp3
+*.pyc
+__pycache__/
+mobile_flutter/.dart_tool/
+mobile_flutter/build/
+mobile_flutter/android/
