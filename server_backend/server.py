@@ -1013,6 +1013,22 @@ async def api_v5_esp32_live():
     import v5_esp32_nmea as nmea
     return nmea.ESP32_LIVE_NMEA
 
+
+@app.get("/api/v5/pro_analytics/{client_id}")
+async def api_v5_pro_analytics(client_id: str, compare_id: str = Query("")):
+    import v5_pro_analytics as vpa
+    return vpa.analyze_pro_session(client_id, compare_id)
+
+@app.get("/api/v5/polar/matrix")
+async def api_v5_polar_matrix(boat_class: str = Query("")):
+    import v5_polar_builder as pb
+    return pb.compute_polar_matrix(boat_class)
+
+@app.get("/api/v5/polar/export_csv")
+async def api_v5_polar_export(boat_class: str = Query("")):
+    import v5_polar_builder as pb
+    return Response(content=pb.build_polar_csv_from_tracks(boat_class), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": "attachment; filename=PaRUS_Polar_Expedition.csv"})
+
 if __name__ == "__main__":
     import v5_esp32_nmea; v5_esp32_nmea.start_esp32_udp_listener(10110)
     import uvicorn

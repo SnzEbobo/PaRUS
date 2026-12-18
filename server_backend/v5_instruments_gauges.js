@@ -178,6 +178,8 @@
     };
 
     window.renderAll8Gauges = function(prefix, data) {
+        if(window.drawGauge7_Current) window.drawGauge7_Current(document.getElementById(prefix+'-g7'), data);
+        if(window.drawGauge8_LoadPolar) window.drawGauge8_LoadPolar(document.getElementById(prefix+'-g8'), data);
         window.drawGauge9_StartRadar(document.getElementById(prefix+'-g9'), data);
         window.drawGauge1_Wind(document.getElementById(prefix+"-g1"), data);
         window.drawGauge2_Compass(document.getElementById(prefix+"-g2"), data);
