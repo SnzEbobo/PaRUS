@@ -1,364 +1,90 @@
-import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
 import 'services/telemetry_service.dart';
 import 'ui/judge_coach_screen.dart';
 import 'ui/racer_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.landscapeLeft,
-    DeviceOrientation.landscapeRight,
-  ]);
+  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp, DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
   runApp(const PaRUSApp());
 }
 
 class PaRUSApp extends StatelessWidget {
   const PaRUSApp({super.key});
-
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'PaRUS v5.0',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xFF0A0F1A),
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF0284C7),
-          secondary: Color(0xFF38BDF8),
-          surface: Color(0xFF111827),
-        ),
-      ),
-      home: const HomeSetupScreen(),
-    );
-  }
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'PaRUS v5.0',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData.dark(useMaterial3: true).copyWith(
+      scaffoldBackgroundColor: const Color(0xFF060A12),
+      colorScheme: const ColorScheme.dark(primary: Color(0xFF0EA5E9), secondary: Color(0xFF22D3EE), surface: Color(0xFF0F172A)),
+      elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(foregroundColor: Colors.white, backgroundColor: const Color(0xFF0284C7), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)))),
+      inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: const Color(0xFF090F1D), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF1E293B))), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF1E293B)))),
+    ),
+    home: const HomeSetupScreen(),
+  );
 }
 
 class HomeSetupScreen extends StatefulWidget {
   const HomeSetupScreen({super.key});
-
   @override
   State<HomeSetupScreen> createState() => _HomeSetupScreenState();
 }
 
 class _HomeSetupScreenState extends State<HomeSetupScreen> {
-  final TelemetryService _service = TelemetryService();
-  final _hostCtrl = TextEditingController();
-  final _portCtrl = TextEditingController();
-  final _sailCtrl = TextEditingController();
-  final _helmCtrl = TextEditingController();
-  final _pinCtrl = TextEditingController();
-
-  String _selectedClass = 'Оптимист';
-  String _selectedRole = 'racer';
+  final _service = TelemetryService();
+  final _hostCtrl = TextEditingController(), _portCtrl = TextEditingController(), _sailCtrl = TextEditingController(), _helmCtrl = TextEditingController();
+  String _group = 'racer', _judgeRole = 'chief_judge', _boatClass = 'Оптимист';
   bool _loading = true;
-
-  static const List<String> boatClasses = [
-    'Оптимист', 'Кадет', 'Луч', '420', 'ILCA 4', 'ILCA 6', 'ILCA 7',
-    '29er', 'Финн', '470', 'Микро', 'SB20', 'MX700', 'Open 800',
-  ];
+  static const _classes = ['Оптимист', 'Кадет', 'Луч', '420', 'ILCA 4', 'ILCA 6', 'ILCA 7', '29er', 'Финн', '470', 'Микро', 'SB20', 'MX700', 'Open 800'];
+  static const _judgeRoles = {'chief_judge': 'Главный судья (ГК)', 'course_setter': 'Установщик дистанции', 'start_judge': 'Стартовое судно ГК', 'finish_judge': 'Финишное судно ГК', 'umpire': 'Ампайр на воде', 'measurer': 'Судья-меритель ВФПС', 'shore_judge': 'Береговой судья'};
 
   @override
-  void initState() {
-    super.initState();
-    _init();
-  }
-
+  void initState() { super.initState(); _init(); }
   Future<void> _init() async {
     await _service.loadProfile();
-    _hostCtrl.text = _service.serverHost;
-    _portCtrl.text = _service.serverPort;
-    _sailCtrl.text = _service.sailNumber;
-    _helmCtrl.text = _service.helmName;
-    if (boatClasses.contains(_service.boatClass)) {
-      _selectedClass = _service.boatClass;
-    }
-    setState(() => _loading = false);
+    _hostCtrl.text = _service.serverHost; _portCtrl.text = _service.serverPort;
+    _sailCtrl.text = _service.sailNumber; _helmCtrl.text = _service.helmName;
+    if (_classes.contains(_service.boatClass)) _boatClass = _service.boatClass;
+    if (mounted) setState(() => _loading = false);
   }
-
-  Future<void> _persistProfile() async {
-    _service.role = _selectedRole;
-    await _service.saveProfile(
-      host: _hostCtrl.text.trim(),
-      port: _portCtrl.text.trim(),
-      helm: _helmCtrl.text.trim(),
-      vfps: '',
-      school: '',
-      coach: '',
-      sail: _sailCtrl.text.trim().toUpperCase(),
-      bClass: _selectedClass,
-      mount: 'DECK',
-    );
-  }
-
-  Future<void> _enterByPin() async {
-    final pin = _pinCtrl.text.trim();
-    if (pin.length != 4) {
-      _showMsg('Введите 4-значный PIN-код регаты');
-      return;
-    }
-    await _persistProfile();
-    try {
-      final ok = await _service.loginWithPin(pin);
-      if (!ok) {
-        _showMsg(_service.statusMessage);
-        return;
-      }
-      final role = _service.role;
-      _selectedRole = role;
-      if (_service.helmName.isNotEmpty) _helmCtrl.text = _service.helmName;
-      await _persistProfile();
-
-      if (!mounted) return;
-      if (role == 'racer') {
-        await _service.startSession(lockForRace: true);
-        if (!mounted) return;
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => RacerScreen(service: _service)),
-        );
-      } else {
-        await _service.startSession(lockForRace: false);
-        if (!mounted) return;
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => JudgeCoachScreen(service: _service)),
-        );
-      }
-    } catch (e) {
-      _showMsg('Ошибка подключения к серверу: $e');
-    }
-  }
-
-  Future<void> _startFreeTraining() async {
-    await _persistProfile();
-    await _service.startSession(lockForRace: false);
+  Future<void> _openWorkspace({required bool raceLock}) async {
+    final role = _group == 'judge' ? _judgeRole : _group;
+    _service.role = role;
+    await _service.saveProfile(host: _hostCtrl.text.trim(), port: _portCtrl.text.trim(), helm: _helmCtrl.text.trim(), vfps: '', school: '', coach: '', sail: _sailCtrl.text.trim().toUpperCase(), bClass: _boatClass, mount: 'VERTICAL');
+    await _service.startSession(lockForRace: raceLock && role == 'racer');
     if (!mounted) return;
-    if (_selectedRole == 'racer') {
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => RacerScreen(service: _service)),
-      );
-    } else {
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => JudgeCoachScreen(service: _service)),
-      );
-    }
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => role == 'racer' ? RacerScreen(service: _service) : JudgeCoachScreen(service: _service)));
   }
-
-  Future<void> _importTrackFile() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final files = dir.listSync().whereType<File>().where((f) => f.path.endsWith('.jsonl')).toList();
-    if (files.isEmpty) {
-      _showMsg('Локальных треков в памяти телефона пока нет');
-      return;
-    }
-    files.sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
-    final lines = await files.first.readAsLines();
-    int validPts = 0;
-    for (final line in lines) {
-      if (line.trim().startsWith('{')) validPts++;
-    }
-    _showMsg('Последний трек (${files.first.uri.pathSegments.last}): $validPts точек GPS/IMU');
-  }
-
-  void _showMsg(String txt) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(txt)));
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
+    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('PaRUS 5.0 · Парусный терминал'),
-        backgroundColor: const Color(0xFF111827),
-        actions: [
-          IconButton(
-            tooltip: 'Проверить локальные треки',
-            icon: const Icon(Icons.folder_open),
-            onPressed: _importTrackFile,
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _card(
-              title: '1. Подключение к серверу (Wi-Fi / 4G)',
-              child: Column(
-                children: [
-                  TextField(
-                    controller: _hostCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'IP-адрес или домен сервера',
-                      hintText: '192.168.1.100',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _portCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Порт',
-                            border: OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF0284C7),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                        ),
-                        onPressed: () async {
-                          await _persistProfile();
-                          await _service.pingServer();
-                          _showMsg(_service.statusMessage);
-                        },
-                        child: const Text('Ping', style: TextStyle(fontWeight: FontWeight.bold)),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            _card(
-              title: '2. Профиль яхты и экипажа',
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _sailCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Номер на парусе',
-                            hintText: 'RUS 777',
-                            border: OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          value: _selectedClass,
-                          isDense: true,
-                          decoration: const InputDecoration(labelText: 'Класс яхты', border: OutlineInputBorder()),
-                          items: boatClasses.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-                          onChanged: (v) => setState(() => _selectedClass = v ?? 'Оптимист'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _helmCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'ФИО рулевого / Команда',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            _card(
-              title: '3. Официальная Регата (Вход по PIN-коду ГК)',
-              child: Column(
-                children: [
-                  TextField(
-                    controller: _pinCtrl,
-                    keyboardType: TextInputType.number,maxLength: 4,
-textAlign: TextAlign.center,
-style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, letterSpacing: 10),
-decoration: const InputDecoration(
-hintText: '0000',
-counterText: '',
-border: OutlineInputBorder(),
-),
-),
-const SizedBox(height: 10),
-ElevatedButton.icon(
-style: ElevatedButton.styleFrom(
-backgroundColor: const Color(0xFF16A34A),
-minimumSize: const Size.fromHeight(50),
-),
-onPressed: _enterByPin,
-icon: const Icon(Icons.lock_open),
-label: const Text('ВОЙТИ В ГОНКУ ПО PIN-КОДУ', style: TextStyle(fontWeight: FontWeight.bold)),
-),
-],
-),
-),
-const SizedBox(height: 12),
-_card(
-title: '4. Свободная тренировка / Судейство (Без регаты)',
-child: Column(
-children: [
-DropdownButtonFormField(
-value: _selectedRole,
-isDense: true,
-decoration: const InputDecoration(labelText: 'Режим / Роль', border: OutlineInputBorder()),
-items: const [
-DropdownMenuItem(value: 'racer', child: Text('Спортсмен (Полная телеметрия + Компьютер)')),
-DropdownMenuItem(value: 'coach', child: Text('Тренер команды (Аналитика флота)')),
-DropdownMenuItem(value: 'chief_judge', child: Text('Главный судья (ГК)')),
-DropdownMenuItem(value: 'course_setter', child: Text('Установщик дистанции')),
-DropdownMenuItem(value: 'start_judge', child: Text('Стартовое судно ГК')),
-DropdownMenuItem(value: 'finish_judge', child: Text('Финишное судно ГК')),
-DropdownMenuItem(value: 'umpire', child: Text('Ампайр на воде')),
-DropdownMenuItem(value: 'measurer', child: Text('Судья-меритель ВФПС')),
-DropdownMenuItem(value: 'shore_judge', child: Text('Береговой судья')),
-],
-onChanged: (v) => setState(() => _selectedRole = v ?? 'racer'),
-),
-const SizedBox(height: 10),
-OutlinedButton.icon(
-style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-onPressed: _startFreeTraining,
-icon: const Icon(Icons.sailing),
-label: const Text('ЗАПУСТИТЬ ТРЕНИРОВКУ / ПРОСМОТР'),
-),
-],
-),
-),
-],
-),
-),
-);
-}
-Widget _card({required String title, required Widget child}) {
-return Container(
-padding: const EdgeInsets.all(14),
-decoration: BoxDecoration(
-color: const Color(0xFF111827),
-borderRadius: BorderRadius.circular(12),
-border: Border.all(color: const Color(0xFF1F2937)),
-),
-child: Column(
-crossAxisAlignment: CrossAxisAlignment.start,
-children: [
-Text(title, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF38BDF8), fontSize: 13)),
-const SizedBox(height: 10),
-child,
-],
-),
-);
-}
+      appBar: AppBar(backgroundColor: const Color(0xFF0B1120), title: const Text('PaRUS v5.0 · Терминал', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17))),
+      body: ListView(padding: const EdgeInsets.all(14), children: [
+        _box('Сервер (Интернет HTTPS или Wi-Fi)', Column(children: [
+          TextField(controller: _hostCtrl, decoration: const InputDecoration(labelText: 'Домен туннеля или IP', hintText: 'https://trycloudflare.com', isDense: true)),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: TextField(controller: _portCtrl, decoration: const InputDecoration(labelText: 'Порт (пусто для HTTPS)', isDense: true))),
+            const SizedBox(width: 10),
+            SizedBox(height: 46, child: ElevatedButton(onPressed: () async { _service.serverHost = _hostCtrl.text.trim(); _service.serverPort = _portCtrl.text.trim(); await _service.pingServer(); if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_service.statusMessage))); }, child: const Text('Ping', style: TextStyle(fontWeight: FontWeight.w700)))),
+          ]),
+        ])),
+        const SizedBox(height: 12),
+        _box('Раздел работы', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SegmentedButton<String>(segments: const [ButtonSegment(value: 'racer', label: Text('Спортсмен')), ButtonSegment(value: 'coach', label: Text('Тренер')), ButtonSegment(value: 'judge', label: Text('Судья'))], selected: {_group}, onSelectionChanged: (v) => setState(() => _group = v.first)),
+          const SizedBox(height: 10),
+          if (_group == 'judge') DropdownButtonFormField<String>(value: _judgeRole, isExpanded: true, isDense: true, decoration: const InputDecoration(labelText: 'Пост судейской бригады'), items: _judgeRoles.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis))).toList(), onChanged: (v) => setState(() => _judgeRole = v ?? 'chief_judge')),
+          if (_group != 'judge') Row(children: [Expanded(child: TextField(controller: _sailCtrl, decoration: const InputDecoration(labelText: 'Парус', isDense: true))), const SizedBox(width: 8), Expanded(child: DropdownButtonFormField<String>(value: _boatClass, isExpanded: true, isDense: true, decoration: const InputDecoration(labelText: 'Класс'), items: _classes.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(), onChanged: (v) => setState(() => _boatClass = v ?? 'Оптимист')))]),
+          const SizedBox(height: 10),
+          TextField(controller: _helmCtrl, decoration: const InputDecoration(labelText: 'ФИО / Команда', isDense: true)),
+          const SizedBox(height: 12),
+          SizedBox(height: 48, child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A)), onPressed: () => _openWorkspace(raceLock: false), child: const Text('ВОЙТИ В РАЗДЕЛ', style: TextStyle(fontWeight: FontWeight.w800)))),
+        ])),
+      ]),
+    );
+  }
+  Widget _box(String t, Widget c) => Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFF0F172A), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF1E293B))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: const TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.w700, fontSize: 13)), const SizedBox(height: 10), c]));
 }
