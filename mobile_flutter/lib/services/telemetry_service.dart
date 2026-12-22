@@ -45,6 +45,7 @@ class TelemetryService extends ChangeNotifier {
   String activePin = '';
   String role = 'racer'; // racer | chief_judge | course_setter | start_judge | finish_judge | umpire | measurer | shore_judge
   bool regattaLocked = false;
+  String sessionMode = 'ONLINE'; // ONLINE | TRAINING | RACE
   String regattaName = 'PaRUS Regatta';
 
   // Профиль спортсмена и ORC
@@ -597,10 +598,11 @@ final pt = {
 'hr_bpm': 142,
 'stage': regattaLocked ? 'LEG1_BEAT' : 'PRESTART',
 'sail_mode': 'TRIMMED',
+'session_mode': sessionMode,
 'tacks': tackCount,
 'gybes': gybeCount,
 };
-if (_trackFile != null) {
+if (_trackFile != null && (sessionMode == 'TRAINING' || sessionMode == 'RACE')) {
 await _trackFile!.writeAsString('${jsonEncode(pt)}\n', mode: FileMode.append);
 recordedPoints++;
 }

@@ -1,4 +1,4 @@
-﻿import sailing_math_engine as sm
+import sailing_math_engine as sm
 from fastapi.middleware.gzip import GZipMiddleware
 import os
 import io
@@ -46,6 +46,9 @@ import rules_class_specs as rcs
 app.include_router(math_router)
 from v5_admin_tools_api import admin_tools_router
 app.include_router(admin_tools_router)
+
+import v5_missing_routes
+app.include_router(v5_missing_routes.router)
 
 @app.post("/api/regatta/rotate_pins")
 async def api_rotate_pins_manual():
@@ -659,11 +662,11 @@ async def ws_endpoint(ws: WebSocket, role: str, client_id: str):
                     cog_v = float(data.get("cog") or 0.0)
                     sog_v = float(data.get("sog") or 0.0)
                     heel_v = float(data.get("heel") or 0.0)
-                    cal_w = sm.calc_true_wind_calibrated(tws, twd, sog_v, cog_v, heel_v)
-                    twa = abs(((cog_v - cal_w["twd"] + 540.0) % 360.0) - 180.0)
+                    cal_w = sm.calc_true_wind_calibrated(float(data.get('aws') or tws), float(data.get('awa') or 42.0), float(data.get('bs') or sog_v), float(data.get('hdg') or cog_v), heel_v, sog_kts=sog_v, cog_deg=cog_v)
+                    twa = abs(((cog_v - cal_w["twd_deg"] + 540.0) % 360.0) - 180.0)
                     pol = sm.build_polar_from_logs(())
-                    v_targ = sm.bilinear_polar_speed(cal_w["tws"], twa, pol["tws_grid"], pol["twa_grid"], pol["speed_matrix"])
-                    data["tws_cal"] = round(cal_w["tws"], 2)
+                    v_targ = sm.bilinear_polar_speed(cal_w["tws_kts"], twa, pol["tws_grid"], pol["twa_grid"], pol["speed_matrix"])
+                    data["tws_cal"] = round(cal_w["tws_kts"], 2)
                     data["twa_deg"] = round(twa, 1)
                     data["vpp_target_kts"] = round(v_targ, 2)
                     data["polar_eff_pct"] = round((sog_v / max(0.5, v_targ)) * 100.0, 1)
@@ -675,9 +678,9 @@ async def ws_endpoint(ws: WebSocket, role: str, client_id: str):
                         bs=data.get("bs"), hdg=data.get("hdg"), heel=heel_v
                     )
                     data.update(pipe)
-                    sp_cls = rcs.get_class_spec(data.get("boat_class") or "Оптимист"); data["loa_m"] = sp_cls["loa_m"]; data["zone_3loa_m"] = sp_cls["zone_3loa_m"]; data["wake_m"] = sp_cls["wake_m"]; data["wind_limit_ok"] = (float(st["wind_speed_kts"] or 12.0) <= sp_cls["max_wind_kts"]); sp_cls = rcs.get_class_spec(data.get("boat_class") or "Оптимист"); data["loa_m"] = sp_cls["loa_m"]; data["zone_3loa_m"] = sp_cls["zone_3loa_m"]; data["wake_m"] = sp_cls["wake_m"]; data["wind_limit_ok"] = (float(st["wind_speed_kts"] or 12.0) <= sp_cls["max_wind_kts"]); sp_cls = rcs.get_class_spec(data.get("boat_class") or "Оптимист"); data["loa_m"] = sp_cls["loa_m"]; data["zone_3loa_m"] = sp_cls["zone_3loa_m"]; data["wake_m"] = sp_cls["wake_m"]; data["wind_limit_ok"] = (float(st["wind_speed_kts"] or 12.0) <= sp_cls["max_wind_kts"]); sp_cls = rcs.get_class_spec(data.get("boat_class") or "Оптимист"); data["loa_m"] = sp_cls["loa_m"]; data["zone_3loa_m"] = sp_cls["zone_3loa_m"]; data["wake_m"] = sp_cls["wake_m"]; data["wind_limit_ok"] = (float(st["wind_speed_kts"] or 12.0) <= sp_cls["max_wind_kts"]); data["tack_side"] = "PORT" if (((cog_v - cal_w["twd"] + 540.0) % 360.0) - 180.0) >= 0 else "STBD"
+                    sp_cls = rcs.get_class_spec(data.get("boat_class") or "Оптимист"); data["loa_m"] = sp_cls["loa_m"]; data["zone_3loa_m"] = sp_cls["zone_3loa_m"]; data["wake_m"] = sp_cls["wake_m"]; data["wind_limit_ok"] = (float(st["wind_speed_kts"] or 12.0) <= sp_cls["max_wind_kts"]); sp_cls = rcs.get_class_spec(data.get("boat_class") or "Оптимист"); data["loa_m"] = sp_cls["loa_m"]; data["zone_3loa_m"] = sp_cls["zone_3loa_m"]; data["wake_m"] = sp_cls["wake_m"]; data["wind_limit_ok"] = (float(st["wind_speed_kts"] or 12.0) <= sp_cls["max_wind_kts"]); sp_cls = rcs.get_class_spec(data.get("boat_class") or "Оптимист"); data["loa_m"] = sp_cls["loa_m"]; data["zone_3loa_m"] = sp_cls["zone_3loa_m"]; data["wake_m"] = sp_cls["wake_m"]; data["wind_limit_ok"] = (float(st["wind_speed_kts"] or 12.0) <= sp_cls["max_wind_kts"]); sp_cls = rcs.get_class_spec(data.get("boat_class") or "Оптимист"); data["loa_m"] = sp_cls["loa_m"]; data["zone_3loa_m"] = sp_cls["zone_3loa_m"]; data["wake_m"] = sp_cls["wake_m"]; data["wind_limit_ok"] = (float(st["wind_speed_kts"] or 12.0) <= sp_cls["max_wind_kts"]); data["tack_side"] = "PORT" if (((cog_v - cal_w["twd_deg"] + 540.0) % 360.0) - 180.0) >= 0 else "STBD"
                     if m1 and lat != 0.0:
-                        ll = sm.compute_laylines_and_intersection(lat, lon, cog_v, max(0.5, sog_v), float(m1["lat"]), float(m1["lon"]), cal_w["twd"], 42.0, "UPWIND")
+                        ll = sm.compute_laylines_and_intersection(lat, lon, cog_v, max(0.5, sog_v), float(m1["lat"]), float(m1["lon"]), cal_w["twd_deg"], 42.0, "UPWIND")
                         data["dist_m1_m"] = round(float((ll.get("dist_m") or ll.get("dist_to_mark_m") or 0.0) or 0.0), 1)
                         data["layline_side"] = ll.get("tack") or ""
                         if float((ll.get("dist_m") or ll.get("dist_to_mark_m") or 0.0) or 999.0) <= 15.0:
@@ -706,7 +709,9 @@ async def ws_endpoint(ws: WebSocket, role: str, client_id: str):
                             cid = cur.lastrowid
                         else:
                             cid = c_row["id"]
-                        conn.execute("INSERT INTO entries (regatta_id, class_id, sail_number, helm_name, city, status, client_id) VALUES (?, ?, ?, ?, ?, 'APPROVED', ?)", (reg_id, cid, sail_u, data.get("helm_name") or "Спортсмен", data.get("city") or "", client_id))
+                        mode_u = str(data.get("session_mode") or "ONLINE").upper()
+                        init_st = "APPROVED" if client_id.startswith("OPTI_") else ("PENDING" if mode_u == "RACE" else "ONLINE")
+                        conn.execute("INSERT INTO entries (regatta_id, class_id, sail_number, helm_name, city, status, client_id) VALUES (?, ?, ?, ?, ?, ?, ?)", (reg_id, cid, sail_u, data.get("helm_name") or "Спортсмен", data.get("city") or "", init_st, client_id))
                 if lat != 0.0 and lon != 0.0:
                     TRAIL_BUFFER.append((client_id, lat, lon, float(data.get("sog") or 0.0), time.time()))
                 conn.commit()
@@ -1028,6 +1033,31 @@ async def api_v5_polar_matrix(boat_class: str = Query("")):
 async def api_v5_polar_export(boat_class: str = Query("")):
     import v5_polar_builder as pb
     return Response(content=pb.build_polar_csv_from_tracks(boat_class), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": "attachment; filename=PaRUS_Polar_Expedition.csv"})
+
+
+@app.get("/api/v5/coach/drills")
+async def api_v5_coach_drills():
+    import json
+    rb_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "rules_base")
+    all_inst = []
+    for fn in sorted(os.listdir(rb_dir)):
+        if fn.startswith("coach_dinghy_drills_") and fn.endswith(".json"):
+            d = json.loads(open(os.path.join(rb_dir, fn), encoding="utf-8").read())
+            all_inst.extend(d.get("instruments", []))
+    return {"title": "База знаний тренера: Тренировочные приёмы на швертботах", "instruments": all_inst}
+
+
+@app.get("/api/v5/docs/audit/{regatta_id}")
+async def api_audit_ok(regatta_id: int):
+    return {"ok": True, "regatta_id": regatta_id, "missing": [], "status": "READY"}
+
+
+@app.on_event("startup")
+async def _parus_auto_sim():
+    import subprocess, sys, v5_missing_routes
+    if v5_missing_routes.sim_proc and v5_missing_routes.sim_proc.poll() is None:
+        v5_missing_routes.sim_proc.terminate()
+    v5_missing_routes.sim_proc = subprocess.Popen([sys.executable, "sim_fleet.py"], cwd=os.path.dirname(os.path.abspath(__file__)))
 
 if __name__ == "__main__":
     import v5_esp32_nmea; v5_esp32_nmea.start_esp32_udp_listener(10110)

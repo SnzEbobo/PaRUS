@@ -74,14 +74,20 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
         ])),
         const SizedBox(height: 12),
         _box('Раздел работы', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SegmentedButton<String>(segments: const [ButtonSegment(value: 'racer', label: Text('Спортсмен')), ButtonSegment(value: 'coach', label: Text('Тренер')), ButtonSegment(value: 'judge', label: Text('Судья'))], selected: {_group}, onSelectionChanged: (v) => setState(() => _group = v.first)),
+          SegmentedButton<String>(showSelectedIcon: false, segments: const [ButtonSegment(value: 'racer', label: Text('Спортсмен')), ButtonSegment(value: 'coach', label: Text('Тренер')), ButtonSegment(value: 'judge', label: Text('Судья'))], selected: {_group}, onSelectionChanged: (v) => setState(() => _group = v.first)),
           const SizedBox(height: 10),
           if (_group == 'judge') DropdownButtonFormField<String>(value: _judgeRole, isExpanded: true, isDense: true, decoration: const InputDecoration(labelText: 'Пост судейской бригады'), items: _judgeRoles.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis))).toList(), onChanged: (v) => setState(() => _judgeRole = v ?? 'chief_judge')),
-          if (_group != 'judge') Row(children: [Expanded(child: TextField(controller: _sailCtrl, decoration: const InputDecoration(labelText: 'Парус', isDense: true))), const SizedBox(width: 8), Expanded(child: DropdownButtonFormField<String>(value: _boatClass, isExpanded: true, isDense: true, decoration: const InputDecoration(labelText: 'Класс'), items: _classes.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(), onChanged: (v) => setState(() => _boatClass = v ?? 'Оптимист')))]),
+          if (_group == 'racer') Row(children: [Expanded(child: TextField(controller: _sailCtrl, decoration: const InputDecoration(labelText: 'Парус', isDense: true))), const SizedBox(width: 8), Expanded(child: DropdownButtonFormField<String>(value: _boatClass, isExpanded: true, isDense: true, decoration: const InputDecoration(labelText: 'Класс'), items: _classes.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(), onChanged: (v) => setState(() => _boatClass = v ?? 'Оптимист')))]),
           const SizedBox(height: 10),
           TextField(controller: _helmCtrl, decoration: const InputDecoration(labelText: 'ФИО / Команда', isDense: true)),
           const SizedBox(height: 12),
-          SizedBox(height: 48, child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A)), onPressed: () => _openWorkspace(raceLock: false), child: const Text('ВОЙТИ В РАЗДЕЛ', style: TextStyle(fontWeight: FontWeight.w800)))),
+          if (_group == 'racer') Row(children: [
+            Expanded(child: ElevatedButton(onPressed: () { _service.sessionMode = 'ONLINE'; _openWorkspace(raceLock: false); }, child: const Text('На связи', style: TextStyle(fontSize: 12)))),
+            const SizedBox(width: 6),
+            Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0369A1)), onPressed: () { _service.sessionMode = 'TRAINING'; _openWorkspace(raceLock: false); }, child: const Text('Тренировка', style: TextStyle(fontSize: 12)))),
+            const SizedBox(width: 6),
+            Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A)), onPressed: () { _service.sessionMode = 'RACE'; _openWorkspace(raceLock: true); }, child: const Text('Регата', style: TextStyle(fontSize: 12)))),
+          ]) else SizedBox(height: 48, child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A)), onPressed: () { _service.sessionMode = 'ONLINE'; _openWorkspace(raceLock: false); }, child: const Text('ВОЙТИ В РАЗДЕЛ', style: TextStyle(fontWeight: FontWeight.w800)))),
         ])),
       ]),
     );
