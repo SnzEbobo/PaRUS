@@ -118,13 +118,13 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
       if (role == 'racer') {
         await _service.startSession(lockForRace: true);
         if (!mounted) return;
-        Navigator.of(context).pushReplacement(
+        Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => RacerScreen(service: _service)),
         );
       } else {
         await _service.startSession(lockForRace: false);
         if (!mounted) return;
-        Navigator.of(context).pushReplacement(
+        Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => JudgeCoachScreen(service: _service)),
         );
       }
@@ -138,11 +138,11 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
     await _service.startSession(lockForRace: false);
     if (!mounted) return;
     if (_selectedRole == 'racer') {
-      Navigator.of(context).pushReplacement(
+      Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => RacerScreen(service: _service)),
       );
     } else {
-      Navigator.of(context).pushReplacement(
+      Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => JudgeCoachScreen(service: _service)),
       );
     }

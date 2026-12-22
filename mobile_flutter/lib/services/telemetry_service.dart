@@ -40,7 +40,7 @@ class TelemetryService extends ChangeNotifier {
   Map<String, Map<String, double>> boatClasses = Map.from(defaultBoatClasses);
 
   // Подключение и PIN-авторизация
-  String serverHost = '10.223.4.136';
+  String serverHost = '10.99.11.136';
   String serverPort = '8000';
   String activePin = '';
   String role = 'racer'; // racer | chief_judge | course_setter | start_judge | finish_judge | umpire | measurer | shore_judge
@@ -136,23 +136,17 @@ class TelemetryService extends ChangeNotifier {
   }
 
 
-  Uri buildHttpUri(String path) {
-    final cleanHost = serverHost.replaceAll('https://', '').replaceAll('http://', '').trim();
-    final isHttps = serverHost.startsWith('https://') || serverPort == '443' || (!RegExp(r'^[0-9.]+$').hasMatch(cleanHost) && serverPort.isEmpty);
-    if (isHttps) {
-      return Uri.parse('https://$cleanHost$path');
-    }
-    return Uri.parse('http://$cleanHost:${serverPort.isEmpty ? '8000' : serverPort}$path');
+  bool get _isPublicDomain {
+    final h = serverHost.replaceAll('https://', '').replaceAll('http://', '').split('/').first.trim();
+    return serverHost.startsWith('https://') || serverPort == '443' || !RegExp(r'^[0-9.]+$').hasMatch(h);
   }
-
-  Uri buildWsUri(String path) {
-    final cleanHost = serverHost.replaceAll('https://', '').replaceAll('http://', '').trim();
-    final isHttps = serverHost.startsWith('https://') || serverPort == '443' || (!RegExp(r'^[0-9.]+$').hasMatch(cleanHost) && serverPort.isEmpty);
-    if (isHttps) {
-      return Uri.parse('wss://$cleanHost$path');
-    }
-    return Uri.parse('ws://$cleanHost:${serverPort.isEmpty ? '8000' : serverPort}$path');
-  }
+  String get _cleanHost => serverHost.replaceAll('https://', '').replaceAll('http://', '').split('/').first.trim();
+  Uri buildHttpUri(String path) => _isPublicDomain
+      ? Uri.parse('https://$_cleanHost$path')
+      : Uri.parse('http://$_cleanHost:${serverPort.isEmpty ? '8000' : serverPort}$path');
+  Uri buildWsUri(String path) => _isPublicDomain
+      ? Uri.parse('wss://$_cleanHost$path')
+      : Uri.parse('ws://$_cleanHost:${serverPort.isEmpty ? '8000' : serverPort}$path');
 
   Future<bool> pingServer() async {
     try {
