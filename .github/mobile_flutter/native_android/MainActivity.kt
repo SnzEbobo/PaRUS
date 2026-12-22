@@ -1,4 +1,4 @@
-﻿package com.example.parus
+package com.example.parus
 
 import android.content.Context
 import android.hardware.Sensor

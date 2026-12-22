@@ -24,7 +24,7 @@ class PaRUSApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'PaRUS v3.0',
+      title: 'PaRUS v5.0',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark().copyWith(
         scaffoldBackgroundColor: const Color(0xFF0A0F1A),
@@ -176,7 +176,7 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
     }
     return Scaffold(
       appBar: AppBar(
-        title: const Text('PaRUS 3.0 · Парусный терминал'),
+        title: const Text('PaRUS 5.0 · Парусный терминал'),
         backgroundColor: const Color(0xFF111827),
         actions: [
           IconButton(

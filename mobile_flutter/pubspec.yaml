@@ -1,7 +1,7 @@
 name: parus
-description: PaRUS v3.0 Sailing Telemetry & Regatta Terminal
+description: PaRUS v5.0 Sailing Telemetry & Regatta Terminal
 publish_to: 'none'
-version: 3.0.0+1
+version: 5.0.0+2
 
 environment:
   sdk: '>=3.2.0 <4.0.0'

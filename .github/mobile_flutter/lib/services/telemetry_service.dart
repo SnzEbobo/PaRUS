@@ -89,6 +89,7 @@ class TelemetryService extends ChangeNotifier {
   double? stbdTackSampleCog;
 
   // Данные гонки с сервера
+  int activeRegattaId = 1;
   int raceNumber = 1;
   String prepFlag = 'P';
   double startTimestamp = 0.0;
@@ -258,6 +259,7 @@ class TelemetryService extends ChangeNotifier {
         final areg = v5['active_regatta'] as Map<String, dynamic>?;
         if (areg != null && (areg['name'] ?? '').toString().isNotEmpty) {
           regattaName = areg['name'].toString();
+          activeRegattaId = (areg['id'] as num?)?.toInt() ?? activeRegattaId;
         }
         regattaLocked = (role == 'racer');
         notifyListeners();
@@ -332,7 +334,7 @@ class TelemetryService extends ChangeNotifier {
 
 Future<Map<String, dynamic>?> fetchPostRaceDebrief() async {
   try {
-    final res = await http.get(buildHttpUri('/api/analytics/live/$boatId')).timeout(const Duration(seconds: 6));
+    final res = await http.get(buildHttpUri('/api/v5/pro_analytics/$boatId')).timeout(const Duration(seconds: 6));
     if (res.statusCode == 200) return jsonDecode(res.body) as Map<String, dynamic>;
   } catch (_) {}
   return null;
@@ -523,6 +525,7 @@ _ws!.stream.listen((raw) {
 final msg = jsonDecode(raw);
 if (msg['type'] == 'STATE_UPDATE') {
 final r = msg['race'] ?? {};
+activeRegattaId = (r['active_regatta_id'] as num?)?.toInt() ?? activeRegattaId;
 raceNumber = r['race_number'] ?? raceNumber;
 prepFlag = r['prep_flag'] ?? prepFlag;
 startTimestamp = (r['start_timestamp'] as num?)?.toDouble() ?? 0.0;
@@ -588,7 +591,18 @@ final pt = {
 'rudder': rudderDeg,
 'awa': appWindDeg,
 'aws': appWindKts,
+'bs': double.parse(sogKnots.toStringAsFixed(2)),
+'hdg': double.parse(compassDeg.toStringAsFixed(1)),
+'tws': 11.5,
+'twa': double.parse(SailingMath.angleDiffSigned(compassDeg, targetWindDirDeg).toStringAsFixed(1)),
+'twd': double.parse(targetWindDirDeg.toStringAsFixed(1)),
 'twd_est': targetWindDirDeg,
+'vmg': double.parse(vmgKnots.toStringAsFixed(2)),
+'leeway_deg': 2.8,
+'polar_pct': 96.0,
+'hr_bpm': 142,
+'stage': regattaLocked ? 'LEG1_BEAT' : 'PRESTART',
+'sail_mode': 'TRIMMED',
 'tacks': tackCount,
 'gybes': gybeCount,
 };

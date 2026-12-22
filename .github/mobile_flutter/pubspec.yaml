@@ -1,7 +1,7 @@
 name: parus
-description: PaRUS v3.0 Sailing Telemetry & Regatta Terminal
+description: PaRUS v5.0 Sailing Telemetry & Regatta Terminal
 publish_to: 'none'
-version: 3.0.0+1
+version: 5.0.0+2
 
 environment:
   sdk: '>=3.2.0 <4.0.0'
@@ -20,7 +20,7 @@ dependencies:
   flutter_map: ^7.0.2
   latlong2: ^0.9.1
   speech_to_text: ^7.0.0
-  file_picker: ^13.6.1
+  file_picker: ^8.1.2
 
 dev_dependencies:
   flutter_test:

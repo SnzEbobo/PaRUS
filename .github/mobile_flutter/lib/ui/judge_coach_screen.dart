@@ -1,3 +1,4 @@
+import '../widgets/sailing_instruments.dart';
 // v5JudgeTabs: Start | Race | Debriefing ready
 import 'dart:convert';
 import 'package:http/http.dart' as http;
@@ -126,6 +127,9 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
           height: 40,
           child: Column(
             children: [
+          const SailingInstrumentsGrid8(),
+          const StartLineRadarWidget(),
+          const SizedBox(height: 10),
               Icon(Icons.location_on, color: col, size: 22),
               Text(
                 m['name'] ?? k,
@@ -313,7 +317,7 @@ List<Widget> _buildStartJudgePanel(TelemetryService s) {
     final ocsBoats = s.allBoats.values.where((b) => (b['auto_ocs_flag'] ?? '').toString().isNotEmpty).toList();
     Future<void> logSig(String flg, String snd) async {
       try {
-        await http.post(s.buildHttpUri('/api/v5/gk/signals/1'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'race_num': s.raceNumber, 'flag_code': flg, 'sound_info': snd, 'wind_info': 'TWD ${s.targetWindDirDeg.round()}°'}));
+        await http.post(s.buildHttpUri('/api/v5/gk/signals/${s.activeRegattaId}'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'race_num': s.raceNumber, 'flag_code': flg, 'sound_info': snd, 'wind_info': 'TWD ${s.targetWindDirDeg.round()}°'}));
       } catch (_) {}
     }
     return [
@@ -479,7 +483,7 @@ s.sendRaceCommand('UMPIRE_DECISION', {
 });
 if (_selectedFlag == 'YELLOW' && sail.isNotEmpty) {
   try {
-    final res = await http.post(s.buildHttpUri('/api/v5/pk/rule42/1'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'sail_number': sail, 'race_name': 'Гонка ${s.raceNumber}', 'judge_name': s.helmName}));
+    final res = await http.post(s.buildHttpUri('/api/v5/pk/rule42/${s.activeRegattaId}'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'sail_number': sail, 'race_name': 'Гонка ${s.raceNumber}', 'judge_name': s.helmName}));
     if (res.statusCode == 200 && mounted) {
       final d = jsonDecode(res.body);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor: Colors.amber.shade900, content: Text('$sail → ${d['action_taken']}')));
@@ -511,7 +515,7 @@ children: [
 Expanded(
 child: ElevatedButton(
 style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700),
-onPressed: () async { final sail = _sailCtrl.text.trim().toUpperCase(); await s.sendJudgeLog({'sail_number': sail, 'measured_ok': true, 'notes': _noteCtrl.text}); try { await http.post(s.buildHttpUri('/api/v5/measurer/save/1'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'sail_number': sail, 'stage_type': 'Контроль на воде/пирсе', 'measurer_name': s.helmName, 'status': 'PASSED', 'notes': _noteCtrl.text})); } catch (_) {} },
+onPressed: () async { final sail = _sailCtrl.text.trim().toUpperCase(); await s.sendJudgeLog({'sail_number': sail, 'measured_ok': true, 'notes': _noteCtrl.text}); try { await http.post(s.buildHttpUri('/api/v5/measurer/save/${s.activeRegattaId}'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'sail_number': sail, 'stage_type': 'Контроль на воде/пирсе', 'measurer_name': s.helmName, 'status': 'PASSED', 'notes': _noteCtrl.text})); } catch (_) {} },
 child: const Text('Обмер пройден (ОК)'),
 ),
 ),
@@ -523,7 +527,7 @@ onPressed: () async {
   final sail = _sailCtrl.text.trim().toUpperCase();
   await s.sendJudgeLog({'sail_number': sail, 'measured_ok': false, 'notes': _noteCtrl.text});
   try {
-    await http.post(s.buildHttpUri('/api/v5/pk/protests/1'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'race_name': 'Гонка ${s.raceNumber}', 'case_type': 'Протест ПК / МК', 'protestor_sail': 'МЕРИТЕЛЬ', 'protestee_sail': sail, 'hail_info': 'Не требовалось', 'rule_cited': 'Пр. 78 (Обмер)', 'incident_desc': _noteCtrl.text, 'decision': 'На рассмотрении ПК'}));
+    await http.post(s.buildHttpUri('/api/v5/pk/protests/${s.activeRegattaId}'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'race_name': 'Гонка ${s.raceNumber}', 'case_type': 'Протест ПК / МК', 'protestor_sail': 'МЕРИТЕЛЬ', 'protestee_sail': sail, 'hail_info': 'Не требовалось', 'rule_cited': 'Пр. 78 (Обмер)', 'incident_desc': _noteCtrl.text, 'decision': 'На рассмотрении ПК'}));
   } catch (_) {}
   if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Нарушение обмера передано в Протестовый комитет (Пр. 78)')));
 },
@@ -548,7 +552,7 @@ children: [
 Expanded(
 child: ElevatedButton(
 style: ElevatedButton.styleFrom(backgroundColor: Colors.blue.shade700),
-onPressed: () async { await s.sendJudgeLog({'sail_number': _sailCtrl.text, 'shore_state': 'ON_WATER'}); try { await http.post(s.buildHttpUri('/api/v5/shore/state/1'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'shore_state': 'ON_WATER'})); } catch (_) {} },
+onPressed: () async { await s.sendJudgeLog({'sail_number': _sailCtrl.text, 'shore_state': 'ON_WATER'}); try { await http.post(s.buildHttpUri('/api/v5/shore/state/${s.activeRegattaId}'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'shore_state': 'ON_WATER'})); } catch (_) {} },
 child: const Text('Вышел на воду'),
 ),
 ),
@@ -586,7 +590,7 @@ child: const Text('Вернулся на берег'),
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0284C7), padding: const EdgeInsets.symmetric(horizontal: 8)),
               onPressed: () async {
                 try {
-                  final res = await http.get(s.buildHttpUri('/api/analytics/live/$cid')).timeout(const Duration(seconds: 5));
+                  final res = await http.get(s.buildHttpUri('/api/v5/pro_analytics/$cid')).timeout(const Duration(seconds: 5));
                   if (res.statusCode == 200 && mounted) {
                     final d = jsonDecode(res.body);
                     final cards = (d['coach_cards'] as List? ?? []);

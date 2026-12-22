@@ -15,13 +15,13 @@ class SailingInstrumentsGrid8 extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = [
-      _DialCard("1. WIND", "AWA ${awa.abs().round()}?", "${aws.toStringAsFixed(1)} kt", "TWS ${tws.toStringAsFixed(1)}", const Color(0xFFFFA500), awa / 180),
-      _DialCard("2. COMPASS", "${hdg.round().toString().padLeft(3,'0')}?", "COG ${cog.round()}?", "TWD ${twd.round()}?", const Color(0xFF00C8FF), hdg / 360),
+      _DialCard("1. WIND", "AWA ${awa.abs().round()}°", "${aws.toStringAsFixed(1)} kt", "TWS ${tws.toStringAsFixed(1)}", const Color(0xFFFFA500), awa / 180),
+      _DialCard("2. COMPASS", "${hdg.round().toString().padLeft(3,'0')}°", "COG ${cog.round()}°", "TWD ${twd.round()}°", const Color(0xFF00C8FF), hdg / 360),
       _DialCard("3. SPEED", "${bs.toStringAsFixed(2)} kt", "SOG ${sog.toStringAsFixed(1)}", "VMG ${vmg.toStringAsFixed(1)}", const Color(0xFF00E676), (bs / 15).clamp(0, 1)),
-      _DialCard("4. HEEL/PITCH", "${heel.abs().toStringAsFixed(1)}?", "PITCH ${pitch >= 0 ? '+' : ''}${pitch.toStringAsFixed(1)}?", heel.abs() > 25 ? "????????!" : "?????", heel.abs() > 25 ? const Color(0xFFEB3241) : const Color(0xFF00E676), (heel.abs() / 45).clamp(0, 1)),
-      _DialCard("5. RUDDER", "${rudder.abs().toStringAsFixed(1)}?", rudder > 0.2 ? "STBD" : "PORT", rudder.abs() > 8 ? "?????? ?????" : "??????? 2-4?", rudder.abs() > 8 ? const Color(0xFFEB3241) : const Color(0xFFFFA500), (rudder.abs() / 40).clamp(0, 1)),
-      _DialCard("6. DEPTH", "${depth.toStringAsFixed(1)} m", depth < 3.0 ? "????!" : "??????? ??", "ALARM < 3.0m", depth < 3.0 ? const Color(0xFFEB3241) : const Color(0xFF00AAFF), (depth / 30).clamp(0, 1)),
-      _DialCard("7. CURRENT", "${curDrift.toStringAsFixed(2)} kt", "SET ${curSet.round()}?", "REL ${((curSet - hdg + 360) % 360).round()}?", const Color(0xFF00DCFF), (curDrift / 3).clamp(0, 1)),
+      _DialCard("4. HEEL/PITCH", "${heel.abs().toStringAsFixed(1)}°", "PITCH ${pitch >= 0 ? '+' : ''}${pitch.toStringAsFixed(1)}°", heel.abs() > 25 ? "ПЕРЕКРЕН!" : "НОРМА", heel.abs() > 25 ? const Color(0xFFEB3241) : const Color(0xFF00E676), (heel.abs() / 45).clamp(0, 1)),
+      _DialCard("5. RUDDER", "${rudder.abs().toStringAsFixed(1)}°", rudder > 0.2 ? "STBD" : "PORT", rudder.abs() > 8 ? "ТОРМОЗ РУЛЁМ" : "НОРМА 2-4°", rudder.abs() > 8 ? const Color(0xFFEB3241) : const Color(0xFFFFA500), (rudder.abs() / 40).clamp(0, 1)),
+      _DialCard("6. DEPTH", "${depth.toStringAsFixed(1)} m", depth < 3.0 ? "МЕЛЬ!" : "ГЛУБИНА ОК", "ALARM < 3.0m", depth < 3.0 ? const Color(0xFFEB3241) : const Color(0xFF00AAFF), (depth / 30).clamp(0, 1)),
+      _DialCard("7. CURRENT", "${curDrift.toStringAsFixed(2)} kt", "SET ${curSet.round()}°", "REL ${((curSet - hdg + 360) % 360).round()}°", const Color(0xFF00DCFF), (curDrift / 3).clamp(0, 1)),
       _DialCard("8. LOAD/POLAR", "${polarPct.toStringAsFixed(1)}%", "${loadKg.round()} kg", "FORESTAY & VPP", const Color(0xFF00E676), (polarPct / 110).clamp(0, 1)),
     ];
     return GridView.count(

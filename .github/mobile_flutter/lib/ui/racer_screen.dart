@@ -346,7 +346,7 @@ Widget build(BuildContext context) {
                         onPressed: () async {
                           s.sendJudgeLog({'sail_number': s.sailNumber, 'event': 'PROTEST_INTENT', 'lat': s.lat, 'lon': s.lon, 'note': 'Заявление о протесте с воды'});
                           try {
-                            await http.post(s.buildHttpUri('/api/v5/pk/protests/1'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'race_name': 'Гонка ${s.raceNumber}', 'case_type': 'Протест яхты', 'protestor_sail': s.sailNumber, 'protestee_sail': 'УТОЧНИТЬ', 'hail_info': 'Окрик с воды (GPS ${s.lat.toStringAsFixed(5)}, ${s.lon.toStringAsFixed(5)})', 'rule_cited': 'ППГ', 'incident_desc': 'GPS-метка поставлена гонщиком на воде', 'decision': 'Подан с воды (Ожидает заполнения)'}));
+                            await http.post(s.buildHttpUri('/api/v5/pk/protests/${s.activeRegattaId}'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'race_name': 'Гонка ${s.raceNumber}', 'case_type': 'Протест яхты', 'protestor_sail': s.sailNumber, 'protestee_sail': 'УТОЧНИТЬ', 'hail_info': 'Окрик с воды (GPS ${s.lat.toStringAsFixed(5)}, ${s.lon.toStringAsFixed(5)})', 'rule_cited': 'ППГ', 'incident_desc': 'GPS-метка поставлена гонщиком на воде', 'decision': 'Подан с воды (Ожидает заполнения)'}));
                           } catch (_) {}
                           if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('GPS-метка ПРОТЕСТА отправлена в Протестовый комитет!')));
                         },
@@ -360,7 +360,7 @@ Widget build(BuildContext context) {
                         label: const Text('ЗАМЕНА МК', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                         onPressed: () async {
                           try {
-                            await http.post(s.buildHttpUri('/api/v5/measurer/replacements/1'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'sail_number': s.sailNumber, 'boat_class': s.boatClass, 'item_type': 'Грот / Рангоут', 'reason_text': 'Запрос с воды (Пр. 78)'}));
+                            await http.post(s.buildHttpUri('/api/v5/measurer/replacements/${s.activeRegattaId}'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'sail_number': s.sailNumber, 'boat_class': s.boatClass, 'item_type': 'Грот / Рангоут', 'reason_text': 'Запрос с воды (Пр. 78)'}));
                           } catch (_) {}
                           if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Заявка на замену оборудования отправлена Мерителю!')));
                         },
@@ -520,7 +520,7 @@ body: _showMiniMap
 ? FlutterMap(
 options: MapOptions(initialCenter: LatLng(s.lat, s.lon), initialZoom: 15.5),
 children: [
-TileLayer(urlTemplate: 'https://openstreetmap.org{z}/{x}/{y}.png', userAgentPackageName: 'ru.parus.app'),
+TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'ru.parus.app'),
 MarkerLayer(markers: mapMarkers),
 ],
 )
