@@ -520,7 +520,7 @@ body: _showMiniMap
 ? FlutterMap(
 options: MapOptions(initialCenter: LatLng(s.lat, s.lon), initialZoom: 15.5),
 children: [
-TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'ru.parus.app'),
+TileLayer(urlTemplate: 'https://openstreetmap.org{z}/{x}/{y}.png', userAgentPackageName: 'ru.parus.app'),
 MarkerLayer(markers: mapMarkers),
 ],
 )

@@ -127,9 +127,6 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
           height: 40,
           child: Column(
             children: [
-          const SailingInstrumentsGrid8(),
-          const StartLineRadarWidget(),
-          const SizedBox(height: 10),
               Icon(Icons.location_on, color: col, size: 22),
               Text(
                 m['name'] ?? k,
@@ -202,6 +199,9 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
                 if (r == 'umpire') ..._buildUmpirePanel(s),
                 if (r == 'measurer') ..._buildMeasurerPanel(s),
                 if (r == 'shore_judge') ..._buildShoreJudgePanel(s),
+                const SailingInstrumentsGrid8(),
+                const StartLineRadarWidget(),
+                const SizedBox(height: 10),
                 if (r == 'coach') ..._buildCoachWaterPanel(s),
               ],
             ),
@@ -375,7 +375,7 @@ List<Widget> _buildStartJudgePanel(TelemetryService s) {
         onPressed: () async {
           final rows = List.generate(ocsBoats.length, (i) => {'row_order': i + 1, 'sail_number': ocsBoats[i]['sail_number'], 'penalty_code': ocsBoats[i]['auto_ocs_flag'], 'note': 'Старт. судно'});
           try {
-            await http.post(s.buildHttpUri('/api/races/1/protocols'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'protocol_type': 'START', 'rows': rows}));
+            await http.post(s.buildHttpUri('/api/races/${s.raceNumber}/protocols'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'protocol_type': 'START', 'rows': rows}));
             if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Протокол №2 (${rows.length} наруш.) передан Секретарю!')));
           } catch (_) {}
         },
