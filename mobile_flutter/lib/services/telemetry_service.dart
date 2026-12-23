@@ -59,6 +59,9 @@ class TelemetryService extends ChangeNotifier {
   String insuranceInfo = 'Полис-2026';
   String rusadaOk = 'OK';
   String deviceUuid = '';
+  String staffCategory = 'СС1К / Тренер';
+  String staffCity = 'Снежинск';
+  String staffValidTo = '2028-12-31';
   double liveWindSpeedKts = 12.0;
   double liveLeewayDeg = 2.8;
   double liveVppTargetKts = 4.2;
@@ -187,6 +190,9 @@ class TelemetryService extends ChangeNotifier {
     regionRf = p.getString('${_portfolioPrefix}regionRf') ?? regionRf;
     insuranceInfo = p.getString('${_portfolioPrefix}insuranceInfo') ?? insuranceInfo;
     rusadaOk = p.getString('${_portfolioPrefix}rusadaOk') ?? rusadaOk;
+    staffCategory = p.getString('${_portfolioPrefix}staffCategory') ?? staffCategory;
+    staffCity = p.getString('${_portfolioPrefix}staffCity') ?? staffCity;
+    staffValidTo = p.getString('${_portfolioPrefix}staffValidTo') ?? staffValidTo;
   }
 
   Future<void> saveBoundPortfolio({
@@ -212,6 +218,18 @@ class TelemetryService extends ChangeNotifier {
     await p.setString('regionRf', regionRf);
     await p.setString('insuranceInfo', insuranceInfo);
     await p.setString('rusadaOk', rusadaOk);
+    notifyListeners();
+  }
+
+
+  Future<void> saveStaffPortfolio({required String category, required String city, required String validTo}) async {
+    staffCategory = category.trim();
+    staffCity = city.trim();
+    staffValidTo = validTo.trim();
+    final p = await SharedPreferences.getInstance();
+    await p.setString('${_portfolioPrefix}staffCategory', staffCategory);
+    await p.setString('${_portfolioPrefix}staffCity', staffCity);
+    await p.setString('${_portfolioPrefix}staffValidTo', staffValidTo);
     notifyListeners();
   }
 

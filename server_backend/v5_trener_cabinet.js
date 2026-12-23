@@ -48,7 +48,7 @@ function buildCompareSvg(list) {
                 <input id="tr-edit-age" type="number" class="dark-input" value="9" style="width:62px;font-size:11px;" placeholder="Возраст">
                 <input id="tr-edit-wt" type="number" step="0.1" class="dark-input" value="20.0" style="width:70px;font-size:11px;" placeholder="Вес кг">
                 <button class="btn btn-green btn-xs" id="tr-edit-save">💾 Сохранить карточку</button>
-            </div><table class="sr-table"><thead><tr><th>Выбор</th><th>Парус</th><th>Спортсмен</th><th>Класс</th><th>Группа</th><th>Возраст</th><th>Вес</th><th>Команда</th></tr></thead><tbody>${rows}</tbody></table><div id="tr-cmp-out" style="margin-top:10px;"></div><div id="tr-plans-hist" style="margin-top:8px;font-size:11px;"></div><div id="tr-kb-box" style="margin-top:12px;padding-top:10px;border-top:1px solid #1e293b;">
+            </div><table class="sr-table"><thead><tr><th>Выбор</th><th>Парус</th><th>Спортсмен</th><th>Класс</th><th>Группа</th><th>Возраст</th><th>Вес</th><th>Команда</th></tr></thead><tbody>${rows}</tbody></table><div id="tr-cmp-out" style="margin-top:10px;"></div><div id="tr-plans-hist" style="margin-top:8px;font-size:11px;"></div><div id="tr-jrn-box" style="margin-top:12px;padding-top:10px;border-top:1px solid #1e293b;"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;"><b style="color:#4ade80;font-size:12px;">📈 Журнал эффективности разборов и «Умное толкование» (Ebobo)</b><input id="tr-jrn-note" class="dark-input" placeholder="Пометка тренера к серии гонок..." style="font-size:11px;min-width:210px;"><button class="btn btn-green btn-xs" id="tr-jrn-save">📌 Зафиксировать срез в журнал</button></div><div id="tr-jrn-list" style="max-height:200px;overflow-y:auto;font-size:11px;"></div></div><div id="tr-kb-box" style="margin-top:12px;padding-top:10px;border-top:1px solid #1e293b;">
                 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;">
                     <b style="color:#38bdf8;font-size:12px;">📚 База знаний (Documents · Спецификации · SailingRaces)</b>
                     <input id="tr-kb-q" class="dark-input" placeholder="Поиск по названию или теме..." style="font-size:11px;min-width:190px;">
@@ -78,6 +78,18 @@ function buildCompareSvg(list) {
         };
         document.getElementById("tr-kb-find").onclick = loadKb;
         loadKb();
+        const loadJournal = async () => {
+            const box = document.getElementById("tr-jrn-list");
+            if (!box) return;
+            const j = await (await fetch(`/api/v5/trener_docs/debrief_journal?coach=${encodeURIComponent(coachNick || "Ebobo")}`)).json();
+            const trRows = (j.trends || []).map(t => `<div style="padding:5px 7px;border-bottom:1px solid #1e293b;"><b style="color:#f8fafc;">${t.sail_number}</b> (${t.athlete}) · Гонок: ${t.races} · ΔVMG: <b style="color:${t.delta_vmg >= 0 ? "#4ade80" : "#f87171"};">${t.delta_vmg >= 0 ? "+" : ""}${t.delta_vmg} уз</b> · <b style="color:#fde047;">${t.verdict}</b><div style="color:#93c5fd;">🧠 ${t.smart_interpretation}</div></div>`).join("");
+            box.innerHTML = `<div style="color:#94a3b8;margin-bottom:4px;">Записей в журнале: <b>${j.entries_count || 0}</b> · Файл: <code>${j.journal_file || ""}</code></div>` + (trRows || "Накопление данных гонок...");
+        };
+        document.getElementById("tr-jrn-save").onclick = async () => {
+            await fetch("/api/v5/trener_docs/debrief_journal", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ coach: coachNick || "Ebobo", note: document.getElementById("tr-jrn-note")?.value || "" }) });
+            loadJournal();
+        };
+        loadJournal();
         const loadSavedPlans = async () => {
             const box = document.getElementById("tr-plans-hist");
             if (!box) return;

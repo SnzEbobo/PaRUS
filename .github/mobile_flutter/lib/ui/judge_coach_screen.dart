@@ -103,6 +103,45 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
     _sailCtrl.clear();
   }
 
+
+  void _openStaffPortfolioSheet() {
+    final s = widget.service;
+    final catCtrl = TextEditingController(text: s.staffCategory);
+    final cityCtrl = TextEditingController(text: s.staffCity);
+    final valCtrl = TextEditingController(text: s.staffValidTo);
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF0F172A),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(ctx).viewInsets.bottom + 16),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Портфолио (${_roleTitle(s.role)}) · ${s.deviceUuid}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF38BDF8))),
+              const SizedBox(height: 10),
+              TextField(controller: catCtrl, decoration: const InputDecoration(labelText: 'Категория судьи / тренера (ССВК, СС1К, Тренер)', isDense: true)),
+              const SizedBox(height: 8),
+              TextField(controller: cityCtrl, decoration: const InputDecoration(labelText: 'Город / Субъект РФ', isDense: true)),
+              const SizedBox(height: 8),
+              TextField(controller: valCtrl, decoration: const InputDecoration(labelText: 'Срок действия удостоверения (ГГГГ-ММ-ДД)', isDense: true)),
+              const SizedBox(height: 12),
+              ElevatedButton(
+                onPressed: () async {
+                  await s.saveStaffPortfolio(category: catCtrl.text, city: cityCtrl.text, validTo: valCtrl.text);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+                child: const Text('Сохранить на этом телефоне'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.service;
@@ -165,6 +204,7 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
         backgroundColor: const Color(0xFF111827),
         title: Text('${_roleTitle(r)} · ${s.isConnected ? '4G OK' : 'ОФФЛАЙН'}'),
         actions: [
+          IconButton(tooltip: 'Портфолио', icon: const Icon(Icons.badge_outlined), onPressed: _openStaffPortfolioSheet),
           IconButton(
             icon: const Icon(Icons.my_location),
             onPressed: () => _mapCtrl.move(LatLng(s.lat, s.lon), 15.5),

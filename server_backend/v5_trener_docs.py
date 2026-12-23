@@ -173,3 +173,43 @@ async def mobile_coach_summary():
     band = "light_flat" if tws < 8 else ("medium_flat" if tws <= 13 else "strong_flat")
     tie_k = "light" if tws < 8 else ("medium" if tws <= 13 else "strong")
     return {"ok": True, "tws": round(tws, 1), "rake_cm": (ns.get("mast_rake_cm") or {}).get(band, 279), "sail_ties_mm": (ns.get("sail_ties_mm_top_down") or {}).get(tie_k, "0-2-2-2-3-3-2-1"), "brain": list(brain.values())[:6]}
+
+@router.get("/api/v5/trener_docs/debrief_journal")
+async def get_debrief_journal(coach: str = "Ebobo"):
+    d = _coach_dir(coach)
+    jp = os.path.join(d, "debrief_journal.json")
+    hist = json.load(open(jp, encoding="utf-8")) if os.path.exists(jp) else []
+    bp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "SIMULATION", "fleet_brain.json")
+    brain = json.load(open(bp, encoding="utf-8")) if os.path.exists(bp) else {}
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT race_num, sail_number, athlete_name, avg_sog, avg_vmg, avg_heel, heel_std, avg_rudder, avg_tack_loss_m FROM coach_telemetry_logs ORDER BY race_num ASC, sail_number ASC").fetchall()]
+    conn.close()
+    by_sail = {}
+    for r in rows:
+        by_sail.setdefault(str(r["sail_number"]).upper(), []).append(r)
+    trends = []
+    for sl in sorted(by_sail.keys(), key=lambda x: _sail_sort_key({"sail_number": x})):
+        seq = by_sail[sl]
+        first, last = seq[0], seq[-1]
+        dvmg = round(float(last["avg_vmg"] or 0) - float(first["avg_vmg"] or 0), 2)
+        dheel = round(abs(float(last["avg_heel"] or 0) - 10.5) - abs(float(first["avg_heel"] or 0) - 10.5), 2)
+        b_key = "OPTI_" + "".join(ch for ch in sl if ch.isdigit())
+        b = brain.get(b_key) or {}
+        bdeg, bm, opt_twa = b.get("bias_deg", 0.0), b.get("bias_m", 0.0), b.get("opt_twa", 45.0)
+        end_lbl = "Старт. буй" if float(bm or 0) < 0 else "Судно ГК"
+        smart = f"Перекос линии (Bias): {bdeg}° ({bm} м) · Выгоднее: {end_lbl}. Опт. угол лавировки {opt_twa}°. Крен {last['avg_heel']}° (руль {last['avg_rudder']}°)."
+        verdict = "РОСТ ЭФФЕКТИВНОСТИ" if (dvmg > 0 or dheel < 0) else ("СТАБИЛЬНО" if dvmg == 0 else "НУЖНА КОРРЕКЦИЯ")
+        trends.append({"sail_number": sl, "athlete": last["athlete_name"], "races": len(seq), "vmg_first": first["avg_vmg"], "vmg_last": last["avg_vmg"], "delta_vmg": dvmg, "heel_last": last["avg_heel"], "verdict": verdict, "smart_interpretation": smart})
+    return {"ok": True, "coach": coach, "journal_file": jp, "entries_count": len(hist), "saved_entries": hist[-15:], "trends": trends}
+
+@router.post("/api/v5/trener_docs/debrief_journal")
+async def record_debrief_snapshot(payload: dict):
+    coach = str(payload.get("coach") or "Ebobo")
+    note = str(payload.get("note") or "Контрольная фиксация после гонки").strip()
+    cur = await get_debrief_journal(coach)
+    jp = cur["journal_file"]
+    hist = json.load(open(jp, encoding="utf-8")) if os.path.exists(jp) else []
+    snap = {"ts": time.strftime("%d.%m.%Y %H:%M"), "note": note, "trends": cur["trends"]}
+    hist.append(snap)
+    json.dump(hist, open(jp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    return {"ok": True, "entries_count": len(hist), "snapshot": snap}
