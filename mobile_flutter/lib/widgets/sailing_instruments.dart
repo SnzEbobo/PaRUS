@@ -87,7 +87,8 @@ class StartLineRadarWidget extends StatelessWidget {
   final double dtl, ttb;
   final int secToStart;
   final double cog, sog;
-  const StartLineRadarWidget({super.key, this.dtl = 18.5, this.ttb = -1.2, this.secToStart = 38, this.cog = 12, this.sog = 5.4});
+  final VoidCallback? onPingPin, onSyncTimer, onPingBoat;
+  const StartLineRadarWidget({super.key, this.dtl = 18.5, this.ttb = -1.2, this.secToStart = 38, this.cog = 12, this.sog = 5.4, this.onPingPin, this.onSyncTimer, this.onPingBoat});
 
   @override
   Widget build(BuildContext context) {
@@ -105,11 +106,11 @@ class StartLineRadarWidget extends StatelessWidget {
           const SizedBox(height: 8),
           Row(
             children: [
-              Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFD97706), padding: const EdgeInsets.symmetric(vertical: 12)), onPressed: () {}, child: const Text("PING PIN", style: TextStyle(fontWeight: FontWeight.bold)))),
+              Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFD97706), padding: const EdgeInsets.symmetric(vertical: 12)), onPressed: onPingPin, child: const Text("PING PIN", style: TextStyle(fontWeight: FontWeight.bold)))),
               const SizedBox(width: 6),
-              Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), padding: const EdgeInsets.symmetric(vertical: 12)), onPressed: () {}, child: const Text("SYNC 5:00", style: TextStyle(fontWeight: FontWeight.bold)))),
+              Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), padding: const EdgeInsets.symmetric(vertical: 12)), onPressed: onSyncTimer, child: const Text("SYNC 5:00", style: TextStyle(fontWeight: FontWeight.bold)))),
               const SizedBox(width: 6),
-              Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF059669), padding: const EdgeInsets.symmetric(vertical: 12)), onPressed: () {}, child: const Text("PING BOAT", style: TextStyle(fontWeight: FontWeight.bold)))),
+              Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF059669), padding: const EdgeInsets.symmetric(vertical: 12)), onPressed: onPingBoat, child: const Text("PING BOAT", style: TextStyle(fontWeight: FontWeight.bold)))),
             ],
           ),
           const SizedBox(height: 6),

@@ -2277,7 +2277,7 @@ window.openSlesarkaGaugesBench = function() {
 
     if (!body) return;
 
-    body.innerHTML = `<div class="panel-section"><h3>📟 Стенд 17 приборов (B&G H5000 / Expedition / ESP32 * UDP 10110)</h3>
+    body.innerHTML = `<div class="panel-section"><h3>📟 Стенд 17 приборов (B&G H5000 / Expedition / ESP32 ? UDP 10110)</h3>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;background:#0c0f14;padding:12px;border-radius:10px;margin-bottom:12px;">
 

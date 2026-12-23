@@ -473,7 +473,7 @@ padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
 child: Column(
 mainAxisAlignment: MainAxisAlignment.center,
 children: [
-Text(label, style: TextStyle(fontSize: 10.5 * _tileScale, color: Colors.white60, fontWeight: FontWeight.w700)),
+Text(label, style: TextStyle(fontSize: 10.5 * _tileScale, color: s.sunMode ? Colors.black54 : Colors.white60, fontWeight: FontWeight.w700)),
 const SizedBox(height: 2),
 Text(
 val,

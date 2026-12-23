@@ -144,11 +144,11 @@ function buildPolarChartSvg(res) {
 
     window.renderPolarTabInCoach = async function(body) {
 
-        body.innerHTML = `<div style="color:#38bdf8;padding:12px;">\u23f3 \u041f\u043e\u0441\u0442\u0440\u043e\u0435\u043d\u0438\u0435 \u043f\u043e\u043b\u044f\u0440\u043d\u043e\u0439 \u043c\u0430\u0442\u0440\u0438\u0446\u044b TWS \u00d7 * TWA...</div>`;
+        body.innerHTML = `<div style="color:#38bdf8;padding:12px;">\u23f3 \u041f\u043e\u0441\u0442\u0440\u043e\u0435\u043d\u0438\u0435 \u043f\u043e\u043b\u044f\u0440\u043d\u043e\u0439 \u043c\u0430\u0442\u0440\u0438\u0446\u044b TWS \u00d7 TWA...</div>`;
 
         const res = await (await fetch("/api/v5/polar/matrix")).json();
 
-        const tRows = (res.targets || []).map(t => `<tr style="border-bottom:1px solid #1e293b;"><td><b>${t.tws} \u0443\u0437</b></td><td style="color:#22c55e;">TWA ${t.up_twa}\u00b0 \u00b7 * BS ${t.up_bs} \u0443\u0437 \u00b7 <b>VMG ${t.up_vmg} \u0443\u0437</b></td><td style="color:#38bdf8;">TWA ${t.dn_twa}\u00b0 \u00b7 * BS ${t.dn_bs} \u0443\u0437 \u00b7 <b>VMG ${t.dn_vmg} \u0443\u0437</b></td></tr>`).join("");
+        const tRows = (res.targets || []).map(t => `<tr style="border-bottom:1px solid #1e293b;"><td><b>${t.tws} \u0443\u0437</b></td><td style="color:#22c55e;">TWA ${t.up_twa}\u00b0 \u00b7 BS ${t.up_bs} \u0443\u0437 \u00b7 <b>VMG ${t.up_vmg} \u0443\u0437</b></td><td style="color:#38bdf8;">TWA ${t.dn_twa}\u00b0 \u00b7 BS ${t.dn_bs} \u0443\u0437 \u00b7 <b>VMG ${t.dn_vmg} \u0443\u0437</b></td></tr>`).join("");
 
         body.innerHTML = `<div class="panel-section"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><h3>\ud83d\udcd0 \u041a\u0430\u043b\u0438\u0431\u0440\u043e\u0432\u043a\u0430 \u043f\u043e\u043b\u044f\u0440\u043d\u043e\u0439 \u0434\u0438\u0430\u0433\u0440\u0430\u043c\u043c\u044b \u0438 * Target VMG</h3><a href="/api/v5/polar/export_csv" class="btn btn-green btn-sm">\u2b07 \u0421\u043a\u0430\u0447\u0430\u0442\u044c CSV (Expedition)</a></div><table style="width:100%;border-collapse:collapse;font-size:12px;text-align:left;"><thead><tr style="background:#1e293b;color:#94a3b8;"><th>\u0412\u0435\u0442\u0435\u0440 (TWS)</th><th>\u041e\u043f\u0442\u0438\u043c\u0430\u043b\u044c\u043d\u0430\u044f \u043b\u0430\u0432\u0438\u0440\u043e\u0432\u043a\u0430 (Upwind VMG)</th><th>\u041e\u043f\u0442\u0438\u043c\u0430\u043b\u044c\u043d\u044b\u0439 \u0444\u043e\u0440\u0434\u0435\u0432\u0438\u043d\u0434 (Downwind VMG)</th></tr></thead><tbody>${tRows}</tbody></table></div>`.replace('<table ', buildPolarChartSvg(res) + '<table ');
 
@@ -164,7 +164,7 @@ function buildPolarChartSvg(res) {
 
             <div style="background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:12px;margin-bottom:10px;">
 
-                <h4 * style="color:#38bdf8;margin:0 0 8px 0;">${inst.name}</h4>
+                <h4 style="color:#38bdf8;margin:0 0 8px 0;">${inst.name}</h4>
 
                 ${(inst.drills || []).filter(d => !window._drillFmt || window._drillFmt === 'all' || (d.formats || ['fleet']).includes(window._drillFmt)).map(d => `
 

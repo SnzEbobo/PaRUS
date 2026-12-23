@@ -306,9 +306,7 @@ input[type="number"] { width: 50px; text-align: center; }
 }
 
 /* ЖЁСТКИЙ КОНТРАСТ ВНУТРИ ВСЕХ КАБИНЕТОВ (СУДЕЙКА, ТРЕНЕРСКАЯ, ОФИС, СЛЕСАРКА) */
-.modal-body, .modal-body div, .modal-body p, .modal-body span, .modal-body label {
-    color: #f1f5f9 !important;
-}
+.modal-body { color: #f1f5f9; padding: 14px; overflow-y: auto; flex: 1; }
 .modal-body input, .modal-body select, .modal-body textarea {
     background-color: #1e293b !important;
     color: #ffffff !important;
@@ -337,13 +335,11 @@ input[type="number"] { width: 50px; text-align: center; }
     border: 1px solid #1e293b !important;
     padding: 6px 8px !important;
 }
-.modal-body button {
-    background-color: #0284c7 !important;
-    color: #ffffff !important;
-    border: 1px solid #38bdf8 !important;
-    border-radius: 6px !important;
-    padding: 5px 10px !important;
-    cursor: pointer !important;
+.modal-body .btn {
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 6px;
+    padding: 6px 11px;
+    cursor: pointer;
 }
 .leaflet-marker-icon, .leaflet-zoom-animated { will-change: transform; transform: translate3d(0, 0, 0); backface-visibility: hidden; }
 

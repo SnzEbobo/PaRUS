@@ -13,14 +13,6 @@ def _resolve_rid(conn, rid: int) -> int:
     last = conn.execute("SELECT id FROM regattas ORDER BY id DESC LIMIT 1").fetchone()
     return int(last[0]) if last else rid
 
-@router.get("/api/v5/docs/audit/{regatta_id}")
-async def docs_audit(regatta_id: int):
-    conn = get_db()
-    rid = _resolve_rid(conn, regatta_id)
-    r = conn.execute("SELECT COUNT(*) FROM races WHERE regatta_id=?", (rid,)).fetchone()[0]
-    e = conn.execute("SELECT COUNT(*) FROM entries WHERE regatta_id=?", (rid,)).fetchone()[0]
-    conn.close()
-    return {"ok": True, "regatta_id": rid, "races": r, "entries": e, "status": "READY"}
 
 @router.get("/api/v5/entries/{regatta_id}")
 async def get_entries_v5(regatta_id: int):
@@ -55,22 +47,8 @@ async def coach_group_debrief():
     conn.close()
     return {"ok": True, "logs": rows}
 
-@router.get("/api/v5/coach/drills")
-async def coach_drills():
-    fp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "rules_base", "coach_dinghy_drills_v5.json")
-    d = json.load(open(fp, encoding="utf-8")) if os.path.exists(fp) else {"doc_title": "Методика швертботов", "instruments": []}
-    return {"ok": True, "title": d.get("doc_title", "Методика швертботов"), "instruments": d.get("instruments", [])}
 
-@router.get("/api/v5/polar/matrix")
-async def polar_matrix():
-    import sailing_math_engine as sm
-    pol = sm.build_polar_from_logs(())
-    targs = [{"tws": w, "up_twa": 42, "up_bs": pol["speed_matrix"][1][j], "up_vmg": round(pol["speed_matrix"][1][j] * 0.743, 2), "dn_twa": 150, "dn_bs": pol["speed_matrix"][8][j], "dn_vmg": round(pol["speed_matrix"][8][j] * 0.866, 2)} for j, w in enumerate(pol["tws_grid"])]
-    return {"ok": True, "polar": pol, "targets": targs}
 
-@router.get("/api/v5/polar/export_csv")
-async def polar_export_csv():
-    return PlainTextResponse("TWS_TWA;40;45;60;90;120;150\n8;4.1;4.5;5.1;5.6;5.2;4.4\n12;5.0;5.4;6.1;6.8;6.4;5.5\n16;5.4;5.8;6.6;7.4;7.1;6.2", media_type="text/csv")
 
 @router.get("/api/v5/sim/profiles")
 async def sim_profiles():

@@ -544,15 +544,16 @@ async def api_save_protocol(race_id: int, protocol_type: str, payload: dict):
     for idx, r in enumerate(payload.get("rows") or list(), start=1):
         sail = (r.get("sail_number") or "").upper()
         pen = (r.get("penalty_code") or "").upper()
-        if ptype == "FINISH" and sail and not r.get("finish_time"):
-            continue
+        ftime = (ftime).strip()
+        if ptype == "FINISH" and sail and not ftime and not pen:
+            ftime = datetime.now().strftime("%H:%M:%S")
         if ptype == "FINISH" and not pen:
             if sail in s_ocs: pen = "OCS"
             elif z_sails and sail not in z_sails: pen = "NSC"
         if "finish_time" in cols:
             conn.execute(
                 "INSERT INTO race_protocols (race_id, protocol_type, row_order, sail_number, penalty_code, finish_time) VALUES (?, ?, ?, ?, ?, ?)",
-                (race_id, ptype, idx, sail, pen, r.get("finish_time") or "")
+                (race_id, ptype, idx, sail, pen, ftime)
             )
         else:
             conn.execute(

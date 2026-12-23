@@ -258,7 +258,16 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
       child: Text('Ebobo · TWS ${m['tws'] ?? 12} уз · Рейк ${m['rake_cm'] ?? 279} см · Сезинги ${m['sail_ties_mm'] ?? '0-2-2-2-3-3-2-1'} мм\n$ban', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFBAE6FD))),
     );
   },
-), ListTile(dense: true, tileColor: const Color(0xFF0F172A), title: const Text('Кабинет Тренера: RUS 101 vs RUS 102', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)), subtitle: const Text('3 фазы: Старт 60 с · Лавировка (8–12°) · Огибания 3×LOA', style: TextStyle(fontSize: 11)), trailing: const Icon(Icons.analytics_outlined), onTap: () async { try { final m = jsonDecode((await http.get(s.buildHttpUri('/api/v5/trener_docs/mobile_summary'))).body); final st = jsonDecode((await http.get(s.buildHttpUri('/api/v5/standings/${s.activeRegattaId}/1'))).body); final ban = (st['series_status']?['banner'] ?? 'Серия зачётна (IODA 2024)').toString(); if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 7), content: Text('TWS ${m['tws']} уз · Рейк ${m['rake_cm']} см · Сезинги ${m['sail_ties_mm']} мм · $ban'))); } catch (_) {} }), const SailingInstrumentsGrid8(), const StartLineRadarWidget(), const SizedBox(height: 10), ..._buildCoachWaterPanel(s)],
+), ListTile(dense: true, tileColor: const Color(0xFF0F172A), title: const Text('Кабинет Тренера: RUS 101 vs RUS 102', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)), subtitle: const Text('3 фазы: Старт 60 с · Лавировка (8–12°) · Огибания 3×LOA', style: TextStyle(fontSize: 11)), trailing: const Icon(Icons.analytics_outlined), onTap: () async { try { final m = jsonDecode((await http.get(s.buildHttpUri('/api/v5/trener_docs/mobile_summary'))).body); final st = jsonDecode((await http.get(s.buildHttpUri('/api/v5/standings/${s.activeRegattaId}/1'))).body); final ban = (st['series_status']?['banner'] ?? 'Серия зачётна (IODA 2024)').toString(); if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 7), content: Text('TWS ${m['tws']} уз · Рейк ${m['rake_cm']} см · Сезинги ${m['sail_ties_mm']} мм · $ban'))); } catch (_) {} }), SailingInstrumentsGrid8(
+      awa: s.appWindDeg, twa: (s.compassDeg - s.targetWindDirDeg + 540) % 360 - 180,
+      aws: s.appWindKts, tws: s.liveWindSpeedKts, hdg: s.compassDeg, cog: s.cogDeg,
+      twd: s.targetWindDirDeg, bs: s.sogKnots, sog: s.sogKnots, vmg: s.vmgKnots,
+      heel: s.heelDeg, pitch: s.pitchDeg, rudder: s.rudderDeg, loadKg: s.sheetLoadKg,
+    ),
+    StartLineRadarWidget(
+      dtl: s.distToStartLineM, ttb: s.burnTimeSec, cog: s.cogDeg, sog: s.sogKnots, onPingPin: () => s.pingMark('start_pin'), onSyncTimer: s.syncStartTimerToNearestMinute, onPingBoat: () => s.pingMark('rc_boat'),
+      secToStart: s.startTimestamp > 0 ? ((s.startTimestamp + s.timerSyncOffsetSec) - DateTime.now().millisecondsSinceEpoch / 1000).round().clamp(0, 3600) : 0,
+    ), const SizedBox(height: 10), ..._buildCoachWaterPanel(s)],
               ],
             ),
           ),
