@@ -1,3 +1,41 @@
+window._lastEvoData = null;
+window._printAthleteEvolution = function () {
+    const r = window._lastEvoData;
+    if (!r) return;
+    const rows = (r.points || []).map(pt => `<tr><td>${pt.ts}</td><td>${pt.vmg}</td><td>${pt.heel}°</td><td>${pt.verdict}</td><td>${pt.smart}</td></tr>`).join("");
+    const html = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Отчёт эволюции ${r.sail_number}</title><style>body{font-family:Arial,sans-serif;margin:24px;color:#0f172a}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #334155;padding:5px 7px;text-align:left}th{background:#f1f5f9}</style></head><body><h2>Отчёт эволюции спортсмена: ${r.sail_number} (тренер ${r.coach})</h2><p><b>Период:</b> ${r.date_from || "начало"} — ${r.date_to || "текущая дата"} · <b>Срезов:</b> ${r.count || 0} · <b>ΔVMG:</b> ${r.delta_vmg_period || 0} уз · <b>ΔКрен:</b> ${r.delta_heel_period || 0}°</p><table><thead><tr><th>Дата / Гонка</th><th>VMG (уз)</th><th>Крен</th><th>Оценка</th><th>Умное толкование</th></tr></thead><tbody>${rows}</tbody></table><script>window.print();</script></body></html>`;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+    a.download = `Evolution_${String(r.sail_number || "RUS").replace(/\s+/g, "_")}.html`;
+    a.click();
+};
+
+function buildEvolutionSvg(pts) {
+    if (!pts || pts.length < 2) return "";
+    const w = 660, h = 115;
+    const maxV = Math.max(3.5, ...pts.map(x => Number(x.vmg || 0)));
+    const maxH = Math.max(18.0, ...pts.map(x => Number(x.heel || 0)));
+    const vLine = pts.map((p, i) => `${(34 + (i / (pts.length - 1)) * (w - 50)).toFixed(1)},${(h - 20 - (Number(p.vmg || 0) / maxV) * (h - 36)).toFixed(1)}`).join(" ");
+    const hLine = pts.map((p, i) => `${(34 + (i / (pts.length - 1)) * (w - 50)).toFixed(1)},${(h - 20 - (Number(p.heel || 0) / maxH) * (h - 36)).toFixed(1)}`).join(" ");
+    return `<svg width="100%" viewBox="0 0 ${w} ${h}" style="background:#020617;border:1px solid #1e293b;border-radius:8px;margin:6px 0;"><line x1="34" y1="${h - 20}" x2="${w - 16}" y2="${h - 20}" stroke="#334155"/><polyline fill="none" stroke="#4ade80" stroke-width="2.2" points="${vLine}"/><polyline fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="4,3" points="${hLine}"/><text x="38" y="13" fill="#4ade80" font-size="10">━━ VMG (уз)</text><text x="128" y="13" fill="#f59e0b" font-size="10">┅┅ Крен (°)</text></svg>`;
+}
+window._openAthleteEvolution = async function (coachNick, sail, allTime) {
+    const box = document.getElementById("tr-evo-panel");
+    if (!box) return;
+    if (allTime) {
+        const df = document.getElementById("tr-evo-from"), dt = document.getElementById("tr-evo-to");
+        if (df) df.value = "";
+        if (dt) dt.value = "";
+    }
+    const fVal = document.getElementById("tr-evo-from")?.value || "";
+    const tVal = document.getElementById("tr-evo-to")?.value || "";
+    const url = `/api/v5/trener_docs/athlete_evolution?coach=${encodeURIComponent(coachNick || "Ebobo")}&sail=${encodeURIComponent(sail)}&date_from=${encodeURIComponent(fVal)}&date_to=${encodeURIComponent(tVal)}`;
+    const r = await (await fetch(url)).json();
+    window._lastEvoData = r;
+    const rows = (r.points || []).map(pt => `<div style="padding:3px 6px;border-bottom:1px solid #1e293b;"><b>${pt.ts}</b> · VMG: <b style="color:#4ade80;">${pt.vmg} уз</b> · Крен: <b style="color:#fde047;">${pt.heel}°</b> · ${pt.verdict}<div style="color:#93c5fd;font-size:10.5px;">${pt.smart}</div></div>`).join("");
+    box.innerHTML = `<div class="rrs-box" style="margin-top:8px;border-left:3px solid #38bdf8;"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;"><b>📊 Эволюция: ${r.sail_number || sail}</b><span style="color:#94a3b8;">Срезов: ${r.count || 0} · ΔVMG: ${Number(r.delta_vmg_period || 0) >= 0 ? "+" : ""}${Number(r.delta_vmg_period || 0)} уз · ΔКрен: ${Number(r.delta_heel_period || 0) >= 0 ? "+" : ""}${Number(r.delta_heel_period || 0)}°</span><input id="tr-evo-from" type="date" class="dark-input" style="font-size:10.5px;" value="${fVal}"><input id="tr-evo-to" type="date" class="dark-input" style="font-size:10.5px;" value="${tVal}"><button class="btn btn-primary btn-xs" onclick="window._openAthleteEvolution('${coachNick || "Ebobo"}','${r.sail_number}',false)">По датам</button><button class="btn btn-dark btn-xs" onclick="window._openAthleteEvolution('${coachNick || "Ebobo"}','${r.sail_number}',true)">Весь период</button><button class="btn btn-green btn-xs" onclick="window._printAthleteEvolution()">🖨 Отчёт (.html)</button></div>${buildEvolutionSvg(r.points || [])}<div style="max-height:150px;overflow-y:auto;">${rows || "Нет срезов за выбранный период."}</div></div>`;
+};
+
 function buildHeelCurveSvg(list) {
     const withPts = (list || []).filter(c => Array.isArray(c.heel_series) && c.heel_series.length > 1);
     if (!withPts.length) return "";
@@ -48,7 +86,7 @@ function buildCompareSvg(list) {
                 <input id="tr-edit-age" type="number" class="dark-input" value="9" style="width:62px;font-size:11px;" placeholder="Возраст">
                 <input id="tr-edit-wt" type="number" step="0.1" class="dark-input" value="20.0" style="width:70px;font-size:11px;" placeholder="Вес кг">
                 <button class="btn btn-green btn-xs" id="tr-edit-save">💾 Сохранить карточку</button>
-            </div><table class="sr-table"><thead><tr><th>Выбор</th><th>Парус</th><th>Спортсмен</th><th>Класс</th><th>Группа</th><th>Возраст</th><th>Вес</th><th>Команда</th></tr></thead><tbody>${rows}</tbody></table><div id="tr-cmp-out" style="margin-top:10px;"></div><div id="tr-plans-hist" style="margin-top:8px;font-size:11px;"></div><div id="tr-jrn-box" style="margin-top:12px;padding-top:10px;border-top:1px solid #1e293b;"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;"><b style="color:#4ade80;font-size:12px;">📈 Журнал эффективности разборов и «Умное толкование» (Ebobo)</b><input id="tr-jrn-note" class="dark-input" placeholder="Пометка тренера к серии гонок..." style="font-size:11px;min-width:210px;"><button class="btn btn-green btn-xs" id="tr-jrn-save">📌 Зафиксировать срез в журнал</button></div><div id="tr-jrn-list" style="max-height:200px;overflow-y:auto;font-size:11px;"></div></div><div id="tr-kb-box" style="margin-top:12px;padding-top:10px;border-top:1px solid #1e293b;">
+            </div><table class="sr-table"><thead><tr><th>Выбор</th><th>Парус</th><th>Спортсмен</th><th>Класс</th><th>Группа</th><th>Возраст</th><th>Вес</th><th>Команда</th></tr></thead><tbody>${rows}</tbody></table><div id="tr-cmp-out" style="margin-top:10px;"></div><div id="tr-plans-hist" style="margin-top:8px;font-size:11px;"></div><div id="tr-jrn-box" style="margin-top:12px;padding-top:10px;border-top:1px solid #1e293b;"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;"><b style="color:#4ade80;font-size:12px;">📈 Журнал эффективности разборов и «Умное толкование» (Ebobo)</b><input id="tr-jrn-note" class="dark-input" placeholder="Пометка тренера к серии гонок..." style="font-size:11px;min-width:210px;"><button class="btn btn-green btn-xs" id="tr-jrn-save">📌 Зафиксировать срез в журнал</button></div><div id="tr-jrn-list" style="max-height:200px;overflow-y:auto;font-size:11px;"></div><div id="tr-evo-panel"></div></div><div id="tr-kb-box" style="margin-top:12px;padding-top:10px;border-top:1px solid #1e293b;">
                 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;">
                     <b style="color:#38bdf8;font-size:12px;">📚 База знаний (Documents · Спецификации · SailingRaces)</b>
                     <input id="tr-kb-q" class="dark-input" placeholder="Поиск по названию или теме..." style="font-size:11px;min-width:190px;">
@@ -82,7 +120,7 @@ function buildCompareSvg(list) {
             const box = document.getElementById("tr-jrn-list");
             if (!box) return;
             const j = await (await fetch(`/api/v5/trener_docs/debrief_journal?coach=${encodeURIComponent(coachNick || "Ebobo")}`)).json();
-            const trRows = (j.trends || []).map(t => `<div style="padding:5px 7px;border-bottom:1px solid #1e293b;"><b style="color:#f8fafc;">${t.sail_number}</b> (${t.athlete}) · Гонок: ${t.races} · ΔVMG: <b style="color:${t.delta_vmg >= 0 ? "#4ade80" : "#f87171"};">${t.delta_vmg >= 0 ? "+" : ""}${t.delta_vmg} уз</b> · <b style="color:#fde047;">${t.verdict}</b><div style="color:#93c5fd;">🧠 ${t.smart_interpretation}</div></div>`).join("");
+            const trRows = (j.trends || []).map(t => `<div style="padding:5px 7px;border-bottom:1px solid #1e293b;cursor:pointer;" title="Нажмите для просмотра эволюции и прогресса по датам" onclick="window._openAthleteEvolution('${coachNick || "Ebobo"}','${t.sail_number}',false)"><b style="color:#38bdf8;text-decoration:underline;">${t.sail_number}</b> (${t.athlete}) · Гонок: ${t.races} · ΔVMG: <b style="color:${t.delta_vmg >= 0 ? "#4ade80" : "#f87171"};">${t.delta_vmg >= 0 ? "+" : ""}${t.delta_vmg} уз</b> · <b style="color:#fde047;">${t.verdict}</b><div style="color:#93c5fd;">🧠 ${t.smart_interpretation}</div></div>`).join("");
             box.innerHTML = `<div style="color:#94a3b8;margin-bottom:4px;">Записей в журнале: <b>${j.entries_count || 0}</b> · Файл: <code>${j.journal_file || ""}</code></div>` + (trRows || "Накопление данных гонок...");
         };
         document.getElementById("tr-jrn-save").onclick = async () => {

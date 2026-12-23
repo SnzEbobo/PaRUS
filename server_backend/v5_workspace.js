@@ -611,21 +611,7 @@ async function renderV5JudgeZone() {
     const sub = document.getElementById("v5-judge-subbody");
 
     if (activeJudgeRoleTab === "secretary") {
-
-        sub.innerHTML = `<div class="office-subtabs" style="margin-bottom:10px;">
-
-            <button class="otab-btn active" onclick="activeOfficeSubTab='params';loadOfficeDataInto('v5-sec-box')">1. Параметры и Классы</button>
-
-            <button class="otab-btn" onclick="activeOfficeSubTab='entries';loadOfficeDataInto('v5-sec-box')">2. Мандатная и Участники</button>
-
-            <button class="otab-btn" onclick="activeOfficeSubTab='protocols';loadOfficeDataInto('v5-sec-box')">3. Гонки и 4 Протокола</button>
-
-            <button class="otab-btn" onclick="activeOfficeSubTab='standings';loadOfficeDataInto('v5-sec-box')">4. Результаты и Печать ВФПС</button>
-
-            <button class="otab-btn" onclick="activeOfficeSubTab='docs';loadOfficeDataInto('v5-sec-box')">5. Справочники и Бланки</button>
-
-        </div><div id="v5-sec-box"></div>`;
-
+        sub.innerHTML = `<div id="v5-sec-box"></div>`;
         loadOfficeDataInto("v5-sec-box");
 
     } else if (activeJudgeRoleTab === "chief_judge") {

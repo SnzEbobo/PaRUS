@@ -235,6 +235,7 @@ async def run_simulation():
                 safe_insert(c_log, "coach_telemetry_logs", {"race_num": r_num, "sail_number": bt["sail"], "coach_id": bt["coach_id"], "athlete_name": bt["helm"], "avg_sog": avg_s, "max_sog": round(max(bt["sog_log"]) if bt["sog_log"] else 4.5, 2), "avg_vmg": round(avg_s * 0.71, 2), "avg_heel": round(statistics.mean(bt["heel_log"]), 1) if bt.get("heel_log") else 10.0, "heel_std": round(statistics.pstdev(bt["heel_log"]), 2) if len(bt.get("heel_log", [])) > 1 else 1.2, "avg_rudder": 3.1, "tacks_count": 4, "avg_tack_loss_m": 1.6, "avg_hr": 146, "max_hr": 168, "avg_power_w": 185, "stamina_end_pct": 94.0, "pumping_count": 1, "sail_camber_pct": 12.0, "sail_twist_deg": 9.5, "compact_track_json": json.dumps([round(v, 1) for v in (bt.get("heel_log") or [])[::max(1, len(bt.get("heel_log") or []) // 24)]])})
             c_log.commit(); c_log.close()
             _br = _update_fleet_brain(boats, m, wd)
+            _post(f"/api/v5/trener_docs/debrief_journal", {"coach": _load_sim_cfg()["coach"], "note": f"Авто-разбор гонки #{r_num}"})
             for _f in fleet:
                 if _f["cid"] in _br:
                     _f["advice"] = _br[_f["cid"]]
