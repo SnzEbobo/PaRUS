@@ -52,7 +52,7 @@ class TelemetryService extends ChangeNotifier {
   String helmName = '';
   String vfpsId = '';
   String clubSchool = '';
-  String coachName = '';
+  String coachName = 'Ebobo';
   String birthYear = '2015';
   String rankTitle = '1 юн.';
   String regionRf = 'УРФО';
@@ -684,6 +684,7 @@ final pt = {
 'delta_vmg': double.parse(deltaVmgKts.toStringAsFixed(2)),
 'birth_year': birthYear,
 'rank_title': rankTitle,
+'coach_name': coachName.isEmpty ? 'Ebobo' : coachName,
 'club_name': clubSchool,
 'region_rf': regionRf,
 'insurance_info': insuranceInfo,
