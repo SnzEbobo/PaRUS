@@ -300,7 +300,7 @@ Widget build(BuildContext context) {
           if (!didPop) _confirmEmergencyExit();
         },
         child: Scaffold(
-          backgroundColor: const Color(0xFF070B14),
+          backgroundColor: s.sunMode ? Colors.white : const Color(0xFF070B14),
           appBar: AppBar(
             backgroundColor: const Color(0xFF991B1B),
             automaticallyImplyLeading: false,
@@ -358,7 +358,7 @@ Widget build(BuildContext context) {
                     Expanded(
                       child: Container(
                         padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(color: const Color(0xFF111827), borderRadius: BorderRadius.circular(10), border: Border.all(color: s.distToStartLineM < 0 ? Colors.red : const Color(0xFF0284C7))),
+                        decoration: BoxDecoration(color: s.sunMode ? const Color(0xFFF1F5F9) : const Color(0xFF111827), borderRadius: BorderRadius.circular(10), border: Border.all(color: s.distToStartLineM < 0 ? Colors.red : const Color(0xFF0284C7))),
                         child: Column(children: [
                           Text(s.distToStartLineM < 0 ? 'OCS (ЗА ЛИНИЕЙ)' : 'ДО ЛИНИИ СТАРТА', style: const TextStyle(fontSize: 11, color: Colors.white60)),
                           const SizedBox(height: 4),
@@ -370,7 +370,7 @@ Widget build(BuildContext context) {
                     Expanded(
                       child: Container(
                         padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(color: const Color(0xFF111827), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFF16A34A))),
+                        decoration: BoxDecoration(color: s.sunMode ? const Color(0xFFF1F5F9) : const Color(0xFF111827), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFF16A34A))),
                         child: Column(children: [
                           const Text('СКОРОСТЬ (SOG)', style: TextStyle(fontSize: 11, color: Colors.white60)),
                           const SizedBox(height: 4),
@@ -385,7 +385,7 @@ Widget build(BuildContext context) {
                   children: [
                     Expanded(
                       child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFB91C1C), padding: const EdgeInsets.symmetric(vertical: 14)),
+                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFB91C1C), minimumSize: const Size.fromHeight(58), padding: const EdgeInsets.symmetric(vertical: 16)),
                         icon: const Icon(Icons.flag),
                         label: const Text('ПРОТЕСТ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                         onPressed: () async {
@@ -400,7 +400,7 @@ Widget build(BuildContext context) {
                     const SizedBox(width: 8),
                     Expanded(
                       child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade800, padding: const EdgeInsets.symmetric(vertical: 14)),
+                        style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade800, minimumSize: const Size.fromHeight(58), padding: const EdgeInsets.symmetric(vertical: 16)),
                         icon: const Icon(Icons.build),
                         label: const Text('ЗАМЕНА МК', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                         onPressed: () async {
@@ -414,13 +414,14 @@ Widget build(BuildContext context) {
                     const SizedBox(width: 10),
                     Expanded(
                       child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFD97706), padding: const EdgeInsets.symmetric(vertical: 14)),
+                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFD97706), minimumSize: const Size.fromHeight(58), padding: const EdgeInsets.symmetric(vertical: 16)),
                         onPressed: () {
+                          HapticFeedback.heavyImpact();
                           s.sendJudgeLog({'sail_number': s.sailNumber, 'event': 'PENALTY_TAKEN', 'lat': s.lat, 'lon': s.lon, 'note': 'Выполнен штрафной оборот (Пр. 44)'});
                           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Выполнение штрафа зафиксировано')));
                         },
                         icon: const Icon(Icons.rotate_right),
-                        label: const Text('ШТРАФ 360°', style: TextStyle(fontWeight: FontWeight.bold)),
+                        label: const Text('ШТРАФ 360° / 720°', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
                       ),
                     ),
                   ],
@@ -429,7 +430,7 @@ Widget build(BuildContext context) {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF111827),
+                    color: s.sunMode ? const Color(0xFFF1F5F9) : const Color(0xFF111827),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: Colors.green.shade700),
                   ),
@@ -464,7 +465,7 @@ Widget build(BuildContext context) {
       if (_visibleTiles[key] != true) return;
       tiles.add(
         Container(
-          decoration: BoxDecoration(color: const Color(0xFF111827),
+          decoration: BoxDecoration(color: s.sunMode ? const Color(0xFFF1F5F9) : const Color(0xFF111827),
 border: Border(left: BorderSide(color: accent, width: 5)),
 borderRadius: BorderRadius.circular(10),
 ),
@@ -477,7 +478,7 @@ const SizedBox(height: 2),
 Text(
 val,
 textAlign: TextAlign.center,
-style: TextStyle(fontSize: 20 * _tileScale, fontWeight: FontWeight.w900, color: Colors.white),
+style: TextStyle(fontSize: (s.sunMode ? 36 : 22) * _tileScale, fontWeight: FontWeight.w900, color: s.sunMode ? Colors.black : Colors.white),
 ),
 ],
 ),
@@ -537,11 +538,13 @@ child: Text('${b['sail_number']}\n$kmh км/ч', style: const TextStyle(fontSize
 }
 });
 return Scaffold(
-backgroundColor: const Color(0xFF090D16),
+backgroundColor: s.sunMode ? Colors.white : const Color(0xFF090D16),
 appBar: AppBar(
 backgroundColor: const Color(0xFF111827),
 title: Text('${s.sailNumber} · ${s.sogKmh.toStringAsFixed(1)} км/ч'),
 actions: [
+IconButton(
+tooltip: 'Солнце / Ночь', icon: Icon(s.sunMode ? Icons.dark_mode : Icons.wb_sunny), onPressed: s.toggleSunMode),
 IconButton(
 tooltip: 'Мини-карта флота',
 icon: Icon(_showMiniMap ? Icons.grid_view : Icons.map),
@@ -563,7 +566,22 @@ onPressed: s.calibrateZeroHeel,
 ),
 ],
 ),
-body: _showMiniMap
+body: Column(children: [if (s.sessionMode == 'TRAINING')
+  FutureBuilder<http.Response>(
+    future: http.get(s.buildHttpUri('/api/v5/trener_docs/mobile_summary')),
+    builder: (ctx, snap) {
+      if (!snap.hasData || snap.data!.statusCode != 200) return const SizedBox.shrink();
+      final m = jsonDecode(snap.data!.body);
+      return Container(
+        width: double.infinity,
+        margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(color: s.sunMode ? const Color(0xFFE2E8F0) : const Color(0xFF0F172A), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFF0284C7))),
+        child: Text('Задание Ebobo · TWS ${m['tws']} уз · Рейк ${m['rake_cm']} см · Сезинги ${m['sail_ties_mm']} мм', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: s.sunMode ? Colors.black : const Color(0xFF38BDF8))),
+      );
+    },
+  ),
+Expanded(child: _showMiniMap
 ? FlutterMap(
 options: MapOptions(initialCenter: LatLng(s.lat, s.lon), initialZoom: 15.5),
 children: [
@@ -578,7 +596,7 @@ childAspectRatio: 1.5,
 mainAxisSpacing: 8,
 crossAxisSpacing: 8,
 children: tiles,
-),
+)),]),
 );
 }
 }

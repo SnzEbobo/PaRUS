@@ -196,6 +196,8 @@ def build_full_state() -> Dict[str, Any]:
     conn = get_db()
     st = conn.execute("SELECT * FROM regatta_state WHERE id = 1").fetchone()
     reg = conn.execute("SELECT * FROM regattas WHERE id = ?", (st["active_regatta_id"],)).fetchone()
+    _ar = conn.execute("SELECT id FROM races WHERE regatta_id = ? ORDER BY race_order DESC, id DESC LIMIT 1", (st["active_regatta_id"],)).fetchone()
+    active_race_id = int(_ar[0]) if _ar else int(st["race_number"] or 1)
     t_rows = conn.execute("SELECT * FROM live_telemetry ORDER BY sail_number ASC").fetchall()
     conn.close()
 
@@ -241,6 +243,7 @@ def build_full_state() -> Dict[str, Any]:
         "is_running": bool(st["is_running"]),
         "active_regatta_id": st["active_regatta_id"],
         "race_number": st["race_number"],
+        "active_race_id": active_race_id,
         "status": st["race_status"],
         "start_timestamp": st["start_timestamp"],
         "prep_duration_sec": st["prep_duration_sec"],

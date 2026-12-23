@@ -105,6 +105,9 @@ class TelemetryService extends ChangeNotifier {
   // Данные гонки с сервера
   int activeRegattaId = 1;
   int raceNumber = 1;
+  int activeRaceId = 1;
+  bool sunMode = false;
+  final List<Map<String, dynamic>> offlineRule42Queue = [];
   String prepFlag = 'P';
   double startTimestamp = 0.0;
   Map<String, dynamic> marks = {};
@@ -304,6 +307,34 @@ await p.setString('rusadaOk', rusadaOk);
     } catch (_) {}
   }
 
+
+  void toggleSunMode() {
+    sunMode = !sunMode;
+    HapticFeedback.selectionClick();
+    notifyListeners();
+  }
+
+  Future<void> flushRule42Queue() async {
+    while (offlineRule42Queue.isNotEmpty) {
+      final item = offlineRule42Queue.first;
+      try {
+        final res = await http.post(
+          buildHttpUri('/api/v5/pk/rule42/$activeRegattaId'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode(item),
+        ).timeout(const Duration(seconds: 4));
+        if (res.statusCode == 200) {
+          offlineRule42Queue.removeAt(0);
+        } else {
+          break;
+        }
+      } catch (_) {
+        break;
+      }
+    }
+    notifyListeners();
+  }
+
   Future<void> calibrateZeroHeel() async {
     try {
       await _sensorCtrl.invokeMethod('calibrateZero');
@@ -434,7 +465,7 @@ _trackFile = File('${dir.path}/parus${boatId}_${DateTime.now().millisecondsSince
 var perm = await Geolocator.checkPermission();
 if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
 _gpsSub = Geolocator.getPositionStream(
-locationSettings: const LocationSettings(accuracy: LocationAccuracy.bestForNavigation, distanceFilter: 0),
+locationSettings: LocationSettings(accuracy: sessionMode == 'ONLINE' ? LocationAccuracy.balanced : LocationAccuracy.bestForNavigation, distanceFilter: sessionMode == 'ONLINE' ? 5 : 0),
 ).listen((pos) {
 lat = pos.latitude;
 lon = pos.longitude;
@@ -596,6 +627,7 @@ while (_offlineQueue.isNotEmpty && _ws != null) {
     break;
   }
 }
+flushRule42Queue();
 notifyListeners();
 _ws!.stream.listen((raw) {
 final msg = jsonDecode(raw);
@@ -603,6 +635,7 @@ if (msg['type'] == 'STATE_UPDATE') {
 final r = msg['race'] ?? {};
 activeRegattaId = (r['active_regatta_id'] as num?)?.toInt() ?? activeRegattaId;
 raceNumber = r['race_number'] ?? raceNumber;
+activeRaceId = (r['active_race_id'] as num?)?.toInt() ?? raceNumber;
 prepFlag = r['prep_flag'] ?? prepFlag;
 startTimestamp = (r['start_timestamp'] as num?)?.toDouble() ?? 0.0;
 targetWindDirDeg = (r['wind_dir_deg'] as num?)?.toDouble() ?? targetWindDirDeg;
@@ -697,6 +730,7 @@ final pt = {
 'tacks': tackCount,
 'gybes': gybeCount,
 };
+if (sessionMode == 'ONLINE' && recordedPoints % 5 != 0) { recordedPoints++; notifyListeners(); return; }
 if (_trackFile != null && (sessionMode == 'TRAINING' || sessionMode == 'RACE')) {
 await _trackFile!.writeAsString('${jsonEncode(pt)}\n', mode: FileMode.append);
 recordedPoints++;

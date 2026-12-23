@@ -26,6 +26,7 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
   String _selectedMarkKey = 'rc_boat';
   String _selectedFlag = 'RED_1';
   String _selectedRule = 'Пр. 10';
+  String _shoreFilter = 'ALL';
   String _voiceTranscript = '';
   bool _isListening = false;
   final List<String> _finishLog = [];
@@ -199,11 +200,12 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
     });
 
     return Scaffold(
-      backgroundColor: const Color(0xFF090D16),
+      backgroundColor: s.sunMode ? Colors.white : const Color(0xFF090D16),
       appBar: AppBar(
         backgroundColor: const Color(0xFF111827),
         title: Text('${_roleTitle(r)} · ${s.isConnected ? '4G OK' : 'ОФФЛАЙН'}'),
         actions: [
+          IconButton(tooltip: 'Солнце / Ночь', icon: Icon(s.sunMode ? Icons.dark_mode : Icons.wb_sunny), onPressed: s.toggleSunMode),
           IconButton(tooltip: 'Портфолио', icon: const Icon(Icons.badge_outlined), onPressed: _openStaffPortfolioSheet),
           IconButton(
             icon: const Icon(Icons.my_location),
@@ -239,7 +241,24 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
                 if (r == 'umpire') ..._buildUmpirePanel(s),
                 if (r == 'measurer') ..._buildMeasurerPanel(s),
                 if (r == 'shore_judge') ..._buildShoreJudgePanel(s),
-                if (r == 'coach') ...[ListTile(dense: true, tileColor: const Color(0xFF0F172A), title: const Text('Кабинет Тренера: RUS 101 vs RUS 102', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)), subtitle: const Text('3 фазы: Старт 60 с · Лавировка (8–12°) · Огибания 3×LOA', style: TextStyle(fontSize: 11)), trailing: const Icon(Icons.analytics_outlined), onTap: () async { try { final m = jsonDecode((await http.get(s.buildHttpUri('/api/v5/trener_docs/mobile_summary'))).body); final st = jsonDecode((await http.get(s.buildHttpUri('/api/v5/standings/${s.activeRegattaId}/1'))).body); final ban = (st['series_status']?['banner'] ?? 'Серия зачётна (IODA 2024)').toString(); if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 7), content: Text('TWS ${m['tws']} уз · Рейк ${m['rake_cm']} см · Сезинги ${m['sail_ties_mm']} мм · $ban'))); } catch (_) {} }), const SailingInstrumentsGrid8(), const StartLineRadarWidget(), const SizedBox(height: 10), ..._buildCoachWaterPanel(s)],
+                if (r == 'coach') ...[FutureBuilder<List<http.Response>>(
+  future: Future.wait([
+    http.get(s.buildHttpUri('/api/v5/trener_docs/mobile_summary')),
+    http.get(s.buildHttpUri('/api/v5/standings/${s.activeRegattaId}/1')),
+  ]),
+  builder: (ctx, snap) {
+    if (!snap.hasData) return const SizedBox.shrink();
+    final m = snap.data![0].statusCode == 200 ? jsonDecode(snap.data![0].body) : {};
+    final st = snap.data![1].statusCode == 200 ? jsonDecode(snap.data![1].body) : {};
+    final ban = (st['series_status']?['banner'] ?? 'Серия зачётна (IODA 2024)').toString();
+    return Container(
+      padding: const EdgeInsets.all(10),
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(color: const Color(0xFF0F172A), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFF38BDF8))),
+      child: Text('Ebobo · TWS ${m['tws'] ?? 12} уз · Рейк ${m['rake_cm'] ?? 279} см · Сезинги ${m['sail_ties_mm'] ?? '0-2-2-2-3-3-2-1'} мм\n$ban', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFBAE6FD))),
+    );
+  },
+), ListTile(dense: true, tileColor: const Color(0xFF0F172A), title: const Text('Кабинет Тренера: RUS 101 vs RUS 102', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)), subtitle: const Text('3 фазы: Старт 60 с · Лавировка (8–12°) · Огибания 3×LOA', style: TextStyle(fontSize: 11)), trailing: const Icon(Icons.analytics_outlined), onTap: () async { try { final m = jsonDecode((await http.get(s.buildHttpUri('/api/v5/trener_docs/mobile_summary'))).body); final st = jsonDecode((await http.get(s.buildHttpUri('/api/v5/standings/${s.activeRegattaId}/1'))).body); final ban = (st['series_status']?['banner'] ?? 'Серия зачётна (IODA 2024)').toString(); if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 7), content: Text('TWS ${m['tws']} уз · Рейк ${m['rake_cm']} см · Сезинги ${m['sail_ties_mm']} мм · $ban'))); } catch (_) {} }), const SailingInstrumentsGrid8(), const StartLineRadarWidget(), const SizedBox(height: 10), ..._buildCoachWaterPanel(s)],
               ],
             ),
           ),
@@ -296,7 +315,7 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
         margin: const EdgeInsets.only(bottom: 10),
         decoration: BoxDecoration(color: const Color(0xFF1E293B), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF0284C7))),
         child: Text(
-          'Ветер (TWD): ${s.targetWindDirDeg.round()}° · Курс на верхний знак: ${s.targetWindDirDeg.round()}° (строго против ветра)',
+          'Ветер (TWD): ${s.targetWindDirDeg.round()}° · Линия: ${s.lineBiasLabel} · Курс на Зн.1: ${s.targetWindDirDeg.round()}°',
           style: const TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.bold, fontSize: 12),
         ),
       ),
@@ -317,7 +336,7 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
         children: [
           Expanded(
             child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.blue.shade700, padding: const EdgeInsets.symmetric(vertical: 14)),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.blue.shade700, minimumSize: const Size.fromHeight(58), padding: const EdgeInsets.symmetric(vertical: 16)),
               onPressed: () => s.pingMark(_selectedMarkKey),
               icon: const Icon(Icons.my_location),
               label: Text('Пинг знака ($_selectedMarkKey)'),
@@ -371,7 +390,7 @@ List<Widget> _buildStartJudgePanel(TelemetryService s) {
         children: [
           Expanded(
             child: ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700, padding: const EdgeInsets.symmetric(vertical: 14)),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700, minimumSize: const Size.fromHeight(58), padding: const EdgeInsets.symmetric(vertical: 16)),
               onPressed: () { s.sendRaceCommand('START_TIMER', {'seconds': 300, 'prep_flag': s.prepFlag}); logSig('Предупр. + ${s.prepFlag}', 'Старт 5 мин'); },
               child: const Text('СТАРТ 5 МИН', style: TextStyle(fontWeight: FontWeight.bold)),
             ),
@@ -379,7 +398,7 @@ List<Widget> _buildStartJudgePanel(TelemetryService s) {
           const SizedBox(width: 8),
           Expanded(
             child: ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.blue.shade700, padding: const EdgeInsets.symmetric(vertical: 14)),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.blue.shade700, minimumSize: const Size.fromHeight(58), padding: const EdgeInsets.symmetric(vertical: 16)),
               onPressed: () { s.sendRaceCommand('START_TIMER', {'seconds': 180, 'prep_flag': s.prepFlag}); logSig('Предупр. + ${s.prepFlag}', 'Старт 3 мин'); },
               child: const Text('СТАРТ 3 МИН', style: TextStyle(fontWeight: FontWeight.bold)),
             ),
@@ -412,7 +431,7 @@ List<Widget> _buildStartJudgePanel(TelemetryService s) {
         onPressed: () async {
           final rows = List.generate(ocsBoats.length, (i) => {'row_order': i + 1, 'sail_number': ocsBoats[i]['sail_number'], 'penalty_code': ocsBoats[i]['auto_ocs_flag'], 'note': 'Старт. судно'});
           try {
-            await http.post(s.buildHttpUri('/api/races/${s.raceNumber}/protocols'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'protocol_type': 'START', 'rows': rows}));
+            await http.post(s.buildHttpUri('/api/races/${s.activeRaceId}/protocols'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'protocol_type': 'START', 'rows': rows}));
             if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Протокол №2 (${rows.length} наруш.) передан Секретарю!')));
           } catch (_) {}
         },
@@ -451,6 +470,7 @@ Wrap(
 spacing: 4,
 runSpacing: 4,
 children: [
+  ...List.generate(11, (i) => 'RUS ${101 + i}').map((sl) => ActionChip(label: Text(sl, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)), onPressed: () { _sailCtrl.text = sl; _recordFinishTap(); })),
   ...['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].map((d) => SizedBox(
     width: 44,
     height: 38,
@@ -471,7 +491,7 @@ children: [
 ),
 const SizedBox(height: 8),
 ElevatedButton(
-style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700, padding: const EdgeInsets.symmetric(vertical: 14)),
+style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700, minimumSize: const Size.fromHeight(58), padding: const EdgeInsets.symmetric(vertical: 16)),
 onPressed: _recordFinishTap,
 child: const Text('ЗАФИКСИРОВАТЬ ФИНИШ (СЕЙЧАС)', style: TextStyle(fontWeight: FontWeight.bold)),
 ),
@@ -525,7 +545,9 @@ if (_selectedFlag == 'YELLOW' && sail.isNotEmpty) {
       final d = jsonDecode(res.body);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor: Colors.amber.shade900, content: Text('$sail → ${d['action_taken']}')));
     }
-  } catch (_) {}
+  } catch (_) {
+    s.offlineRule42Queue.add({'sail_number': sail, 'race_name': 'Гонка ${s.raceNumber}', 'judge_name': s.helmName});
+  }
 }
 _sailCtrl.clear();
 },
@@ -603,6 +625,8 @@ child: const Text('Вернулся на берег'),
 ),
 ],
 ),
+const SizedBox(height: 8),
+Wrap(spacing: 6, children: ['ALL', 'ON_WATER', 'ASHORE'].map((f) => ChoiceChip(label: Text(f == 'ALL' ? 'Весь флот' : (f == 'ON_WATER' ? 'На воде (контроль)' : 'На берегу')), selected: _shoreFilter == f, onSelected: (_) => setState(() => _shoreFilter = f))).toList()),
 ];
 }
 
