@@ -1,4 +1,5 @@
-﻿import math, json
+import math, json
+from v5_rig_ml_bio import compute_rig_and_ml_insights
 from database import get_db
 
 SPECS_FALLBACK = {
@@ -85,4 +86,4 @@ def analyze_pro_session(client_id: str, compare_id: str = ""):
         {"level": "good" if len(tacks) <= 5 else "warn", "title": f"Тактика и маневры: {len(tacks)} пов. · Ср. потеря {maneuver_summary['avg_loss_m']} м", "text": f"До лэйлайна Знака 1: {dt_lay} м, перебор (Overstand): {tactical_fleet['overstand_m']} м. Порывистость ветра {wind_analytics['gust_factor']}x."}
     ]
     cmp_pts = [{"lat": float(r["lat"]), "lon": float(r["lon"]), "sog": round(float(r["sog"]), 2), "ts": float(r["ts"])} for r in cmp_rows]
-    return {"sail_number": sail, "boat_class": b_cls, "twd": twd, "tws": tws, "v_target": v_target, "twa_opt": twa_opt, "avg_sog": round(avg_sog, 2), "eff_pct": eff_pct, "points": pts, "compare_points": cmp_pts, "start_metrics": start_metrics, "maneuver_summary": maneuver_summary, "wind_analytics": wind_analytics, "trim_aero": trim_aero, "tactical_fleet": tactical_fleet, "tacks": tacks[:10], "insights": insights, "marks": marks}
+    return {"sail_number": sail, "boat_class": b_cls, "twd": twd, "tws": tws, "v_target": v_target, "twa_opt": twa_opt, "avg_sog": round(avg_sog, 2), "eff_pct": eff_pct, "points": pts, "compare_points": cmp_pts, "start_metrics": start_metrics, "maneuver_summary": maneuver_summary, "wind_analytics": wind_analytics, "trim_aero": trim_aero, "tactical_fleet": tactical_fleet, "tacks": tacks[:10], "insights": insights, "rig_ml": compute_rig_and_ml_insights(tws, avg_sog, len(tacks)), "marks": marks}

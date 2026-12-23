@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
@@ -14,7 +14,7 @@
             <strong class="brand">PaRUS <span class="tag">5.0</span></strong>
             <span class="pill" id="fleet-count">Флот: 0</span>
             <button class="btn btn-green btn-sm" id="btn-regatta" onclick="toggleRegatta()">▶ Старт</button>
-            <button class="btn btn-blue btn-sm" id="btn-sim" onclick="toggleSim()">⚡ Симуляция</button>
+            
         </div>
 
         <div class="tb-group">
@@ -64,9 +64,10 @@
                 <div class="acc-head">
                     <span>🏆 ЛИДЕРБОРД · VPP</span>
                     <select id="lb-sort" class="mini-sel" onchange="renderSidebar()">
-                        <option value="DIST">По дистанции</option>
-                        <option value="SOG">По скорости</option>
-                        <option value="VPP">По % VPP</option>
+                        <option value="GAP">Интервал (м)</option>
+                        <option value="LEAD">От лидера (м)</option>
+                        <option value="SOG">Скорость (км/ч)</option>
+                        <option value="HEEL">С креном (°)</option>
                     </select>
                 </div>
                 <div id="leaderboard" class="lb-scroll">Ожидание яхт...</div>
@@ -115,6 +116,7 @@
             </div>
             <div class="br-controls">
                 <button class="btn btn-dark btn-sm" onclick="toggleLayersDrawer()">🎛 Слои и Карта</button>
+                <button class="btn btn-dark btn-sm" id="btn-follow-leader" onclick="toggleFollowLeader()">🧭 За лидером</button>
                 <button class="btn btn-primary btn-sm" onclick="centerCourse()">🎯 Центр</button>
             </div>
         </div>
@@ -131,19 +133,23 @@
         </div>
     </div>
 
-    <script src="/leaflet.js"></script>
-    <script src="/app.js?v=20261218"></script>
-    <script src="/v5_workspace.js?v=20261218"></script>
-                                <script src="/v5_su_panel.js?v=5"></script>
-    <script src="/v5_secretary_vfps.js?v=5"></script>
-    <script src="/v5_measurer.js?v=5"></script>
-    <script src="/v5_docs_hub.js?v=5"></script>
-    <script src="/v5_form_editor.js?v=5"></script>
-    <script src="/v5_mark_layer_ui.js?v=5"></script>
-    <script src="/v5_coach_edu.js?v=5"></script>
-    <script src="/v5_pro_analytics.js?v=5"></script>
-    <script src="/v5_roles_core.js?v=6"></script>
-    <script src="/v5_instruments_gauges.js?v=2"></script>
+    <script src="/leaflet.js?v=105"></script>
+    <script src="/app.js?v=105"></script>
+    <script src="/v5_workspace.js?v=105"></script>
+                                <script src="/v5_su_panel.js?v=105"></script>
+    <script src="/v5_secretary_vfps.js?v=105"></script>
+    <script src="/v5_measurer.js?v=105"></script>
+    <script src="/v5_docs_hub.js?v=105"></script>
+    <script src="/v5_form_editor.js?v=105"></script>
+    <script src="/v5_mark_layer_ui.js?v=105"></script>
+    <script src="/v5_coach_edu.js?v=105"></script>
+    <script src="/v5_pro_analytics.js?v=105"></script>
+    <script src="/v5_roles_core.js?v=105"></script>
+    <script src="/v5_instruments_gauges.js?v=105"></script>
+    <script src="/v5_slesarka_sim.js?v=20261220"></script>
+    <script src="/v5_opti101_gauges.js?v=20261220"></script>
+    <script src="/v5_wake_trail.js?v=20261220"></script>
+    <script src="/v5_trener_cabinet.js?v=20261223"></script>
 </body>
 </html>
 

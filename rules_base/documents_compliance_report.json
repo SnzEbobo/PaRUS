@@ -1,0 +1,365 @@
+[
+  {
+    "status": "MISSING",
+    "file": "Documents\\06cbc23d3v1ut8j4ty810ia0krro0hpi.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\0j57v5svnyj7x8zems8k855e87euqj0w.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\0yvuvnk2q8iym2k2xdhhyufa9bo23non.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\1u7gclh0nm6iuamnol5xuzq3r9iovy4r.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\2fx8u5r4t521tafvzj2qj33zpu3ym6c2.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\2hesmbb4e2mhuutru8ooofjo6oerq5ln.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\2plb3zms9n58o5kvcxh7jqmr8nuikfip.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "OK",
+    "file": "Documents\\3gzyilar1psre4lwg0bfjp006679jlpe.doc",
+    "title": "쿐놡\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000>\u0003￾\t\u0006\u0000\u0000\u0000\u0000\u0000\u0002\u0000×\u0000\u0000\u0000က\u0000Û\u0000\u0001\u0000￾￿\u0000\u0000Õ\u0000Ö\u0000￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿",
+    "used_in": [
+      "rules_base\\minsport_vfps_program_642.json",
+      "rules_base\\vfps_membership_reg.json"
+    ]
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\3ojpyeu2s6whfjoyj52n4sg1ovbtkf1o.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\4egvhh48zfxxiuipf6dr7pgxnbppzmvq.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\4n2gdrpotibgtf5ap2co01u18ap0tllj.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\4x6tm6v68y2cld8bmej3pdedap502cdd.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\6136xliubksi0iwxxtdpoen42b964gci.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\6bp1h395i41olamj4uddnwailxis6xn7.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\7ij31e8tiuwkuxf412jgvezo46y6hc2u.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\7tq0judshfjee94te2wws9vol3qdm3ww.xlsx",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\9iicp8murupq2mf6ndxrgvs32kem717k.xlsx",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\a5lx1rp23g0u2gyxfqajw4hpf5kqn0m0.xlsx",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\c7eq54101ktckawakk4ejotr2poxhayl.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\cldznmt2pnfzugj6z22w3ivw87zq1vjp.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\cw2wahzrregg20cpsvhpw6b1fc3jo2yc.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\ecby6rcnmkpsmvkj1t3rg0maiuszgvu7.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\gc77xz09s190ly2tigbswzatc556e4zv.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\hhapps8fkfn25mxazar60s6xc0lysyml.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\ibn80bgnnga82mj9vljif74jqrpifh8a.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\iwlq810ki22t0atq0oyun9u5dpw4jwi9.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\ixg7ee32td8k6bqa7iad9e17vtx00lea.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\j8xu2f0p9vao1jj4ftsr0gymvxybz5yf.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\jyu1u6td4v4vob7bkbp23cl4vyut543i.xlsx",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\k6l8306w6dipvj0z1ygdsgurhqej9ctp.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\kq737n6ujsb2r5xke6o8irrtp4276qq0.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\lif4qo375w5fsqgk47d9f1se1yp9mgmt.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\mmzp36p4o3bobh6cwuw14iiuvlphpk3u.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\msmipw16uizqmu6az6gi4nmv2xu55wgb.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\n7i13yqu8r4vxegp0r3tjdpmf6icj2pe.doc",
+    "title": "쿐놡\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000>\u0003￾\t\u0006\u0000\u0000\u0000\u0000\u0000\u0005\u0000ȑ\u0000\u0000\u0000က\u0000ȓ\u0000\u0001\u0000￾￿\u0000\u0000Ȍ\u0000ȍ\u0000Ȏ\u0000ȏ\u0000Ȑ\u0000￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\n83cac9nv6sgyrbzumoe63towph0vy0u.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\ngtfaw6twm31fxgs7cee7vrcfkeblwgw.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\nur32vjpfr2mj0pdvui3ljmqddze5xo1.xlsx",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\o1cl1qrdjdzh665pas87qqzt5ym1s6uc.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\ogj3cfge0rny8xmn4wmh7cyrpe45vn5o.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\plqsj09bfyfdrpdbnfim0ckz0zt9f2fv.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\pn4gx73pk0b7xg44lys7n9hud5m676he.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\qa0uvgec94rpnkwpk1vgwplww6bgzzaj.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\qa3eqywuptma65nghh418157vecv7f2w.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\qjmpq1shkuj7uyzzu0yc5hg9xtpmtra4.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\rksxzavq5ck1ydqfshl9z650m4jkn1vb.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\s0u22pwg8lba09a6rhvktmgogngrgbp8.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\s4svgyk56amkh5m10ww1n6rn3qpillo4.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\t38rcl75vblm15gpcpv54imp5par4cxd.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\tmm8mvnlw9k4j2gox4xlnvihnldbidad.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\turx9w5n7jb4rw5q38c0kmksahfz6zpp.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\vhdp0wnbqjgd3ewecuccmkazzze9jiwe.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\vqon29ucojqxrfzrsr90mcvz19tp43ry.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\wl5eqm6sq59h7pm87rk40w0yfs8mlg5a.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\wntvvbciejg132wvuf4z69ltt92isces (1).doc",
+    "title": "쿐놡\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000>\u0003￾\t\u0006\u0000\u0000\u0000\u0000\u0000\u0005\u0000Ȕ\u0000\u0000\u0000က\u0000Ȗ\u0000\u0001\u0000￾￿\u0000\u0000ȏ\u0000Ȑ\u0000ȑ\u0000Ȓ\u0000ȓ\u0000￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\wntvvbciejg132wvuf4z69ltt92isces.doc",
+    "title": "쿐놡\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000>\u0003￾\t\u0006\u0000\u0000\u0000\u0000\u0000\u0005\u0000Ȕ\u0000\u0000\u0000က\u0000Ȗ\u0000\u0001\u0000￾￿\u0000\u0000ȏ\u0000Ȑ\u0000ȑ\u0000Ȓ\u0000ȓ\u0000￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\x65erut6beiz8cl3lhq6qusqnkwy27f8.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\xpbezil3fuhfn4h2tfwttpt1xbrbm2co.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\yf06ed53mfdbmplkbduxdd724hwzekl4.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  },
+  {
+    "status": "MISSING",
+    "file": "Documents\\yf9ddxmzbxdzc2ptka9ot1w9s76k2omo.pdf",
+    "title": "(текст не извлечён)",
+    "used_in": []
+  }
+]

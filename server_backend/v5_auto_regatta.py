@@ -1,4 +1,4 @@
-﻿import os, sys, subprocess
+import os, sys, subprocess
 BASE_DIR = os.path.dirname(__file__)
 SIM_STATUS = {"running": False, "race_num": 0, "phase": "IDLE", "log": []}
 _PROC = None

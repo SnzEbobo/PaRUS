@@ -1,4 +1,23 @@
-﻿window.activeRegattaId = 1;
+window._boatMetricMap = {};
+window.calcBoatMetric = function (b, idx, list, sortMode) {
+    const mAll = (window.lastState && window.lastState.race && window.lastState.race.marks) || {};
+    const distM = (a, c) => (!a || !c || !a.lat || !c.lat) ? 0 : Math.hypot((a.lat - c.lat) * 111132, (a.lon - c.lon) * 111320 * Math.cos(a.lat * Math.PI / 180));
+    const midPt = (p, q) => (p && q) ? { lat: (Number(p.lat) + Number(q.lat)) / 2, lon: (Number(p.lon) + Number(q.lon)) / 2 } : null;
+    const t = b.telemetry || {}, stg = String(t.stage || "LEG1_BEAT");
+    const targ = stg === "PRESTART" ? midPt(mAll.start_pin, mAll.rc_boat) : (stg.startsWith("LEG2") ? mAll.mark_2 : (stg === "LEG3_FINISH" ? midPt(mAll.finish_pin, mAll.finish_rc) : mAll.mark_1));
+    const lbl = stg === "PRESTART" ? "старт" : (stg === "LEG3_FINISH" ? "финиш" : (stg.startsWith("LEG2") ? "Зн.2" : "Зн.1"));
+    const kmh = `${(Number(t.sog || 0) * 1.852).toFixed(1)} км/ч`;
+    let dTxt = `${Math.round(distM(t, targ))} м ${lbl}`;
+    if (idx > 0) {
+        const ref = sortMode === "LEAD" ? (list[0].telemetry || {}) : (list[idx - 1].telemetry || {});
+        dTxt = `+${Math.round(distM(t, ref))} м ${sortMode === "LEAD" ? "от #1" : "до #" + idx}`;
+    }
+    const res = sortMode === 'HEEL' ? `${kmh} · ${dTxt} · ${Math.abs(Number(t.heel || 0)).toFixed(1)}°` : `${kmh} · ${dTxt}`;
+    window._boatMetricMap[b.client_id] = res;
+    return res;
+};
+
+window.activeRegattaId = 1;
 window.WS_PROTO = location.protocol === "https:" ? "wss:" : "ws:";
 window.CID = "DIRECTOR_" + Math.floor(1000 + Math.random() * 9000);
 window.ws = null;
@@ -32,9 +51,19 @@ window.updateSatLayer = function () {
 window.toggleAcc = function (id) { const el = document.getElementById(id); if (el) el.classList.toggle("collapsed"); };
 window.toggleLayersDrawer = function () { document.getElementById("layers-drawer").classList.toggle("hidden"); };
 window.centerCourse = function () {
+    const pts = new Array();
     const m = (window.lastState && window.lastState.race && window.lastState.race.marks) || {};
-    if (m.mark_1 && m.rc_boat) window.map.setView([(Number(m.mark_1.lat) + Number(m.rc_boat.lat)) / 2, (Number(m.mark_1.lon) + Number(m.rc_boat.lon)) / 2], 16);
-    else window.map.setView([56.0902, 60.7302], 16);
+    Object.values(m).forEach(pt => { if (pt && pt.lat && pt.lon) pts.push(new Array(Number(pt.lat), Number(pt.lon))); });
+    Object.values((window.lastState && window.lastState.boats) || {}).forEach(b => {
+        const t = b.telemetry || {};
+        if (t.lat && t.lon) pts.push(new Array(Number(t.lat), Number(t.lon)));
+    });
+    if (pts.length >= 2) {
+        window.map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: new Array(310, 72), paddingBottomRight: new Array(110, 90), maxZoom: 20, animate: true });
+    } else {
+        window.map.setView(new Array(56.0890, 60.7302), 18);
+    }
+    if (window.syncBoatZoomScale) setTimeout(window.syncBoatZoomScale, 220);
 };
 
 window.apiJson = async function (url, opts) {
@@ -150,15 +179,24 @@ window.renderSidebar = function () {
         list.sort((a, b) => {
             const ta = a.telemetry || {}, tb = b.telemetry || {};
             if (sortMode === "SOG") return Number(tb.sog || 0) - Number(ta.sog || 0);
-            if (sortMode === "VPP") return Number(tb.polar_eff_pct || 0) - Number(ta.polar_eff_pct || 0);
+            if (sortMode === "HEEL") return Math.abs(Number(tb.heel || 0)) - Math.abs(Number(ta.heel || 0));
             return Number(ta.dist_m1_m || 9999) - Number(tb.dist_m1_m || 9999);
         });
         const isCol = Boolean(window.classCollapsed[cls]);
+        const mAll = (window.lastState && window.lastState.race && window.lastState.race.marks) || {};
+        const distM = (a, b) => (!a || !b || !a.lat || !b.lat) ? 0 : Math.hypot((a.lat - b.lat) * 111132, (a.lon - b.lon) * 111320 * Math.cos(a.lat * Math.PI / 180));
+        const midPt = (p, q) => (p && q) ? { lat: (Number(p.lat) + Number(q.lat)) / 2, lon: (Number(p.lon) + Number(q.lon)) / 2 } : null;
         const rows = list.map((b, idx) => {
-            const t = b.telemetry || {};
-            const kmh = (Number(t.sog || 0) * 1.852).toFixed(1);
-            const eff = t.polar_eff_pct ? `${t.polar_eff_pct}%` : "-";
-            return `<div class="lb-row ${b.auto_ocs_flag ? "ocs" : ""}"><span><b style="color:${window.COLORS[cls] || "#fff"}">#${idx + 1}</b> ${b.sail_number}</span><span class="lb-meta">${kmh} км/ч · ${eff}</span></div>`;
+            const t = b.telemetry || {}, stg = String(t.stage || "LEG1_BEAT");
+            const targ = stg === "PRESTART" ? midPt(mAll.start_pin, mAll.rc_boat) : (stg.startsWith("LEG2") ? mAll.mark_2 : (stg === "LEG3_FINISH" ? midPt(mAll.finish_pin, mAll.finish_rc) : mAll.mark_1));
+            const lbl = stg === "PRESTART" ? "до старта" : (stg === "LEG3_FINISH" ? "до финиша" : (stg.startsWith("LEG2") ? "до Зн.2" : "до Зн.1"));
+            let metric = `${Math.round(distM(t, targ))} м ${lbl}`;
+            if (idx > 0) {
+                const ref = sortMode === "LEAD" ? (list[0].telemetry || {}) : (list[idx - 1].telemetry || {});
+                metric = `+${Math.round(distM(t, ref))} м ${sortMode === "LEAD" ? "от 1-й" : "до #" + idx}`;
+            }
+            if (sortMode === "SOG") metric = `${(Number(t.sog || 0) * 1.852).toFixed(1)} км/ч`;
+            return `<div class="lb-row ${b.auto_ocs_flag ? "ocs" : ""}"><span><b style="color:${window.COLORS[cls] || "#fff"}">#${idx + 1}</b> ${b.sail_number}</span><span class="lb-meta">${window.calcBoatMetric(b, idx, list, sortMode)}</span></div>`;
         }).join("");
         return `<div class="cls-group"><div class="cls-group-hdr" onclick="window.toggleClassGroup('${cls}')"><span style="color:${window.COLORS[cls] || "#38bdf8"}">● ${cls} (${list.length})</span><span>${isCol ? "▸" : "▾"}</span></div><div class="cls-group-list ${isCol ? "collapsed" : ""}">${rows}</div></div>`;
     }).join("");
@@ -207,7 +245,10 @@ window.redraw = function () {
             await window.cmd("UPDATE_MARK", { key: k, lat: Number(p.lat.toFixed(6)), lon: Number(p.lng.toFixed(6)) });
             setTimeout(() => { window.isDraggingMark = false; }, 600);
         });
-        if (document.getElementById("chk-zones").checked && k.startsWith("mark_")) L.circle([pt.lat, pt.lon], { radius: 7, color: "#fde047", weight: 1.5, fillOpacity: 0.1 }).addTo(window.drawLayer);
+        if (document.getElementById("chk-zones").checked && k.startsWith("mark_")) {
+            const busy = Object.values(window.lastState.boats || {}).some(bt => bt.telemetry && bt.telemetry.lat && Math.hypot((bt.telemetry.lat - pt.lat) * 111132, (bt.telemetry.lon - pt.lon) * 111320 * Math.cos(pt.lat * Math.PI / 180)) <= 6.93);
+            L.circle([pt.lat, pt.lon], { radius: 6.93, color: busy ? "#4ade80" : "#fde047", weight: busy ? 2.4 : 1.5, fillColor: busy ? "#22c55e" : "#fde047", fillOpacity: busy ? 0.22 : 0.08 }).addTo(window.drawLayer);
+        }
     });
 
     const showTrails = document.getElementById("chk-trails").checked;
@@ -218,12 +259,13 @@ window.redraw = function () {
         if (!t.lat || !t.lon) return;
         const col = b.auto_ocs_flag ? "#ef4444" : (window.COLORS[b.boat_class] || "#38bdf8");
         const trail = (window.lastState.trails || {})[b.client_id];
-        if (showTrails && trail && trail.length > 1) L.polyline(trail, { color: col, weight: 2, opacity: 0.45 }).addTo(window.drawLayer);
+        
         const cog = Number(t.cog || 0), sog = Number(t.sog || 0);
         const app = window.calcApparentWind(wSpd, wDir, sog, cog);
         const sailAng = Math.max(-65, Math.min(65, app.awaDeg * 0.65));
-        const lbl = showLabels ? `<div style="position:absolute;left:22px;top:-4px;background:rgba(9,13,22,0.85);border:1px solid ${col};color:#fff;font-size:9px;font-weight:800;padding:0 4px;border-radius:3px;white-space:nowrap;">${b.sail_number}</div>` : "";
-        const boatHtml = `<div style="position:relative;width:24px;height:24px;"><svg width="24" height="24" viewBox="-15 -15 30 30"><g transform="rotate(${cog})"><path d="M 0,-13 C 6,-6 6,5 4,12 L -4,12 C -6,5 -6,-6 0,-13 Z" fill="${col}" stroke="#fff" stroke-width="1.2"/><path d="M 0,-5 Q ${sailAng > 0 ? 9 : -9},3 ${sailAng > 0 ? 7 : -7},11" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></g></svg>${lbl}</div>`;
+        const compactTxt = (window.map && window.map.getZoom() >= 19) ? `${b.sail_number} · ${window._boatMetricMap[b.client_id] || ""}` : b.sail_number;
+        const lbl = showLabels ? `<div title="${b.sail_number} · ${window._boatMetricMap[b.client_id] || ""}" style="position:absolute;left:20px;top:-5px;background:rgba(9,13,22,0.82);border:1px solid ${col};color:#f8fafc;font-size:9px;font-weight:800;padding:0 4px;border-radius:3px;white-space:nowrap;">${compactTxt}</div>` : "";
+        const boatHtml = `<div style="position:relative;width:24px;height:24px;"><svg width="24" height="24" viewBox="-15 -15 30 30"><g transform="rotate(${cog})"><polygon points="-3,10 3,10 11,44 -11,44" fill="rgba(226,232,240,0.13)"/><path d="M 0,-13 C 6,-6 6,5 4,12 L -4,12 C -6,5 -6,-6 0,-13 Z" fill="${col}" stroke="#fff" stroke-width="1.2"/><path d="M 0,-9 Q ${sailAng > 0 ? 11 : -11},2 ${sailAng > 0 ? 7 : -7},12 L 0,4 Z" fill="${sailAng > 0 ? "#22c55e" : "#ef4444"}" fill-opacity="0.88" stroke="#fff" stroke-width="1.3"/></g></svg>${lbl}</div>`;
         L.marker([t.lat, t.lon], { icon: L.divIcon({ className: "", html: boatHtml, iconSize: new Array(24, 24), iconAnchor: new Array(12, 12) }) }).addTo(window.drawLayer);
     });
 };
@@ -276,10 +318,31 @@ setInterval(function () {
     const lbl = document.getElementById("wind-hud-val");
     if (arrow) arrow.setAttribute("transform", "rotate(" + d + ")");
     if (lbl) lbl.textContent = String(d).padStart(3, "0") + "° · " + s + " уз";
+    const wIn = document.getElementById("w-spd"), dIn = document.getElementById("w-dir");
+    if (wIn && document.activeElement !== wIn) wIn.value = Number(s);
+    if (dIn && document.activeElement !== dIn) dIn.value = Math.round(d);
     const oldBar = document.getElementById("v5-broadcast-bar");
     if (oldBar) oldBar.remove();
 }, 400);
 window.connectWS();
-
-
-
+window.syncBoatZoomScale = function () {
+    const z = window.map ? window.map.getZoom() : 16;
+    const sc = z <= 15 ? 0.78 : (z === 16 ? 0.95 : (z === 17 ? 1.15 : (z === 18 ? 1.38 : 1.62)));
+    const el = document.getElementById("map");
+    if (el) el.style.setProperty("--boat-zoom-scale", String(sc));
+};
+window.map.on("zoomend", window.syncBoatZoomScale);
+setTimeout(window.syncBoatZoomScale, 300);
+window.followLeaderOn = false;
+window.toggleFollowLeader = function () {
+    window.followLeaderOn = !window.followLeaderOn;
+    const b = document.getElementById('btn-follow-leader');
+    if (b) b.className = window.followLeaderOn ? 'btn btn-green btn-sm' : 'btn btn-dark btn-sm';
+};
+setInterval(function () {
+    if (!window.followLeaderOn || window.isDraggingMark || !window.lastState) return;
+    const boats = Object.values(window.lastState.boats || {}).filter(x => x.telemetry && x.telemetry.lat);
+    if (!boats.length) return;
+    boats.sort((a, b) => Number(a.telemetry.dist_m1_m || 9999) - Number(b.telemetry.dist_m1_m || 9999));
+    window.map.panTo(new Array(Number(boats[0].telemetry.lat), Number(boats[0].telemetry.lon)), { animate: true, duration: 0.45 });
+}, 700);

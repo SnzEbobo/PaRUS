@@ -302,19 +302,3 @@ def calc_dual_winds(sog, cog, bs, hdg, aws, awa_deg):
 import rules_class_specs as rcs
 def get_rules_class_spec(boat_class):
     return rcs.get_class_spec(boat_class)
-
-
-import rules_class_specs as rcs
-def get_rules_class_spec(boat_class):
-    return rcs.get_class_spec(boat_class)
-
-
-import rules_class_specs as rcs
-def get_rules_class_spec(boat_class):
-    return rcs.get_class_spec(boat_class)
-
-
-import rules_class_specs as rcs
-def get_rules_class_spec(boat_class):
-    return rcs.get_class_spec(boat_class)
-

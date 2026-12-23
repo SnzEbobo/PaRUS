@@ -1,0 +1,1077 @@
+{
+  "unconverted_docs": [
+    {
+      "rel": "2012.txt",
+      "size_b": 2436,
+      "ext": ".txt"
+    },
+    {
+      "rel": "22.12.20_00_1.txt",
+      "size_b": 1359777,
+      "ext": ".txt"
+    },
+    {
+      "rel": "22.12.20_00_2.txt",
+      "size_b": 272927,
+      "ext": ".txt"
+    },
+    {
+      "rel": "MASTER_SPEC_V3.md",
+      "size_b": 13476,
+      "ext": ".md"
+    },
+    {
+      "rel": "MASTER_SPEC_V3_Рабочка.md",
+      "size_b": 15829,
+      "ext": ".md"
+    },
+    {
+      "rel": "PROJECT_CONTEXT.md",
+      "size_b": 6148,
+      "ext": ".md"
+    },
+    {
+      "rel": "PROJECT_PASSPORT_v5.md",
+      "size_b": 5989,
+      "ext": ".md"
+    },
+    {
+      "rel": "PROMT1.txt",
+      "size_b": 27292,
+      "ext": ".txt"
+    },
+    {
+      "rel": "PaRUS.txt",
+      "size_b": 53760,
+      "ext": ".txt"
+    },
+    {
+      "rel": "PaRUS_Clean_0.txt",
+      "size_b": 37877,
+      "ext": ".txt"
+    },
+    {
+      "rel": "PaRUS_V1.txt",
+      "size_b": 341212,
+      "ext": ".txt"
+    },
+    {
+      "rel": "PaRUS_V2.txt",
+      "size_b": 138382,
+      "ext": ".txt"
+    },
+    {
+      "rel": "PaRUS_V3.txt",
+      "size_b": 139874,
+      "ext": ".txt"
+    },
+    {
+      "rel": "PaRUS_V4.txt",
+      "size_b": 103633,
+      "ext": ".txt"
+    },
+    {
+      "rel": "PaRUS_V5.txt",
+      "size_b": 852588,
+      "ext": ".txt"
+    },
+    {
+      "rel": "PaRUS_V5_Transformation.txt",
+      "size_b": 16540,
+      "ext": ".txt"
+    },
+    {
+      "rel": "PaRUS_V6.txt",
+      "size_b": 71263,
+      "ext": ".txt"
+    },
+    {
+      "rel": "PaRUS_V7_(sudDvizg_Pribori_stat_trener_breef_Math).txt",
+      "size_b": 140479,
+      "ext": ".txt"
+    },
+    {
+      "rel": "Parus_Colab1.txt",
+      "size_b": 456050,
+      "ext": ".txt"
+    },
+    {
+      "rel": "REPO_MAP.md",
+      "size_b": 7347,
+      "ext": ".md"
+    },
+    {
+      "rel": "all_code.txt",
+      "size_b": 346498655,
+      "ext": ".txt"
+    },
+    {
+      "rel": "clean_code.txt",
+      "size_b": 73994,
+      "ext": ".txt"
+    },
+    {
+      "rel": "clean_code1.txt",
+      "size_b": 452842,
+      "ext": ".txt"
+    },
+    {
+      "rel": "core_dump.txt",
+      "size_b": 0,
+      "ext": ".txt"
+    },
+    {
+      "rel": "kol4estvo simvolov.txt",
+      "size_b": 9618,
+      "ext": ".txt"
+    },
+    {
+      "rel": "progarezultat.txt",
+      "size_b": 489860,
+      "ext": ".txt"
+    },
+    {
+      "rel": "web_dump.txt",
+      "size_b": 62595,
+      "ext": ".txt"
+    },
+    {
+      "rel": "Documents\\06cbc23d3v1ut8j4ty810ia0krro0hpi.pdf",
+      "size_b": 148046,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\0j57v5svnyj7x8zems8k855e87euqj0w.pdf",
+      "size_b": 640296,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\0yvuvnk2q8iym2k2xdhhyufa9bo23non.pdf",
+      "size_b": 392638,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\1u7gclh0nm6iuamnol5xuzq3r9iovy4r.pdf",
+      "size_b": 1812568,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\2fx8u5r4t521tafvzj2qj33zpu3ym6c2.pdf",
+      "size_b": 169399,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\2hesmbb4e2mhuutru8ooofjo6oerq5ln.pdf",
+      "size_b": 240380,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\2plb3zms9n58o5kvcxh7jqmr8nuikfip.pdf",
+      "size_b": 572234,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\3btf46wvee5fbwsth3nisad6s1fpjbsj.docx",
+      "size_b": 10675316,
+      "ext": ".docx"
+    },
+    {
+      "rel": "Documents\\3gzyilar1psre4lwg0bfjp006679jlpe.doc",
+      "size_b": 122880,
+      "ext": ".doc"
+    },
+    {
+      "rel": "Documents\\3ojpyeu2s6whfjoyj52n4sg1ovbtkf1o.pdf",
+      "size_b": 203196,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\4egvhh48zfxxiuipf6dr7pgxnbppzmvq.pdf",
+      "size_b": 266710,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\4n2gdrpotibgtf5ap2co01u18ap0tllj.pdf",
+      "size_b": 421052,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\4x6tm6v68y2cld8bmej3pdedap502cdd.pdf",
+      "size_b": 185071,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\6136xliubksi0iwxxtdpoen42b964gci.pdf",
+      "size_b": 376241,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\6bp1h395i41olamj4uddnwailxis6xn7.pdf",
+      "size_b": 753238,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\7ij31e8tiuwkuxf412jgvezo46y6hc2u.pdf",
+      "size_b": 267078,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\7tq0judshfjee94te2wws9vol3qdm3ww.xlsx",
+      "size_b": 21049,
+      "ext": ".xlsx"
+    },
+    {
+      "rel": "Documents\\9iicp8murupq2mf6ndxrgvs32kem717k.xlsx",
+      "size_b": 22841,
+      "ext": ".xlsx"
+    },
+    {
+      "rel": "Documents\\a5lx1rp23g0u2gyxfqajw4hpf5kqn0m0.xlsx",
+      "size_b": 55291,
+      "ext": ".xlsx"
+    },
+    {
+      "rel": "Documents\\br3wnqynt89dwrwd2um1kghbvyarzv4f.pdf",
+      "size_b": 45296735,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\c7eq54101ktckawakk4ejotr2poxhayl.pdf",
+      "size_b": 425397,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\cldznmt2pnfzugj6z22w3ivw87zq1vjp.pdf",
+      "size_b": 1871969,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\cp37izb9w247neg4jat3xfcgz1i7spf7.pdf",
+      "size_b": 2026310,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\cw2wahzrregg20cpsvhpw6b1fc3jo2yc.pdf",
+      "size_b": 197327,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\dideu74mvbc2o3ltcknjfhqlu5kjvtds.pdf",
+      "size_b": 2905232,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\ecby6rcnmkpsmvkj1t3rg0maiuszgvu7.pdf",
+      "size_b": 295171,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\esmw34bj9vo8ns3mc6uzmisbrve34y3a.pdf",
+      "size_b": 3105616,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\gc77xz09s190ly2tigbswzatc556e4zv.pdf",
+      "size_b": 164122,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\hhapps8fkfn25mxazar60s6xc0lysyml.pdf",
+      "size_b": 403108,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\ibn80bgnnga82mj9vljif74jqrpifh8a.pdf",
+      "size_b": 152825,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\id5bjpb93q0czd4mch2jjf5976stuq83.pdf",
+      "size_b": 2585359,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\ievu3wap539fe8rorrkkxpzh8qyekgc9.pdf",
+      "size_b": 2790721,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\iwlq810ki22t0atq0oyun9u5dpw4jwi9.pdf",
+      "size_b": 700226,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\ixg7ee32td8k6bqa7iad9e17vtx00lea.pdf",
+      "size_b": 1988336,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\j8xu2f0p9vao1jj4ftsr0gymvxybz5yf.pdf",
+      "size_b": 178982,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\jyu1u6td4v4vob7bkbp23cl4vyut543i.xlsx",
+      "size_b": 61828,
+      "ext": ".xlsx"
+    },
+    {
+      "rel": "Documents\\k3s2797htkyiry24cowyjx137rdk4gc1.pdf",
+      "size_b": 2291515,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\k6l8306w6dipvj0z1ygdsgurhqej9ctp.pdf",
+      "size_b": 282034,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\kq737n6ujsb2r5xke6o8irrtp4276qq0.pdf",
+      "size_b": 201032,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\lif4qo375w5fsqgk47d9f1se1yp9mgmt.pdf",
+      "size_b": 856437,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\mmzp36p4o3bobh6cwuw14iiuvlphpk3u.pdf",
+      "size_b": 1494889,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\msmipw16uizqmu6az6gi4nmv2xu55wgb.pdf",
+      "size_b": 1796855,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\n7i13yqu8r4vxegp0r3tjdpmf6icj2pe.doc",
+      "size_b": 273408,
+      "ext": ".doc"
+    },
+    {
+      "rel": "Documents\\n83cac9nv6sgyrbzumoe63towph0vy0u.pdf",
+      "size_b": 747948,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\ngtfaw6twm31fxgs7cee7vrcfkeblwgw.pdf",
+      "size_b": 748408,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\nujw30wo1ms2tqqt5426qfas5jf3h5vm.pdf",
+      "size_b": 3066381,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\nur32vjpfr2mj0pdvui3ljmqddze5xo1.xlsx",
+      "size_b": 16124,
+      "ext": ".xlsx"
+    },
+    {
+      "rel": "Documents\\o1cl1qrdjdzh665pas87qqzt5ym1s6uc.pdf",
+      "size_b": 820221,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\ogj3cfge0rny8xmn4wmh7cyrpe45vn5o.pdf",
+      "size_b": 163908,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\otz7lf3mkt2vgnxuy0wn09iaabms7369.pdf",
+      "size_b": 3376039,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\plqsj09bfyfdrpdbnfim0ckz0zt9f2fv.pdf",
+      "size_b": 362962,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\pn4gx73pk0b7xg44lys7n9hud5m676he.pdf",
+      "size_b": 310511,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\qa0uvgec94rpnkwpk1vgwplww6bgzzaj.pdf",
+      "size_b": 137897,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\qa3eqywuptma65nghh418157vecv7f2w.pdf",
+      "size_b": 326698,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\qjmpq1shkuj7uyzzu0yc5hg9xtpmtra4.pdf",
+      "size_b": 230188,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\rksxzavq5ck1ydqfshl9z650m4jkn1vb.pdf",
+      "size_b": 246868,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\s0u22pwg8lba09a6rhvktmgogngrgbp8.pdf",
+      "size_b": 624073,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\s4svgyk56amkh5m10ww1n6rn3qpillo4.pdf",
+      "size_b": 237868,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\t38rcl75vblm15gpcpv54imp5par4cxd.pdf",
+      "size_b": 217211,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\tmm8mvnlw9k4j2gox4xlnvihnldbidad.pdf",
+      "size_b": 183720,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\tqdtj6wdqt7nziydoouzsd846cx3ndoa.pdf",
+      "size_b": 2041385,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\turx9w5n7jb4rw5q38c0kmksahfz6zpp.pdf",
+      "size_b": 1079179,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\vhdp0wnbqjgd3ewecuccmkazzze9jiwe.pdf",
+      "size_b": 351640,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\vqon29ucojqxrfzrsr90mcvz19tp43ry.pdf",
+      "size_b": 720200,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\vyp830gpfftjj0d7ydj2boyqw6a47vok.pdf",
+      "size_b": 2923865,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\wl5eqm6sq59h7pm87rk40w0yfs8mlg5a.pdf",
+      "size_b": 710704,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\wntvvbciejg132wvuf4z69ltt92isces (1).doc",
+      "size_b": 274944,
+      "ext": ".doc"
+    },
+    {
+      "rel": "Documents\\wntvvbciejg132wvuf4z69ltt92isces.doc",
+      "size_b": 274944,
+      "ext": ".doc"
+    },
+    {
+      "rel": "Documents\\x65erut6beiz8cl3lhq6qusqnkwy27f8.pdf",
+      "size_b": 251567,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\xpbezil3fuhfn4h2tfwttpt1xbrbm2co.pdf",
+      "size_b": 145918,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\xsdgw8lvivlu66y5ip1wzxmzx05w66p0.pdf",
+      "size_b": 5253891,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\yf06ed53mfdbmplkbduxdd724hwzekl4.pdf",
+      "size_b": 165745,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\yf9ddxmzbxdzc2ptka9ot1w9s76k2omo.pdf",
+      "size_b": 271374,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "Documents\\zz89djwbfenx5dkue3gmyvv1ck2m2qwp.pdf",
+      "size_b": 2839658,
+      "ext": ".pdf"
+    },
+    {
+      "rel": "firmware_esp32\\Read_me.txt",
+      "size_b": 14572,
+      "ext": ".txt"
+    },
+    {
+      "rel": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-07\\02_STANDINGS_Луч.csv",
+      "size_b": 0,
+      "ext": ".csv"
+    },
+    {
+      "rel": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-07\\02_STANDINGS_Оптимист.csv",
+      "size_b": 0,
+      "ext": ".csv"
+    },
+    {
+      "rel": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-17\\01_SUMMARY_PROTOCOL_VFPS.docx",
+      "size_b": 36824,
+      "ext": ".docx"
+    },
+    {
+      "rel": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-17\\02_STANDINGS_Луч.csv",
+      "size_b": 261,
+      "ext": ".csv"
+    },
+    {
+      "rel": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-17\\02_STANDINGS_Луч.docx",
+      "size_b": 37164,
+      "ext": ".docx"
+    },
+    {
+      "rel": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-17\\02_STANDINGS_Оптимист.csv",
+      "size_b": 1303,
+      "ext": ".csv"
+    },
+    {
+      "rel": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-17\\02_STANDINGS_Оптимист.docx",
+      "size_b": 37796,
+      "ext": ".docx"
+    },
+    {
+      "rel": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-17\\03_RACE_PROTOCOLS_AND_SIGNALS.docx",
+      "size_b": 37613,
+      "ext": ".docx"
+    },
+    {
+      "rel": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-17\\04_ENTRIES_AND_MANDATE_COMMISSION.docx",
+      "size_b": 37547,
+      "ext": ".docx"
+    },
+    {
+      "rel": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-17\\05_SAILING_INSTRUCTIONS_AND_DIRECTIVES.docx",
+      "size_b": 37041,
+      "ext": ".docx"
+    },
+    {
+      "rel": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-17\\06_TECHNICAL_COMMITTEE_MEASUREMENTS.docx",
+      "size_b": 37433,
+      "ext": ".docx"
+    },
+    {
+      "rel": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-17\\07_PROTEST_COMMITTEE_DECISIONS.docx",
+      "size_b": 37584,
+      "ext": ".docx"
+    },
+    {
+      "rel": "SailingRaces\\БланкПротеста.doc",
+      "size_b": 71680,
+      "ext": ".doc"
+    },
+    {
+      "rel": "SailingRaces\\МерительнаяДекларация.doc",
+      "size_b": 80384,
+      "ext": ".doc"
+    },
+    {
+      "rel": "server_backend\\TECH_SPEC_AND_ISSUES.md",
+      "size_b": 4606,
+      "ext": ".md"
+    },
+    {
+      "rel": "server_backend\\_inbox.txt",
+      "size_b": 11508,
+      "ext": ".txt"
+    },
+    {
+      "rel": "server_backend\\audit_snapshot.txt",
+      "size_b": 7808,
+      "ext": ".txt"
+    },
+    {
+      "rel": "server_backend\\core_dump.txt",
+      "size_b": 127308,
+      "ext": ".txt"
+    },
+    {
+      "rel": "server_backend\\dump_ui.txt",
+      "size_b": 47149,
+      "ext": ".txt"
+    },
+    {
+      "rel": "server_backend\\map_api.txt",
+      "size_b": 7599,
+      "ext": ".txt"
+    },
+    {
+      "rel": "server_backend\\map_roles.txt",
+      "size_b": 10195,
+      "ext": ".txt"
+    },
+    {
+      "rel": "server_backend\\rules_map.txt",
+      "size_b": 58383,
+      "ext": ".txt"
+    },
+    {
+      "rel": "server_backend\\logs\\AUDIT_BUNDLE_PARUS.txt",
+      "size_b": 237572,
+      "ext": ".txt"
+    },
+    {
+      "rel": "server_backend\\logs\\BUG_HUNT_DUMP.txt",
+      "size_b": 35313,
+      "ext": ".txt"
+    },
+    {
+      "rel": "server_backend\\logs\\FULL_AUDIT_PACK.txt",
+      "size_b": 374476,
+      "ext": ".txt"
+    },
+    {
+      "rel": "server_backend\\logs\\FULL_ECOSYSTEM_AUDIT.txt",
+      "size_b": 240436,
+      "ext": ".txt"
+    },
+    {
+      "rel": "server_backend\\logs\\FULL_PROJECT_AUDIT.txt",
+      "size_b": 596824,
+      "ext": ".txt"
+    },
+    {
+      "rel": "server_backend\\logs\\MATH_TACTICS_AUDIT.txt",
+      "size_b": 55927,
+      "ext": ".txt"
+    },
+    {
+      "rel": "server_backend\\logs\\MOBILE_FULL_REDESIGN_PACK.txt",
+      "size_b": 486967,
+      "ext": ".txt"
+    },
+    {
+      "rel": "server_backend\\logs\\MOBILE_SYNC_PACK.txt",
+      "size_b": 560009,
+      "ext": ".txt"
+    },
+    {
+      "rel": "server_backend\\logs\\TOTAL_PROJECT_TEST_PACK.txt",
+      "size_b": 146141,
+      "ext": ".txt"
+    },
+    {
+      "rel": "server_backend\\logs\\WEB_DESIGN_AND_SCORING_PACK.txt",
+      "size_b": 220075,
+      "ext": ".txt"
+    },
+    {
+      "rel": "server_backend\\logs\\opti_101_h5000.csv",
+      "size_b": 713605,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\00_Итоговый_отчет_регаты.txt",
+      "size_b": 263,
+      "ext": ".txt"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_420.csv",
+      "size_b": 3040,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_420.docx",
+      "size_b": 37914,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_49er.csv",
+      "size_b": 3034,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_49er.docx",
+      "size_b": 37907,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_Кадет.csv",
+      "size_b": 3036,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_Кадет.docx",
+      "size_b": 37916,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_Луч.csv",
+      "size_b": 3034,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_Луч.docx",
+      "size_b": 37910,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_Микро.csv",
+      "size_b": 3184,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_Микро.docx",
+      "size_b": 37941,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_Оптимист.csv",
+      "size_b": 3238,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_Оптимист.docx",
+      "size_b": 37968,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Первая_декабрьская_регата\\00_Итоговый_отчет_регаты.txt",
+      "size_b": 227,
+      "ext": ".txt"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Первая_декабрьская_регата\\Протокол_Кадет.csv",
+      "size_b": 2148,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Первая_декабрьская_регата\\Протокол_Кадет.docx",
+      "size_b": 37501,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Первая_декабрьская_регата\\Протокол_Луч.csv",
+      "size_b": 2420,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Первая_декабрьская_регата\\Протокол_Луч.docx",
+      "size_b": 37638,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\00_Итоговый_отчет_регаты.txt",
+      "size_b": 227,
+      "ext": ".txt"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_420.csv",
+      "size_b": 441,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_420.docx",
+      "size_b": 37247,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_49er.csv",
+      "size_b": 441,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_49er.docx",
+      "size_b": 37249,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_Кадет.csv",
+      "size_b": 441,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_Кадет.docx",
+      "size_b": 37251,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_Луч.csv",
+      "size_b": 441,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_Луч.docx",
+      "size_b": 37251,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_Микро.csv",
+      "size_b": 441,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_Микро.docx",
+      "size_b": 37251,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_Оптимист.csv",
+      "size_b": 499,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_Оптимист.docx",
+      "size_b": 37301,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Тест-Регата_2_Оптимиста_5_гонок\\00_Итоговый_отчет_регаты.txt",
+      "size_b": 236,
+      "ext": ".txt"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Тест-Регата_2_Оптимиста_5_гонок\\Протокол_Оптимист.csv",
+      "size_b": 673,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\regatta_archives\\Тест-Регата_2_Оптимиста_5_гонок\\Протокол_Оптимист.docx",
+      "size_b": 37356,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_420_147.csv",
+      "size_b": 3040,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_420_147.docx",
+      "size_b": 37914,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_420_149.csv",
+      "size_b": 3040,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_420_149.docx",
+      "size_b": 37914,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_420_155.csv",
+      "size_b": 3040,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_420_155.docx",
+      "size_b": 37914,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_49er_147.csv",
+      "size_b": 3034,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_49er_147.docx",
+      "size_b": 37907,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_49er_149.csv",
+      "size_b": 3034,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_49er_149.docx",
+      "size_b": 37907,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_49er_155.csv",
+      "size_b": 3034,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_49er_155.docx",
+      "size_b": 37907,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Кадет_147.csv",
+      "size_b": 3036,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Кадет_147.docx",
+      "size_b": 37916,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Кадет_149.csv",
+      "size_b": 3034,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Кадет_149.docx",
+      "size_b": 37912,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Кадет_155.csv",
+      "size_b": 3036,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Кадет_155.docx",
+      "size_b": 37916,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Луч_147.csv",
+      "size_b": 3034,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Луч_147.docx",
+      "size_b": 37910,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Луч_149.csv",
+      "size_b": 3034,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Луч_149.docx",
+      "size_b": 37910,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Луч_155.csv",
+      "size_b": 3034,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Луч_155.docx",
+      "size_b": 37910,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Микро_147.csv",
+      "size_b": 3184,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Микро_147.docx",
+      "size_b": 37941,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Микро_149.csv",
+      "size_b": 3184,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Микро_149.docx",
+      "size_b": 37941,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Микро_155.csv",
+      "size_b": 3184,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Микро_155.docx",
+      "size_b": 37941,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Оптимист_147.csv",
+      "size_b": 3238,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Оптимист_147.docx",
+      "size_b": 37968,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Оптимист_149.csv",
+      "size_b": 3238,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Оптимист_149.docx",
+      "size_b": 37968,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Оптимист_155.csv",
+      "size_b": 3238,
+      "ext": ".csv"
+    },
+    {
+      "rel": "server_backend\\Results_All_Regata\\Protocol_Оптимист_155.docx",
+      "size_b": 37968,
+      "ext": ".docx"
+    },
+    {
+      "rel": "server_backend\\_archive_trash\\audit_report.txt",
+      "size_b": 12815,
+      "ext": ".txt"
+    }
+  ],
+  "rules_base_json_count": 40,
+  "rules_base_jsons": [
+    "abc_cruising_basics_part1.json",
+    "class_specs_v5.json",
+    "coach_dinghy_drills_v5.json",
+    "coach_kb_tactics_rig_bio.json",
+    "good_seamanship_anchoring.json",
+    "iceboat_dn_class_rules.json",
+    "manifest.json",
+    "meteo_wind_analytics_2026.json",
+    "minsport_vfps_program_642.json",
+    "minsport_vrvs_inclusion.json",
+    "orc_ims_2025_rules.json",
+    "orc_ims_2026_rules.json",
+    "orc_rating_systems_2026.json",
+    "rrs_2025_2028_complete.json",
+    "sailing_math_and_polars_v5.json",
+    "vfps_accreditation_reg.json",
+    "vfps_athlete_transfers_reg.json",
+    "vfps_calendar_2026.json",
+    "vfps_class_recognition.json",
+    "vfps_commissions_reg.json",
+    "vfps_committees_reg.json",
+    "vfps_day_skipper_22sqm.json",
+    "vfps_insurance_rules.json",
+    "vfps_judges_vk_mk_2026.json",
+    "vfps_licensing_rules.json",
+    "vfps_measurers_reg.json",
+    "vfps_membership_reg.json",
+    "vfps_national_prescriptions_2025.json",
+    "vfps_official_forms_album.json",
+    "vfps_online_registration_guide.json",
+    "vfps_rusada_antidoping.json",
+    "vfps_skipper_qualification.json",
+    "vfps_umpires_2026.json",
+    "ws_match_racing_callbook_2025.json",
+    "ws_offshore_special_regs_2026.json",
+    "ws_rule42_29er_guide.json",
+    "ws_rule42_420_guide.json",
+    "ws_rule42_interpretations.json",
+    "ws_team_racing_callbook_2025.json",
+    "ws_wingfoil_appendix_wf_2025.json"
+  ]
+}

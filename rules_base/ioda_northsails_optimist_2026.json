@@ -1,0 +1,66 @@
+{
+  "doc_title": "North Sails Optimist Tuning Guide 2026 · Optimist Racing (Irish & Slater) · IODA Handbook 2024",
+  "north_sails_2026": {
+    "version": "260412_1.0",
+    "mast_rake_cm": {
+      "light_flat": 277,
+      "light_long_wave": 278,
+      "light_chop": "279-280",
+      "medium_flat": 279,
+      "medium_long_wave": 280,
+      "medium_chop": "281-282",
+      "strong_flat": 281,
+      "strong_long_wave": 282,
+      "strong_chop": 283,
+      "overpowered_max": 281
+    },
+    "outhaul": {
+      "light": "C5: medium loose; C8: slightly loose",
+      "medium": "C5: more loose; C8: medium loose",
+      "strong_control": "C5: slightly loose; C8: slightly-medium loose",
+      "strong_overpowered": "C5/C8: fully tight"
+    },
+    "sprit_vang_sequence": [
+      "1. Минимальная оттяжка гика",
+      "2. Шпринт на ~80%",
+      "3. Настроить оттяжку",
+      "4. Добрать финальные 20% шпринта"
+    ],
+    "sprit_vang_overpowered": [
+      "1. Оттяжка гика 100%",
+      "2. Добирать шпринт до нужного сброса тяги"
+    ],
+    "sail_ties_mm_top_down": {
+      "light": "3-2-2-2-1-1-2-3",
+      "medium": "0-2-2-2-3-3-2-1",
+      "strong": "0-2-2-2-4-4-2-0",
+      "boom_mm": "3-5"
+    }
+  },
+  "optimist_racing_book": {
+    "authors": "Steve Irish & Phil Slater (Fernhurst Books, Sail to Win, 2019)",
+    "focus": [
+      "Техника и трим",
+      "Управление корпусом",
+      "Тактика",
+      "Физическая и ментальная подготовка"
+    ]
+  },
+  "ioda_handbook_2024": {
+    "min_races_valid_series": 3,
+    "max_age_rule": "До 31 декабря года исполнения 15 лет (младше 12 лет — подтверждённый отбор)",
+    "jury_by_entries": {
+      "lt_90": 5,
+      "90_220": 6,
+      "gt_220": 10,
+      "euro_team_race": 8
+    },
+    "gender_quota_min": {
+      "5_6": 1,
+      "7_9": 2,
+      "10": 3,
+      "11_16": 4,
+      "17_19": 5
+    }
+  }
+}

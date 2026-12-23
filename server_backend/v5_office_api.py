@@ -297,7 +297,7 @@ async def v5_restore_backup(payload: dict):
     import os, shutil
     fn = os.path.basename(str(payload.get("name") or ""))
     bpath = os.path.join(os.path.dirname(__file__), "backups", fn)
-    dpath = os.path.join(os.path.dirname(__file__), "parus_regatta.db")
+    dpath = os.path.join(os.path.dirname(__file__), "parus.db")
     if not fn or not os.path.exists(bpath): raise HTTPException(status_code=404, detail="Бэкап не найден")
     shutil.copy2(bpath, dpath)
     return {"status": "ok"}

@@ -95,7 +95,8 @@ async function renderVfpsSecretaryMore(box, targetId, navHtml, full) {
         };
     } else if (activeVfpsSecTab === "standings") {
         const st = await apiJson("/api/regattas/" + activeRegattaId + "/standings/" + activeVfpsClassId);
-        const rList = st.races || new Array(), rows = st.standings || new Array();
+        const rList = st.races || new Array(), rawRows = st.standings || new Array();
+        const rows = (window._vfpsDivFilter && window._vfpsDivFilter !== 'ALL') ? rawRows.filter(x => x.division === window._vfpsDivFilter).map((x, idx) => Object.assign({}, x, { place: idx + 1 })) : rawRows;
         const ths = rList.map((r, i) => "<th>Гн" + (i + 1) + "<br><span style='font-weight:normal;font-size:9px;'>Место/Очки</span></th>").join("");
         const trs = rows.map((r, idx) => {
             const tds = (r.cells_2row || new Array()).map(c => {
@@ -103,12 +104,12 @@ async function renderVfpsSecretaryMore(box, targetId, navHtml, full) {
                 const pt = c.disc ? "(" + c.pts.toFixed(1).replace(".", ",") + ")" : c.pts.toFixed(1).replace(".", ",");
                 return "<td style='text-align:center;'>" + top + "<br><b>" + pt + "</b></td>";
             }).join("");
-            return "<tr><td>" + (idx + 1) + "</td><td><b>" + r.sail_number + "</b></td><td><b>" + r.helm_name + "</b></td><td>" + (r.birth_date || "-") + "</td><td>" + (r.rank_title || "б/р") + "</td>" + tds + "<td><b>" + r.net_points.toFixed(1).replace(".", ",") + "</b></td><td><b>" + r.place + "</b></td><td>" + (r.coach_name || "-") + "<br><span class='hint-lbl'>" + (r.club_name || "") + "</span></td><td>" + (r.region_rf || "-") + "</td></tr>";
+            return "<tr><td>" + (idx + 1) + "</td><td><b>" + r.sail_number + "</b></td><td><b>" + r.helm_name + "</b>" + (r.division ? "<br><span style='font-size:9px;color:#f472b6;'>параллельно: " + r.division + "</span>" : "") + "</td><td>" + (r.birth_date || "-") + "</td><td>" + (r.rank_title || "б/р") + "</td>" + tds + "<td><b>" + r.net_points.toFixed(1).replace(".", ",") + "</b></td><td><b>" + r.place + "</b></td><td>" + (r.coach_name || "-") + "<br><span class='hint-lbl'>" + (r.club_name || "") + "</span></td><td>" + (r.region_rf || "-") + "</td></tr>";
         }).join("");
-        box.innerHTML = navHtml + "<div class='panel-section'><div class='section-header'><h3>🏆 Официальные результаты ВФПС (Эталонный 2-строчный формат)</h3><div class='row-inline'>" +
-            "<a class='btn btn-primary btn-xs' target='_blank' href='/api/regattas/" + activeRegattaId + "/export/" + activeVfpsClassId + "?fmt=html'>🖨 Печать бланка ВФПС</a>" +
-            "<a class='btn btn-success btn-xs' href='/api/regattas/" + activeRegattaId + "/export/" + activeVfpsClassId + "?fmt=docx'>📄 Скачать Word (.docx)</a>" +
-            "<a class='btn btn-secondary btn-xs' href='/api/regattas/" + activeRegattaId + "/export/" + activeVfpsClassId + "?fmt=csv_utf8'>📊 Выгрузка ВФПС (.csv)</a></div></div>" +
+        box.innerHTML = navHtml + "<div class='panel-section'><div class='section-header'><h3>🏆 Официальные результаты ВФПС</h3><select class='dark-input' style='width:185px;font-size:11px;' onchange=\"window._vfpsDivFilter=this.value;loadOfficeDataInto('" + targetId + "')\"><option value='ALL' " + ((!window._vfpsDivFilter || window._vfpsDivFilter === 'ALL') ? "selected" : "") + ">Все зачёты (Общий)</option><option value='Младшие девочки' " + (window._vfpsDivFilter === 'Младшие девочки' ? "selected" : "") + ">Младшие девочки (1–2)</option></select><div class='row-inline'>" +
+            "<a class='btn btn-primary btn-xs' target='_blank' href='/api/regattas/" + activeRegattaId + "/export/" + activeVfpsClassId + "?fmt=html&division=" + encodeURIComponent(window._vfpsDivFilter || 'ALL') + "'>🖨 Печать бланка ВФПС</a>" +
+            "<a class='btn btn-success btn-xs' href='/api/regattas/" + activeRegattaId + "/export/" + activeVfpsClassId + "?fmt=docx&division=" + encodeURIComponent(window._vfpsDivFilter || 'ALL') + "'>📄 Скачать Word (.docx)</a>" +
+            "<a class='btn btn-secondary btn-xs' href='/api/regattas/" + activeRegattaId + "/export/" + activeVfpsClassId + "?fmt=csv_utf8&division=" + encodeURIComponent(window._vfpsDivFilter || 'ALL') + "'>📊 Выгрузка ВФПС (.csv)</a></div></div>" +
             "<div style='overflow-x:auto;max-height:360px;'><table class='sr-table'><thead><tr><th>№</th><th>Парус №</th><th>Участник (ФИО)</th><th>ДатаР</th><th>Рзр</th>" + ths + "<th>Очки</th><th>Место</th><th>Тренер/Команда</th><th>Субъект РФ</th></tr></thead><tbody>" + trs + "</tbody></table></div></div>";
     } else {
         const tm = await apiJson("/api/v5/secretary/team_standings/" + activeRegattaId + "/" + activeVfpsClassId).catch(() => ({ teams: new Array() }));

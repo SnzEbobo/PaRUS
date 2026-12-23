@@ -1,6 +1,6 @@
 import os, sqlite3
 
-DB_PATH = os.path.join(os.path.dirname(__file__), 'parus_regatta.db')
+DB_PATH = os.path.join(os.path.dirname(__file__), 'parus.db')
 
 DEFAULT_SINARA_MARKS = (
     dict(id='START_RC', name='ГСС (Старт)', lat=56.0885, lon=60.7380, mtype='start_rc'),

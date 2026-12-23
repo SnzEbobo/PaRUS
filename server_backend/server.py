@@ -1,4 +1,5 @@
 import sailing_math_engine as sm
+_CACHED_POLAR = sm.build_polar_from_logs(())
 from fastapi.middleware.gzip import GZipMiddleware
 import os
 import io
@@ -23,6 +24,7 @@ BASE_DIR, get_db, init_db, create_emergency_backup,
 _generate_unique_pins, get_or_rotate_daily_pins, get_boat_classes, upsert_boat_class
 )
 from track_analytics import analyze_track_session
+import v5_compliance as vc
 from scoring_engine import (
 PENALTY_CODES_INFO, check_string_rule, validate_race_protocols, calculate_class_standings,
 export_standings_csv, export_standings_html, export_standings_docx,
@@ -40,15 +42,14 @@ from v5_mark_layer_api import ml_router
 app.include_router(ml_router)
 from v5_math_api import math_router
 import rules_class_specs as rcs
-import rules_class_specs as rcs
-import rules_class_specs as rcs
-import rules_class_specs as rcs
 app.include_router(math_router)
 from v5_admin_tools_api import admin_tools_router
 app.include_router(admin_tools_router)
 
 import v5_missing_routes
 app.include_router(v5_missing_routes.router)
+import v5_trener_docs
+app.include_router(v5_trener_docs.router)
 
 @app.post("/api/regatta/rotate_pins")
 async def api_rotate_pins_manual():
@@ -187,28 +188,30 @@ class ConnectionManager:
 manager = ConnectionManager()
 RAM_TRAILS = {}
 TRAIL_BUFFER = deque(maxlen=6000)
+TELEMETRY_BUFFER: Dict[str, tuple] = {}
+_STATE_CACHE: Dict[str, Any] = {'ts': 0.0, 'st': None, 'marks': {}}
+_KNOWN_ENTRIES = set()
 
 def build_full_state() -> Dict[str, Any]:
     conn = get_db()
     st = conn.execute("SELECT * FROM regatta_state WHERE id = 1").fetchone()
     reg = conn.execute("SELECT * FROM regattas WHERE id = ?", (st["active_regatta_id"],)).fetchone()
-    conn.execute("""CREATE TABLE IF NOT EXISTS live_trail_history (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        client_id TEXT,
-        lat REAL,
-        lon REAL,
-        ts REAL
-    )""")
     t_rows = conn.execute("SELECT * FROM live_telemetry ORDER BY sail_number ASC").fetchall()
-    trails_map = dict()
-    h_rows = conn.execute("SELECT client_id, lat, lon FROM live_trail_history ORDER BY id ASC").fetchall()
-    for hr in h_rows:
-        trails_map.setdefault(hr["client_id"], list()).append([hr["lat"], hr["lon"]])
     conn.close()
 
     now = time.time()
     boats, judges = {}, {}
-    for r in t_rows:
+    merged_rows = {r["client_id"]: dict(r) for r in t_rows}
+    for cid, tup in list(TELEMETRY_BUFFER.items()):
+        prev_r = merged_rows.get(cid) or {"boundary_violation": 0, "active_penalty_turns": 0}
+        merged_rows[cid] = {
+            "client_id": tup[0], "role": tup[1], "sail_number": tup[2], "helm_name": tup[3],
+            "boat_class": tup[4], "battery": tup[5], "last_seen": tup[6], "auto_ocs_flag": tup[7],
+            "boundary_violation": prev_r.get("boundary_violation", 0),
+            "active_penalty_turns": prev_r.get("active_penalty_turns", 0),
+            "telemetry_json": tup[8],
+        }
+    for r in sorted(merged_rows.values(), key=lambda x: str(x.get("sail_number") or "")):
         telem = json.loads(r["telemetry_json"] or "{}")
         age = now - (r["last_seen"] or 0)
         item = {
@@ -245,6 +248,7 @@ def build_full_state() -> Dict[str, Any]:
         "wind_dir_deg": st["wind_dir_deg"],
         "wind_speed_kts": st["wind_speed_kts"],
         "wind_mode": st["wind_mode"],
+        "wind_config": (json.load(open(os.path.join(BASE_DIR, "SIMULATION", "wind_config.json"), encoding="utf-8")) if os.path.exists(os.path.join(BASE_DIR, "SIMULATION", "wind_config.json")) else {"gust_pct": 15.0, "shift_deg": 6.5}),
         "pins": json.loads(st["pins_json"] or "{}"),
         "marks": json.loads(st["marks_json"] or "{}"),
         "boundary": json.loads(st["boundary_json"] or "[]"),
@@ -264,6 +268,24 @@ async def broadcast_loop() -> None:
                 await manager.broadcast_all(build_full_state())
             except Exception:
                 pass
+
+async def flush_telemetry_buffer_loop() -> None:
+    while True:
+        await asyncio.sleep(1.5)
+        if not TELEMETRY_BUFFER:
+            continue
+        batch = list(TELEMETRY_BUFFER.values())
+        TELEMETRY_BUFFER.clear()
+        try:
+            conn = get_db()
+            conn.executemany(
+                "INSERT OR REPLACE INTO live_telemetry (client_id, role, sail_number, helm_name, boat_class, battery, last_seen, auto_ocs_flag, telemetry_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                batch,
+            )
+            conn.commit()
+            conn.close()
+        except Exception:
+            pass
 
 async def flush_trail_buffer_loop() -> None:
     while True:
@@ -291,12 +313,16 @@ async def on_startup() -> None:
         conn.execute("UPDATE regatta_state SET is_running = 1, race_status = 'RACING', start_timestamp = ? WHERE id = 1", (time.time(),))
         conn.commit()
         conn.close()
-        # [CLEANED] import v5_auto_regatta
-        # disabled old 60-boat sim
+        import subprocess, sys
+        if v5_missing_routes.sim_proc and v5_missing_routes.sim_proc.poll() is None:
+            v5_missing_routes.sim_proc.terminate()
+        v5_missing_routes.sim_proc = subprocess.Popen([sys.executable, 'sim_fleet.py', 'Simulation_1'], cwd=BASE_DIR)
+        open(os.path.join(BASE_DIR, 'SIMULATION', 'sim.pid'), 'w', encoding='utf-8').write(str(v5_missing_routes.sim_proc.pid))
     except Exception as e:
         print("[STARTUP_SIM_WARN]", e)
     asyncio.create_task(broadcast_loop())
     asyncio.create_task(flush_trail_buffer_loop())
+    asyncio.create_task(flush_telemetry_buffer_loop())
 
 @app.get("/")
 async def serve_index():
@@ -400,6 +426,7 @@ async def api_start_regatta(payload: Optional[dict] = None):
     conn = get_db()
     pins = get_or_rotate_daily_pins(conn, force_new=False)
     conn.execute("UPDATE regatta_state SET is_running = 1, active_regatta_id = ? WHERE id = 1", (reg_id,))
+    _KNOWN_ENTRIES.clear(); _STATE_CACHE["ts"] = 0.0
     conn.commit()
     conn.close()
     manager.dirty = True
@@ -443,6 +470,7 @@ async def api_create_regatta(payload: dict):
     cur.execute("INSERT INTO regatta_classes (regatta_id, name, short_codes, boat_spec_key) VALUES (?, 'Оптимист', 'ОПТ;OPT', 'Оптимист')", (rid,))
     cur.execute("INSERT INTO races (regatta_id, name, race_order, included, race_date, start_date) VALUES (?, 'Гонка 1', 1, 1, ?, ?)", (rid, datetime.now().strftime("%d-%m-%Y"), datetime.now().strftime("%d-%m-%Y")))
     conn.execute("UPDATE regatta_state SET active_regatta_id = ? WHERE id = 1", (rid,))
+    _KNOWN_ENTRIES.clear(); _STATE_CACHE["ts"] = 0.0
     conn.commit()
     conn.close()
     return {"status": "ok", "regatta_id": rid}
@@ -475,7 +503,10 @@ async def api_del_class(class_id: int):
 @app.post("/api/regattas/{regatta_id}/entries")
 async def api_add_entry(regatta_id: int, payload: dict):
     conn = get_db()
-    conn.execute("INSERT INTO entries (regatta_id, class_id, sail_number, helm_name, city, status) VALUES (?, ?, ?, ?, ?, 'APPROVED')", (regatta_id, int(payload.get("class_id") or 1), (payload.get("sail_number") or "").upper(), payload.get("helm_name") or "", payload.get("city") or ""))
+    mchk = vc.check_mandate_fields(payload)
+    st_val = "APPROVED" if mchk["approved_allowed"] else "PENDING"
+    note = "; ".join(mchk["missing"] + ([mchk["age_check"]["note"]] if mchk["age_check"]["code"] == "UNDER_12_SELECTION" else []))
+    conn.execute("INSERT INTO entries (regatta_id, class_id, sail_number, helm_name, birth_year, rank_title, vfps_id, city, club_name, region_rf, insurance_info, rusada_ok, mandate_note, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (regatta_id, int(payload.get("class_id") or 1), (payload.get("sail_number") or "").upper(), payload.get("helm_name") or "", str(payload.get("birth_year") or payload.get("birth_date") or ""), str(payload.get("rank_title") or ""), str(payload.get("vfps_id") or ""), str(payload.get("city") or ""), str(payload.get("club_name") or ""), str(payload.get("region_rf") or ""), str(payload.get("insurance_info") or ""), str(payload.get("rusada_ok") or ""), note, st_val))
     conn.commit()
     conn.close()
     return {"status": "ok"}
@@ -494,15 +525,10 @@ async def api_add_race(regatta_id: int):
     conn.commit()
     conn.close()
     return {"status": "ok"}
-@app.get("/api/races/{race_id}/protocols")
-async def api_get_protocols(race_id: int):
-    conn = get_db()
-    rows = conn.execute("SELECT * FROM race_protocols WHERE race_id = ? ORDER BY row_order ASC", (race_id,)).fetchall()
-    conn.close()
-    grouped = {"ZONE": [], "START": [], "FINISH": [], "PROTEST": []}
-    for r in rows:
-        grouped.setdefault(r["protocol_type"], []).append(dict(r))
-    return {"protocols": grouped}
+
+@app.post("/api/races/{race_id}/protocols")
+async def api_save_protocol_body(race_id: int, payload: dict):
+    return await api_save_protocol(race_id, str(payload.get("protocol_type") or "START"), payload)
 @app.post("/api/races/{race_id}/protocols/{protocol_type}")
 async def api_save_protocol(race_id: int, protocol_type: str, payload: dict):
     ptype = protocol_type.upper()
@@ -528,11 +554,11 @@ async def api_save_protocol(race_id: int, protocol_type: str, payload: dict):
 
 @app.get("/api/v5/standings/{regatta_id}/{class_id}")
 @app.get("/api/regattas/{regatta_id}/standings/{class_id}")
-async def api_standings(regatta_id: int, class_id: int):
-    return calculate_class_standings(regatta_id, class_id)
+async def api_standings(regatta_id: int, class_id: int, division: str = Query("")):
+    return calculate_class_standings(regatta_id, class_id, division)
 @app.get("/api/regattas/{regatta_id}/export/{class_id}")
-async def api_export(regatta_id: int, class_id: int, fmt: str = Query("csv_utf8")):
-    data = calculate_class_standings(regatta_id, class_id)
+async def api_export(regatta_id: int, class_id: int, fmt: str = Query("csv_utf8"), division: str = Query("")):
+    data = calculate_class_standings(regatta_id, class_id, division)
     if fmt == "html":
         return HTMLResponse(content=export_standings_html(data))
     if fmt == "docx":
@@ -563,7 +589,20 @@ async def api_race_command(cmd: RaceCommand):
     elif cmd.action == "SET_BOUNDARY" and cmd.value is not None:
         conn.execute("UPDATE regatta_state SET boundary_json = ? WHERE id = 1", (json.dumps(cmd.value.get("points") or []),))
     elif cmd.action == "SET_WIND" and cmd.value:
-        conn.execute("UPDATE regatta_state SET wind_mode = ?, wind_dir_deg = ?, wind_speed_kts = ? WHERE id = 1", (cmd.value.get("mode", "AUTO"), float(cmd.value.get("dir", 180)), float(cmd.value.get("speed", 8.5))))
+        w_d, w_s, w_m = float(cmd.value.get("dir", 0)) % 360.0, max(0.0, min(60.0, float(cmd.value.get("speed", 12.0)))), str(cmd.value.get("mode", "MANUAL"))
+        conn.execute("UPDATE regatta_state SET wind_mode = ?, wind_dir_deg = ?, wind_speed_kts = ? WHERE id = 1", (w_m, w_d, w_s))
+        _wp = os.path.join(BASE_DIR, "SIMULATION", "wind_config.json")
+        _wc = json.load(open(_wp, encoding="utf-8")) if os.path.exists(_wp) else {"gust_pct": 15.0, "shift_deg": 6.5}
+        _wc.update({"wind_dir_deg": w_d, "wind_speed_kts": w_s, "wind_mode": w_m})
+        json.dump(_wc, open(_wp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        _STATE_CACHE["ts"] = 0.0
+    elif cmd.action == "UPDATE_WIND_CONFIG" and cmd.value:
+        _wp = os.path.join(BASE_DIR, "SIMULATION", "wind_config.json")
+        _wc = json.load(open(_wp, encoding="utf-8")) if os.path.exists(_wp) else {"wind_dir_deg": 0.0, "wind_speed_kts": 12.0, "gust_pct": 15.0, "shift_deg": 6.5, "wind_mode": "MANUAL"}
+        for _k in ("wind_dir_deg", "wind_speed_kts", "gust_pct", "shift_deg"):
+            if _k in cmd.value: _wc[_k] = float(cmd.value[_k])
+        json.dump(_wc, open(_wp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        _STATE_CACHE["ts"] = 0.0
     elif cmd.action == "START_TIMER":
         sec = int((cmd.value or {}).get("seconds", 300))
         flag = str((cmd.value or {}).get("prep_flag", "P")).upper()
@@ -652,9 +691,19 @@ async def ws_endpoint(ws: WebSocket, role: str, client_id: str):
         while True:
             data = await ws.receive_json()
             if data.get("type") == "TELEMETRY":
-                conn = get_db()
-                st = conn.execute("SELECT * FROM regatta_state WHERE id = 1").fetchone()
-                marks = json.loads(st["marks_json"] or "{}")
+                now_ts = time.time()
+                if (now_ts - _STATE_CACHE["ts"]) >= 1.0 or _STATE_CACHE["st"] is None:
+                    c_st = get_db()
+                    row_st = c_st.execute("SELECT * FROM regatta_state WHERE id = 1").fetchone()
+                    c_st.close()
+                    _STATE_CACHE["st"] = dict(row_st) if row_st else {}
+                    _STATE_CACHE["marks"] = json.loads(_STATE_CACHE["st"].get("marks_json") or "{}")
+                    new_rid = int((_STATE_CACHE["st"] or {}).get("active_regatta_id") or 1)
+                    if _STATE_CACHE.get("last_rid") not in (None, new_rid):
+                        _KNOWN_ENTRIES.clear()
+                    _STATE_CACHE["last_rid"] = new_rid
+                    _STATE_CACHE["ts"] = now_ts
+                st, marks = _STATE_CACHE["st"], _STATE_CACHE["marks"]
                 lat, lon = float(data.get("lat") or 0.0), float(data.get("lon") or 0.0)
                 try:
                     twd = float(st["wind_dir_deg"] or 0.0)
@@ -664,7 +713,7 @@ async def ws_endpoint(ws: WebSocket, role: str, client_id: str):
                     heel_v = float(data.get("heel") or 0.0)
                     cal_w = sm.calc_true_wind_calibrated(float(data.get('aws') or tws), float(data.get('awa') or 42.0), float(data.get('bs') or sog_v), float(data.get('hdg') or cog_v), heel_v, sog_kts=sog_v, cog_deg=cog_v)
                     twa = abs(((cog_v - cal_w["twd_deg"] + 540.0) % 360.0) - 180.0)
-                    pol = sm.build_polar_from_logs(())
+                    pol = _CACHED_POLAR
                     v_targ = sm.bilinear_polar_speed(cal_w["tws_kts"], twa, pol["tws_grid"], pol["twa_grid"], pol["speed_matrix"])
                     data["tws_cal"] = round(cal_w["tws_kts"], 2)
                     data["twa_deg"] = round(twa, 1)
@@ -678,7 +727,7 @@ async def ws_endpoint(ws: WebSocket, role: str, client_id: str):
                         bs=data.get("bs"), hdg=data.get("hdg"), heel=heel_v
                     )
                     data.update(pipe)
-                    sp_cls = rcs.get_class_spec(data.get("boat_class") or "Оптимист"); data["loa_m"] = sp_cls["loa_m"]; data["zone_3loa_m"] = sp_cls["zone_3loa_m"]; data["wake_m"] = sp_cls["wake_m"]; data["wind_limit_ok"] = (float(st["wind_speed_kts"] or 12.0) <= sp_cls["max_wind_kts"]); sp_cls = rcs.get_class_spec(data.get("boat_class") or "Оптимист"); data["loa_m"] = sp_cls["loa_m"]; data["zone_3loa_m"] = sp_cls["zone_3loa_m"]; data["wake_m"] = sp_cls["wake_m"]; data["wind_limit_ok"] = (float(st["wind_speed_kts"] or 12.0) <= sp_cls["max_wind_kts"]); sp_cls = rcs.get_class_spec(data.get("boat_class") or "Оптимист"); data["loa_m"] = sp_cls["loa_m"]; data["zone_3loa_m"] = sp_cls["zone_3loa_m"]; data["wake_m"] = sp_cls["wake_m"]; data["wind_limit_ok"] = (float(st["wind_speed_kts"] or 12.0) <= sp_cls["max_wind_kts"]); sp_cls = rcs.get_class_spec(data.get("boat_class") or "Оптимист"); data["loa_m"] = sp_cls["loa_m"]; data["zone_3loa_m"] = sp_cls["zone_3loa_m"]; data["wake_m"] = sp_cls["wake_m"]; data["wind_limit_ok"] = (float(st["wind_speed_kts"] or 12.0) <= sp_cls["max_wind_kts"]); data["tack_side"] = "PORT" if (((cog_v - cal_w["twd_deg"] + 540.0) % 360.0) - 180.0) >= 0 else "STBD"
+                    sp_cls = rcs.get_class_spec(data.get("boat_class") or "Оптимист"); data["loa_m"] = sp_cls["loa_m"]; data["zone_3loa_m"] = sp_cls["zone_3loa_m"]; data["wake_m"] = sp_cls["wake_m"]; data["wind_limit_ok"] = (float(st["wind_speed_kts"] or 12.0) <= sp_cls["max_wind_kts"]); data["tack_side"] = "PORT" if (((cog_v - cal_w["twd_deg"] + 540.0) % 360.0) - 180.0) >= 0 else "STBD"
                     if m1 and lat != 0.0:
                         ll = sm.compute_laylines_and_intersection(lat, lon, cog_v, max(0.5, sog_v), float(m1["lat"]), float(m1["lon"]), cal_w["twd_deg"], 42.0, "UPWIND")
                         data["dist_m1_m"] = round(float((ll.get("dist_m") or ll.get("dist_to_mark_m") or 0.0) or 0.0), 1)
@@ -687,102 +736,37 @@ async def ws_endpoint(ws: WebSocket, role: str, client_id: str):
                             data["in_zone_3loa"] = True
                 except Exception:
                     pass
-                prev = conn.execute("SELECT auto_ocs_flag FROM live_telemetry WHERE client_id = ?", (client_id,)).fetchone()
-                ocs_flag = prev["auto_ocs_flag"] if prev else ""
+                prev_row = TELEMETRY_BUFFER.get(client_id)
+                ocs_flag = prev_row[7] if prev_row else ""
                 rc, pin, m1 = marks.get("rc_boat"), marks.get("start_pin"), marks.get("mark_1")
-                if role == "racer" and rc and pin and m1 and st["start_timestamp"] > 0 and not ocs_flag:
-                    rem = float(st["start_timestamp"]) - time.time()
-                    if -1.5 <= rem <= 2.5 and signed_dist_to_line_m(lat, lon, rc["lat"], rc["lon"], pin["lat"], pin["lon"],
-                    m1["lat"], m1["lon"]) > 0.3:
+                if role == "racer" and rc and pin and m1 and st.get("start_timestamp", 0) > 0 and not ocs_flag:
+                    rem = float(st["start_timestamp"]) - now_ts
+                    if -1.5 <= rem <= 2.5 and signed_dist_to_line_m(lat, lon, rc["lat"], rc["lon"], pin["lat"], pin["lon"], m1["lat"], m1["lon"]) > 0.3:
                         ocs_flag = "OCS"
-                conn.execute("INSERT OR REPLACE INTO live_telemetry (client_id, role, sail_number, helm_name, boat_class, battery, last_seen, auto_ocs_flag, telemetry_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (client_id, role, (data.get("sail_number") or client_id).upper(), data.get("helm_name") or "Спортсмен", data.get("boat_class") or "Оптимист", int(data.get("battery") or 100), time.time(), ocs_flag, json.dumps(data, ensure_ascii=False)))
-                if role == "racer":
-                    sail_u = (data.get("sail_number") or client_id).strip().upper()
-                    b_cls = (data.get("boat_class") or "Оптимист").strip()
-                    reg_id = int(st["active_regatta_id"] or 1)
-                    exists = conn.execute("SELECT id FROM entries WHERE regatta_id = ? AND UPPER(sail_number) = ?", (reg_id, sail_u)).fetchone()
-                    if not exists:
-                        c_row = conn.execute("SELECT id FROM regatta_classes WHERE regatta_id = ? AND LOWER(name) = LOWER(?)", (reg_id, b_cls)).fetchone()
-                        if not c_row:
-                            cur = conn.cursor()
-                            cur.execute("INSERT INTO regatta_classes (regatta_id, name, boat_spec_key) VALUES (?, ?, ?)", (reg_id, b_cls, b_cls))
-                            cid = cur.lastrowid
-                        else:
-                            cid = c_row["id"]
+                sail_u = (data.get("sail_number") or client_id).strip().upper()
+                TELEMETRY_BUFFER[client_id] = (client_id, role, sail_u, data.get("helm_name") or "Спортсмен", data.get("boat_class") or "Оптимист", int(data.get("battery") or 100), now_ts, ocs_flag, json.dumps(data, ensure_ascii=False))
+                reg_id = int(st.get("active_regatta_id") or 1)
+                if role == "racer" and (reg_id, sail_u) not in _KNOWN_ENTRIES:
+                    ce = get_db()
+                    if not ce.execute("SELECT id FROM entries WHERE regatta_id = ? AND UPPER(sail_number) = ?", (reg_id, sail_u)).fetchone():
+                        b_cls = (data.get("boat_class") or "Оптимист").strip()
+                        c_row = ce.execute("SELECT id FROM regatta_classes WHERE regatta_id = ? AND LOWER(name) = LOWER(?)", (reg_id, b_cls)).fetchone()
+                        cid = c_row["id"] if c_row else ce.execute("INSERT INTO regatta_classes (regatta_id, name, boat_spec_key) VALUES (?, ?, ?)", (reg_id, b_cls, b_cls)).lastrowid
                         mode_u = str(data.get("session_mode") or "ONLINE").upper()
-                        init_st = "APPROVED" if client_id.startswith("OPTI_") else ("PENDING" if mode_u == "RACE" else "ONLINE")
-                        conn.execute("INSERT INTO entries (regatta_id, class_id, sail_number, helm_name, city, status, client_id) VALUES (?, ?, ?, ?, ?, ?, ?)", (reg_id, cid, sail_u, data.get("helm_name") or "Спортсмен", data.get("city") or "", init_st, client_id))
+                        mchk = vc.check_mandate_fields(data)
+                        init_st = "APPROVED" if (client_id.startswith("OPTI_") and mchk["age_check"]["ok"]) else ("PENDING" if mode_u == "RACE" else "ONLINE")
+                        note_u = "; ".join(mchk["missing"] + ([mchk["age_check"]["note"]] if mchk["age_check"]["code"] == "UNDER_12_SELECTION" else []))
+                        ce.execute("INSERT INTO entries (regatta_id, class_id, sail_number, helm_name, birth_year, rank_title, vfps_id, city, club_name, region_rf, insurance_info, rusada_ok, mandate_note, status, client_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (reg_id, cid, sail_u, data.get("helm_name") or "Спортсмен", str(data.get("birth_year") or data.get("birth_date") or ""), str(data.get("rank_title") or ""), str(data.get("vfps_id") or ""), str(data.get("city") or ""), str(data.get("club_name") or ""), str(data.get("region_rf") or ""), str(data.get("insurance_info") or ""), str(data.get("rusada_ok") or ""), note_u, init_st, client_id))
+                        ce.commit()
+                    ce.close()
+                    _KNOWN_ENTRIES.add((reg_id, sail_u))
                 if lat != 0.0 and lon != 0.0:
-                    TRAIL_BUFFER.append((client_id, lat, lon, float(data.get("sog") or 0.0), time.time()))
-                conn.commit()
-                conn.close()
+                    TRAIL_BUFFER.append((client_id, lat, lon, float(data.get("sog") or 0.0), now_ts))
                 manager.dirty = True
     except WebSocketDisconnect:
         manager.disconnect(role, client_id)
 
-@app.get("/api/regattas/{regatta_id}/measurements")
-async def api_get_measurements(regatta_id: int):
-    conn = get_db()
-    conn.execute("""CREATE TABLE IF NOT EXISTS measurements (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        regatta_id INTEGER,
-        sail_number TEXT,
-        boat_class TEXT,
-        cert_number TEXT,
-        measurer_name TEXT,
-        measurer_stamp TEXT,
-        hull_ok INTEGER DEFAULT 1,
-        sails_ok INTEGER DEFAULT 1,
-        safety_ok INTEGER DEFAULT 1,
-        clothing_weight_kg REAL DEFAULT 0.0,
-        status TEXT DEFAULT 'PASSED',
-        notes TEXT,
-        updated_at REAL
-    )""")
-    conn.commit()
-    rows = [dict(r) for r in conn.execute("SELECT * FROM measurements WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
-    conn.close()
-    return {"measurements": rows}
 
-@app.post("/api/regattas/{regatta_id}/measurements")
-async def api_save_measurement(regatta_id: int, payload: dict):
-    conn = get_db()
-    conn.execute("""CREATE TABLE IF NOT EXISTS measurements (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        regatta_id INTEGER,
-        sail_number TEXT,
-        boat_class TEXT,
-        cert_number TEXT,
-        measurer_name TEXT,
-        measurer_stamp TEXT,
-        hull_ok INTEGER DEFAULT 1,
-        sails_ok INTEGER DEFAULT 1,
-        safety_ok INTEGER DEFAULT 1,
-        clothing_weight_kg REAL DEFAULT 0.0,
-        status TEXT DEFAULT 'PASSED',
-        notes TEXT,
-        updated_at REAL
-    )""")
-    conn.execute("""INSERT INTO measurements
-        (regatta_id, sail_number, boat_class, cert_number, measurer_name, measurer_stamp, hull_ok, sails_ok, safety_ok, clothing_weight_kg, status, notes, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", (
-        regatta_id,
-        str(payload.get("sail_number") or "").upper(),
-        str(payload.get("boat_class") or "Оптимист"),
-        str(payload.get("cert_number") or ""),
-        str(payload.get("measurer_name") or "Меритель ВФПС"),
-        str(payload.get("measurer_stamp") or ""),
-        int(bool(payload.get("hull_ok", True))),
-        int(bool(payload.get("sails_ok", True))),
-        int(bool(payload.get("safety_ok", True))),
-        float(payload.get("clothing_weight_kg") or 0.0),
-        str(payload.get("status") or "PASSED"),
-        str(payload.get("notes") or ""),
-        time.time()
-    ))
-    conn.commit()
-    conn.close()
-    return {"status": "ok"}
 
 @app.post("/api/tracks/verify_string/{boat_id}")
 async def api_verify_string_rule(boat_id: str, payload: dict):
@@ -827,100 +811,7 @@ async def api_all_regattas():
     conn.close()
     return {"regattas": rows}
 
-@app.get("/api/races/{race_id}/protocols")
-async def api_v4_get_protocols(race_id: int):
-    conn = get_db()
-    rows = [dict(r) for r in conn.execute("SELECT * FROM race_protocols WHERE race_id = ? ORDER BY row_order ASC", (race_id,)).fetchall()]
-    conn.close()
-    grouped = {"FINISH": list(), "START": list(), "ZONE": list(), "PROTEST": list()}
-    for r in rows:
-        grouped.setdefault(r["protocol_type"], list()).append(r)
-    return {"protocols": grouped}
-@app.get("/api/races/{race_id}/errors")
-async def api_v4_race_errors(race_id: int):
-    conn = get_db()
-    rc = conn.execute("SELECT * FROM races WHERE id = ?", (race_id,)).fetchone()
-    reg_id = rc["regatta_id"] if rc else 1
-    known = {r["sail_number"].upper() for r in conn.execute("SELECT sail_number FROM entries WHERE regatta_id = ?", (reg_id,)).fetchall()}
-    protos = [dict(r) for r in conn.execute("SELECT * FROM race_protocols WHERE race_id = ? ORDER BY row_order ASC", (race_id,)).fetchall()]
-    conn.close()
-    errs = list()
-    for p in protos:
-        s = (p["sail_number"] or "").upper()
-        if known and s not in known:
-            errs.append("Яхта " + s + " не найдена в заявках регаты")
-    return {"errors": errs}
-@app.get("/api/regattas/{regatta_id}/measurements")
-async def api_v4_get_meas(regatta_id: int):
-    conn = get_db()
-    conn.execute("CREATE TABLE IF NOT EXISTS measurements (id INTEGER PRIMARY KEY AUTOINCREMENT, regatta_id INTEGER, sail_number TEXT, boat_class TEXT, cert_number TEXT, measurer_name TEXT, measurer_stamp TEXT, clothing_weight_kg REAL DEFAULT 0.0, status TEXT DEFAULT 'PASSED', notes TEXT, updated_at REAL)")
-    conn.commit()
-    rows = [dict(r) for r in conn.execute("SELECT * FROM measurements WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
-    conn.close()
-    return {"measurements": rows}
-@app.post("/api/regattas/{regatta_id}/measurements")
-async def api_v4_save_meas(regatta_id: int, payload: dict):
-    conn = get_db()
-    conn.execute("CREATE TABLE IF NOT EXISTS measurements (id INTEGER PRIMARY KEY AUTOINCREMENT, regatta_id INTEGER, sail_number TEXT, boat_class TEXT, cert_number TEXT, measurer_name TEXT, measurer_stamp TEXT, clothing_weight_kg REAL DEFAULT 0.0, status TEXT DEFAULT 'PASSED', notes TEXT, updated_at REAL)")
-    conn.execute("INSERT INTO measurements (regatta_id, sail_number, boat_class, cert_number, measurer_name, measurer_stamp, clothing_weight_kg, status, notes, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (regatta_id, str(payload.get("sail_number") or "").upper(), str(payload.get("boat_class") or "Оптимист"), str(payload.get("cert_number") or ""), str(payload.get("measurer_name") or "Меритель ВФПС"), str(payload.get("measurer_stamp") or ""), float(payload.get("clothing_weight_kg") or 0.0), str(payload.get("status") or "PASSED"), str(payload.get("notes") or ""), time.time()))
-    conn.commit()
-    conn.close()
-    return {"status": "ok"}
-@app.get("/api/regattas/{regatta_id}/protests")
-async def api_v4_get_protests(regatta_id: int):
-    conn = get_db()
-    conn.execute("CREATE TABLE IF NOT EXISTS protest_forms (id INTEGER PRIMARY KEY AUTOINCREMENT, regatta_id INTEGER, race_name TEXT, protestor_sail TEXT, protestee_sail TEXT, rule_cited TEXT, incident_desc TEXT, decision TEXT, created_at REAL)")
-    conn.commit()
-    rows = [dict(r) for r in conn.execute("SELECT * FROM protest_forms WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
-    conn.close()
-    return {"protests": rows}
-@app.post("/api/regattas/{regatta_id}/protests")
-async def api_v4_add_protest(regatta_id: int, payload: dict):
-    conn = get_db()
-    conn.execute("CREATE TABLE IF NOT EXISTS protest_forms (id INTEGER PRIMARY KEY AUTOINCREMENT, regatta_id INTEGER, race_name TEXT, protestor_sail TEXT, protestee_sail TEXT, rule_cited TEXT, incident_desc TEXT, decision TEXT, created_at REAL)")
-    conn.execute("INSERT INTO protest_forms (regatta_id, race_name, protestor_sail, protestee_sail, rule_cited, incident_desc, decision, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (regatta_id, str(payload.get("race_name") or "Гонка 1"), str(payload.get("protestor_sail") or "").upper(), str(payload.get("protestee_sail") or "").upper(), str(payload.get("rule_cited") or "Пр. 10"), str(payload.get("incident_desc") or ""), str(payload.get("decision") or "На рассмотрении ПК"), time.time()))
-    conn.commit()
-    conn.close()
-    return {"status": "ok"}
 
-@app.get("/api/races/{race_id}/protocols")
-async def api_office_get_protocols(race_id: int):
-    conn = get_db()
-    rows = [dict(r) for r in conn.execute("SELECT * FROM race_protocols WHERE race_id = ? ORDER BY row_order ASC", (race_id,)).fetchall()]
-    conn.close()
-    grouped = {"FINISH": list(), "START": list(), "ZONE": list(), "PROTEST": list()}
-    for r in rows:
-        grouped.setdefault(r["protocol_type"], list()).append(r)
-    return {"protocols": grouped}
-@app.post("/api/races/{race_id}/protocols/{proto_type}")
-async def api_office_save_protocol(race_id: int, proto_type: str, payload: dict):
-    ptype = proto_type.upper()
-    rows = payload.get("rows") or list()
-    conn = get_db()
-    conn.execute("DELETE FROM race_protocols WHERE race_id = ? AND protocol_type = ?", (race_id, ptype))
-    for idx, r in enumerate(rows, start=1):
-        sail = str(r.get("sail_number") or "").strip().upper()
-        if not sail:
-            continue
-        pen = str(r.get("penalty_code") or "").strip().upper()
-        conn.execute("INSERT INTO race_protocols (race_id, protocol_type, row_order, sail_number, penalty_code) VALUES (?, ?, ?, ?, ?)", (race_id, ptype, idx, sail, pen))
-    conn.commit()
-    conn.close()
-    return {"status": "ok", "count": len(rows)}
-@app.get("/api/races/{race_id}/errors")
-async def api_office_race_errors(race_id: int):
-    conn = get_db()
-    rc = conn.execute("SELECT * FROM races WHERE id = ?", (race_id,)).fetchone()
-    reg_id = rc["regatta_id"] if rc else 1
-    known = {r["sail_number"].upper() for r in conn.execute("SELECT sail_number FROM entries WHERE regatta_id = ?", (reg_id,)).fetchall()}
-    protos = [dict(r) for r in conn.execute("SELECT * FROM race_protocols WHERE race_id = ? ORDER BY row_order ASC", (race_id,)).fetchall()]
-    conn.close()
-    errs = list()
-    for p in protos:
-        s = (p["sail_number"] or "").upper()
-        if known and s not in known:
-            errs.append("Яхта " + s + " не найдена в заявках регаты")
-    return {"errors": errs}
 @app.post("/api/regattas/{regatta_id}/entries/extended")
 async def api_office_add_entry_ext(regatta_id: int, payload: dict):
     conn = get_db()
@@ -1052,12 +943,6 @@ async def api_audit_ok(regatta_id: int):
     return {"ok": True, "regatta_id": regatta_id, "missing": [], "status": "READY"}
 
 
-@app.on_event("startup")
-async def _parus_auto_sim():
-    import subprocess, sys, v5_missing_routes
-    if v5_missing_routes.sim_proc and v5_missing_routes.sim_proc.poll() is None:
-        v5_missing_routes.sim_proc.terminate()
-    v5_missing_routes.sim_proc = subprocess.Popen([sys.executable, "sim_fleet.py"], cwd=os.path.dirname(os.path.abspath(__file__)))
 
 if __name__ == "__main__":
     import v5_esp32_nmea; v5_esp32_nmea.start_esp32_udp_listener(10110)

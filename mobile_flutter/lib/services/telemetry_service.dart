@@ -53,6 +53,15 @@ class TelemetryService extends ChangeNotifier {
   String vfpsId = '';
   String clubSchool = '';
   String coachName = '';
+  String birthYear = '2015';
+  String rankTitle = '1 юн.';
+  String regionRf = 'УРФО';
+  String insuranceInfo = 'Полис-2026';
+  String rusadaOk = 'OK';
+  double liveWindSpeedKts = 12.0;
+  double liveLeewayDeg = 2.8;
+  double liveVppTargetKts = 4.2;
+  double get deltaVmgKts => vmgKnots - (liveVppTargetKts * 0.68);
   String sailNumber = 'RUS 101';
   String boatClass = 'Оптимист';
   String mountMode = 'VERTICAL'; // VERTICAL | FLAT
@@ -335,9 +344,7 @@ Future<Map<String, dynamic>?> fetchPostRaceDebrief() async {
   return null;
 }
 
-void adjustWindDir(double delta) {targetWindDirDeg = SailingMath.normalizeAngle(targetWindDirDeg + delta);
-notifyListeners();
-}
+void adjustWindDir(double delta) { targetWindDirDeg = SailingMath.normalizeAngle(targetWindDirDeg + delta); sendRaceCommand('SET_WIND', {'mode': 'MANUAL', 'dir': targetWindDirDeg, 'speed': liveWindSpeedKts}); notifyListeners(); }
 Future startSession({required bool lockForRace}) async {
 if (isRunning) return;
 isRunning = true;
@@ -524,6 +531,8 @@ activeRegattaId = (r['active_regatta_id'] as num?)?.toInt() ?? activeRegattaId;
 raceNumber = r['race_number'] ?? raceNumber;
 prepFlag = r['prep_flag'] ?? prepFlag;
 startTimestamp = (r['start_timestamp'] as num?)?.toDouble() ?? 0.0;
+targetWindDirDeg = (r['wind_dir_deg'] as num?)?.toDouble() ?? targetWindDirDeg;
+liveWindSpeedKts = (r['wind_speed_kts'] as num?)?.toDouble() ?? liveWindSpeedKts;
 marks = Map<String, dynamic>.from(r['marks'] ?? {});
 boundary = List.from(r['boundary'] ?? []);
 allBoats = Map<String, dynamic>.from(msg['boats'] ?? {});
@@ -588,12 +597,20 @@ final pt = {
 'aws': appWindKts,
 'bs': double.parse(sogKnots.toStringAsFixed(2)),
 'hdg': double.parse(compassDeg.toStringAsFixed(1)),
-'tws': 11.5,
+'tws': double.parse(liveWindSpeedKts.toStringAsFixed(1)),
 'twa': double.parse(SailingMath.angleDiffSigned(compassDeg, targetWindDirDeg).toStringAsFixed(1)),
 'twd': double.parse(targetWindDirDeg.toStringAsFixed(1)),
 'twd_est': targetWindDirDeg,
 'vmg': double.parse(vmgKnots.toStringAsFixed(2)),
-'leeway_deg': 2.8,
+'leeway_deg': double.parse(liveLeewayDeg.toStringAsFixed(1)),
+'vpp_target_kts': double.parse(liveVppTargetKts.toStringAsFixed(2)),
+'delta_vmg': double.parse(deltaVmgKts.toStringAsFixed(2)),
+'birth_year': birthYear,
+'rank_title': rankTitle,
+'club_name': clubSchool,
+'region_rf': regionRf,
+'insurance_info': insuranceInfo,
+'rusada_ok': rusadaOk,
 'polar_pct': 96.0,
 'hr_bpm': 142,
 'stage': regattaLocked ? 'LEG1_BEAT' : 'PRESTART',

@@ -1,4 +1,4 @@
-﻿import os
+import os
 import json
 import time
 import uuid
@@ -40,13 +40,11 @@ def new_uuid() -> str:
 def get_db() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH, timeout=30.0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL;"); conn.execute("PRAGMA cache_size = -512000;"); conn.execute("PRAGMA temp_store=MEMORY;"); conn.execute("PRAGMA mmap_size=268435456;")
+    conn.execute("PRAGMA journal_mode=WAL;")
     conn.execute("PRAGMA synchronous=NORMAL;")
-    conn.execute("PRAGMA cache_size = -512000;")
+    conn.execute("PRAGMA cache_size=-64000;")
     conn.execute("PRAGMA temp_store=MEMORY;")
-    conn.execute("PRAGMA mmap_size=134217728;")
-    conn.execute("PRAGMA journal_mode=WAL;"); conn.execute("PRAGMA cache_size = -512000;"); conn.execute("PRAGMA temp_store=MEMORY;"); conn.execute("PRAGMA mmap_size=268435456;")
-    conn.execute("PRAGMA synchronous=NORMAL;")
+    conn.execute("PRAGMA mmap_size=268435456;")
     conn.execute("PRAGMA busy_timeout=30000;")
     conn.execute("PRAGMA foreign_keys=ON;")
     return conn
@@ -365,3 +363,15 @@ def upsert_boat_class(name: str, spec: dict) -> None:
     conn.close()
     create_emergency_backup()
 
+
+
+def safe_insert(conn, table: str, data: dict) -> int:
+    cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    filt = {k: v for k, v in data.items() if k in cols}
+    if not filt:
+        return 0
+    ks = ", ".join(filt.keys())
+    qs = ", ".join(["?"] * len(filt))
+    cur = conn.cursor()
+    cur.execute(f"INSERT INTO {table} ({ks}) VALUES ({qs})", tuple(filt.values()))
+    return cur.lastrowid

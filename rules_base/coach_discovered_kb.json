@@ -1,0 +1,1726 @@
+{
+  "count": 220,
+  "items": [
+    {
+      "source": "2012.txt",
+      "size_b": 2436,
+      "headings": []
+    },
+    {
+      "source": "MASTER_SPEC_V3.md",
+      "size_b": 13476,
+      "headings": [
+        "# ТЕХНИЧЕСКОЕ ЗАДАНИЕ И АРХИТЕКТУРНАЯ СХЕМА ПРОЕКТА «PaRUS v3.0»",
+        "## 1. ФАЙЛОВАЯ СТРУКТУРА И СТЕК ТЕХНОЛОГИЙ",
+        "### 1.1. Серверная часть (`C:\\PaRUS\\server_backend\\`)"
+      ]
+    },
+    {
+      "source": "MASTER_SPEC_V3_Рабочка.md",
+      "size_b": 15829,
+      "headings": [
+        "# ТЕХНИЧЕСКОЕ ЗАДАНИЕ И АРХИТЕКТУРНАЯ СХЕМА ПРОЕКТА «PaRUS v3.0»",
+        "## 1. ФАЙЛОВАЯ СТРУКТУРА И СТЕК ТЕХНОЛОГИЙ",
+        "### 1.1. Серверная часть (`C:\\PaRUS\\server_backend\\`)"
+      ]
+    },
+    {
+      "source": "PROJECT_CONTEXT.md",
+      "size_b": 6148,
+      "headings": [
+        "# ПАСПОРТ ПРОЕКТА «PaRUS v5.0» (Программно-аппаратный комплекс парусных регат)",
+        "## 1. АРХИТЕКТУРА И СТРУКТУРА ФАЙЛОВ",
+        "## 2. РОЛЕВАЯ МОДЕЛЬ И БЕЗОПАСНОСТЬ",
+        "## 3. ЖЁСТКИЕ ИНЖЕНЕРНЫЕ ПРАВИЛА ДЛЯ AI В COLAB",
+        "1. Никаких правок больших файлов через поиск-замену многострочных кусков. Всегда читай актуальный файл с диска",
+        "2. Новые функции оформляй в виде отдельных подключаемых модулей (`v5_*.js` / `v5_*.py`), не ломая существующие"
+      ]
+    },
+    {
+      "source": "PROJECT_PASSPORT_v5.md",
+      "size_b": 5989,
+      "headings": [
+        "# ?? ?: PaRUS v5.0 ? ?????????? ????????? ?????????, ?????????? ? ?????????? ????????? ????????? ??????",
+        "## 1. ??? ? (3 ?)",
+        "1. **?????? ? ??-???????? (`server_backend/`)**: FastAPI + WebSocket + SQLite + Leaflet 2D/3D (?????? 60? ? ??",
+        "2. **??????? ??????????? ESP32 (`esp32_firmware/`)**:",
+        "3. **???????? ?????????? Android (`mobile_flutter/` ? GitHub Actions `PaRUS-Mobile-APK`)**:",
+        "## 2.  ???  (? ??  10 , 30 ???  ??? ?)"
+      ]
+    },
+    {
+      "source": "PROMT1.txt",
+      "size_b": 27292,
+      "headings": [
+        "### 0. ЖЕСТКИЕ ПРАВИЛА ВЫДАЧИ КОДА (Обязательны к соблюдению!)",
+        "1. **Никаких сокращений и заглушек:** Запрещено писать `// TODO`, `...остальной код здесь...` или сокращать фу",
+        "2. **Порционное пофайловое деление:** Выдавай код строго по **одному или двум законченным файлам за одно сообщ",
+        "3. **Совместимость со средой:** Среда разработки — Windows (VS Code + PowerShell). Для обновления файлов на ст",
+        "### 1. АРХИТЕКТУРА И СТЕК ТЕХНОЛОГИЙ (С сохранением структуры `C:\\PaRUS`)",
+        "1. **Сервер, Офис регаты и Движок подсчета результатов (`C:\\PaRUS\\server_backend\\`):**"
+      ]
+    },
+    {
+      "source": "PaRUS.txt",
+      "size_b": 53760,
+      "headings": [
+        "1. Общая архитектура системы",
+        "1. Яхта (Edge-узел):",
+        "2. Облако / Стационарный ПК (Сервер):",
+        "2. Реализация компонентов и стек технологий",
+        "3. Ключевые математические алгоритмы (Парусная аналитика)"
+      ]
+    },
+    {
+      "source": "PaRUS_Clean_0.txt",
+      "size_b": 37877,
+      "headings": [
+        "1. Файловая архитектура проекта (C:\\PaRUS_Clean)",
+        "2. Реестр интегрированной нормативной базы (C:\\PaRUS_Clean\\rules_base\\, 34 документа)",
+        "1. rrs_2025_2028_complete.json (154 стр.) — Международные прав"
+      ]
+    },
+    {
+      "source": "PaRUS_V1.txt",
+      "size_b": 341212,
+      "headings": [
+        "1. Концепция и общая идея системы",
+        "1. Live-режим (в реальном времени): сбор телеметрии с каждой яхты по 4G, вывод тактической приборной панели го",
+        "2. Post-Race режим (разбор и судейство после гонки): хранение высокочастотных треков в памяти смартфонов яхт, ",
+        "2. Аппаратная архитектура (Железо)",
+        "3. Сетевые протоколы и стандарты данных"
+      ]
+    },
+    {
+      "source": "PaRUS_V2.txt",
+      "size_b": 138382,
+      "headings": []
+    },
+    {
+      "source": "PaRUS_V3.txt",
+      "size_b": 139874,
+      "headings": [
+        "2. Подробный технический отчёт о проекте «PaRUS v3.0»",
+        "2.1. Цели, задачи и первоначальная вводная информация",
+        "1. Правила парусных гонок (ППГ 2025–2028 / RRS 2025–2028): Определение «Проходить дистанцию» («Правило верёвоч",
+        "2. Положение о судьях-мерителях ВФПС: ведение мерительных деклараций, фиксация номера именного штампа мерителя",
+        "3. Функциональный эталон судейского секретариата: программа SailingRaces 1.13.96 (учёт заявок, распределение н",
+        "2.2. Реализованные модули и структура данных"
+      ]
+    },
+    {
+      "source": "PaRUS_V4.txt",
+      "size_b": 103633,
+      "headings": [
+        "1. Полный технический аудит: точный список найденных багов в коде",
+        "1. Отсутствующие эндпоинты в server.py, в которые стучится app.js (поэтому кнопки «молчат» или падают с 404/40",
+        "2. Ошибка авто-заявки по PIN-коду:",
+        "3. Сброс PIN-кодов при рестарте / отсутствие суточной привязки:",
+        "1. Незавершённые функции в racer_screen.dart и telemetry_service.dart:"
+      ]
+    },
+    {
+      "source": "PaRUS_V5.txt",
+      "size_b": 852588,
+      "headings": [
+        "# 1. Добавляем редактор 14 тревог в openV5SlesarkaModal",
+        "# 2. Обновляем Умного судейского советника в renderChiefJudgeTab на работу по правилам из БД",
+        "# 3. Добавляем функции сохранения тревог и расчёта 14 триггеров"
+      ]
+    },
+    {
+      "source": "PaRUS_V5_Transformation.txt",
+      "size_b": 16540,
+      "headings": []
+    },
+    {
+      "source": "PaRUS_V6.txt",
+      "size_b": 71263,
+      "headings": [
+        "1.1. Топология потоков данных и сетевой транспорт (server.py)",
+        "1. Полнодуплексный WebSocket-контур (/ws/racer/{client_id}, /ws/spectator):",
+        "2. REST API контур (/api/... и /api/v5/...):",
+        "1. Блокировка Event Loop синхронными вызовами sqlite3:",
+        "2. Отсутствие Backpressure и дедупликации пакетов при реконнекте:",
+        "3. Разделение источников истины между памятью и БД (regatta_state vs MARKS):"
+      ]
+    },
+    {
+      "source": "PaRUS_V7_(sudDvizg_Pribori_stat_trener_breef_Math).txt",
+      "size_b": 140479,
+      "headings": [
+        "# 1. Поиск самого свежего бэкапа (папки и .db файлы)",
+        "# 2. Проверка синтаксиса всех .py файлов и анализ импортов",
+        "# 3. Аудит фронтенда (index.html и .js файлы)",
+        "# 4. Проверка целостности базы знаний правил (rules_base)"
+      ]
+    },
+    {
+      "source": "REPO_MAP.md",
+      "size_b": 7347,
+      "headings": [
+        "# Карта репозитория PaRUS v5.0 (REPO_MAP)",
+        "## 1. Архитектура и ключевые модули (`server_backend`)"
+      ]
+    },
+    {
+      "source": "progarezultat.txt",
+      "size_b": 489860,
+      "headings": []
+    },
+    {
+      "source": "web_dump.txt",
+      "size_b": 62595,
+      "headings": []
+    },
+    {
+      "source": "Documents\\06cbc23d3v1ut8j4ty810ia0krro0hpi.pdf",
+      "size_b": 148046,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\0j57v5svnyj7x8zems8k855e87euqj0w.pdf",
+      "size_b": 640296,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\0yvuvnk2q8iym2k2xdhhyufa9bo23non.pdf",
+      "size_b": 392638,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\1u7gclh0nm6iuamnol5xuzq3r9iovy4r.pdf",
+      "size_b": 1812568,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\2fx8u5r4t521tafvzj2qj33zpu3ym6c2.pdf",
+      "size_b": 169399,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\2hesmbb4e2mhuutru8ooofjo6oerq5ln.pdf",
+      "size_b": 240380,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\2plb3zms9n58o5kvcxh7jqmr8nuikfip.pdf",
+      "size_b": 572234,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\3gzyilar1psre4lwg0bfjp006679jlpe.doc",
+      "size_b": 122880,
+      "headings": [
+        "쿐놡\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000>\u0003￾\t\u0006\u0000\u0000\u0000\u0000\u0000\u0002\u0000×\u0000\u0000\u0000က\u0000Û\u0000\u0001\u0000￾￿\u0000\u0000Õ\u0000Ö\u0000￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿",
+        "ПОЖЕРТВОВАНИЯ ДЕНЕЖНЫХ СРЕДСТВ",
+        "Общероссийская общественная организация «Всероссийская федерация парусного спорта», именуемая в дальнейшем «Жертвователь",
+        "_______________________________________________________________________, именуемая в дальнейшем «Получатель», в лице ___"
+      ],
+      "usage_status": "OK",
+      "used_in": [
+        "rules_base\\minsport_vfps_program_642.json",
+        "rules_base\\vfps_membership_reg.json"
+      ]
+    },
+    {
+      "source": "Documents\\3ojpyeu2s6whfjoyj52n4sg1ovbtkf1o.pdf",
+      "size_b": 203196,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\4egvhh48zfxxiuipf6dr7pgxnbppzmvq.pdf",
+      "size_b": 266710,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\4n2gdrpotibgtf5ap2co01u18ap0tllj.pdf",
+      "size_b": 421052,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\4x6tm6v68y2cld8bmej3pdedap502cdd.pdf",
+      "size_b": 185071,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\6136xliubksi0iwxxtdpoen42b964gci.pdf",
+      "size_b": 376241,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\6bp1h395i41olamj4uddnwailxis6xn7.pdf",
+      "size_b": 753238,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\7ij31e8tiuwkuxf412jgvezo46y6hc2u.pdf",
+      "size_b": 267078,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\7tq0judshfjee94te2wws9vol3qdm3ww.xlsx",
+      "size_b": 21049,
+      "headings": [
+        "Внешний документ (.xlsx)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\9iicp8murupq2mf6ndxrgvs32kem717k.xlsx",
+      "size_b": 22841,
+      "headings": [
+        "Внешний документ (.xlsx)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\a5lx1rp23g0u2gyxfqajw4hpf5kqn0m0.xlsx",
+      "size_b": 55291,
+      "headings": [
+        "Внешний документ (.xlsx)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\c7eq54101ktckawakk4ejotr2poxhayl.pdf",
+      "size_b": 425397,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\cldznmt2pnfzugj6z22w3ivw87zq1vjp.pdf",
+      "size_b": 1871969,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\cw2wahzrregg20cpsvhpw6b1fc3jo2yc.pdf",
+      "size_b": 197327,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\ecby6rcnmkpsmvkj1t3rg0maiuszgvu7.pdf",
+      "size_b": 295171,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\gc77xz09s190ly2tigbswzatc556e4zv.pdf",
+      "size_b": 164122,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\hhapps8fkfn25mxazar60s6xc0lysyml.pdf",
+      "size_b": 403108,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\ibn80bgnnga82mj9vljif74jqrpifh8a.pdf",
+      "size_b": 152825,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\iwlq810ki22t0atq0oyun9u5dpw4jwi9.pdf",
+      "size_b": 700226,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\ixg7ee32td8k6bqa7iad9e17vtx00lea.pdf",
+      "size_b": 1988336,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\j8xu2f0p9vao1jj4ftsr0gymvxybz5yf.pdf",
+      "size_b": 178982,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\jyu1u6td4v4vob7bkbp23cl4vyut543i.xlsx",
+      "size_b": 61828,
+      "headings": [
+        "Внешний документ (.xlsx)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\k6l8306w6dipvj0z1ygdsgurhqej9ctp.pdf",
+      "size_b": 282034,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\kq737n6ujsb2r5xke6o8irrtp4276qq0.pdf",
+      "size_b": 201032,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\lif4qo375w5fsqgk47d9f1se1yp9mgmt.pdf",
+      "size_b": 856437,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\mmzp36p4o3bobh6cwuw14iiuvlphpk3u.pdf",
+      "size_b": 1494889,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\msmipw16uizqmu6az6gi4nmv2xu55wgb.pdf",
+      "size_b": 1796855,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\n7i13yqu8r4vxegp0r3tjdpmf6icj2pe.doc",
+      "size_b": 273408,
+      "headings": [
+        "쿐놡\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000>\u0003￾\t\u0006\u0000\u0000\u0000\u0000\u0000\u0005\u0000ȑ\u0000\u0000\u0000က\u0000ȓ\u0000\u0001\u0000￾￿\u0000\u0000Ȍ\u0000ȍ\u0000Ȏ\u0000ȏ\u0000Ȑ\u0000￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿",
+        "\u0000ᩳ\u0000ä\u0000᨟\u0000\u0000\u0000呰\u0000ƪ\u0000᭗\u0000\u0000\u0000᭗\u0000\u0000\u0000᭗\u0000\u0000\u0000᭗\u0000\u0000\u0000᭗\u0000\u0000\u0000᲋\u0000\u0000\u0000᲋\u0000\u0000\u0000᲋\u0000\u0000\u0000厽\u0000\u0002\u0000县\u0000\u0000\u0000县\u0000\u0000\u0000县\u0000\u0000\u0000县\u0000\u0000\u0000县\u0000\u0000\u0000县\u0000$\u0000嘚\u0000ʲ\u0000壌\u0000n\u0000口\u0000-\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000ᨋ\u0000\u0000\u0000᲋\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000᲋\u0000\u0000\u0000᲋\u0000\u0000\u0000᲋\u0000\u0000",
+        "\u0007ВСЕРОССИЙСКАЯ ФЕДЕРАЦИЯ ПАРУСНОГО СПОРТА\u0007\u0001\u0007\u0007",
+        "В Президиум Всероссийской Федерации парусного спорта"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\n83cac9nv6sgyrbzumoe63towph0vy0u.pdf",
+      "size_b": 747948,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\ngtfaw6twm31fxgs7cee7vrcfkeblwgw.pdf",
+      "size_b": 748408,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\nur32vjpfr2mj0pdvui3ljmqddze5xo1.xlsx",
+      "size_b": 16124,
+      "headings": [
+        "Внешний документ (.xlsx)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\o1cl1qrdjdzh665pas87qqzt5ym1s6uc.pdf",
+      "size_b": 820221,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\ogj3cfge0rny8xmn4wmh7cyrpe45vn5o.pdf",
+      "size_b": 163908,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\plqsj09bfyfdrpdbnfim0ckz0zt9f2fv.pdf",
+      "size_b": 362962,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\pn4gx73pk0b7xg44lys7n9hud5m676he.pdf",
+      "size_b": 310511,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\qa0uvgec94rpnkwpk1vgwplww6bgzzaj.pdf",
+      "size_b": 137897,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\qa3eqywuptma65nghh418157vecv7f2w.pdf",
+      "size_b": 326698,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\qjmpq1shkuj7uyzzu0yc5hg9xtpmtra4.pdf",
+      "size_b": 230188,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\rksxzavq5ck1ydqfshl9z650m4jkn1vb.pdf",
+      "size_b": 246868,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\s0u22pwg8lba09a6rhvktmgogngrgbp8.pdf",
+      "size_b": 624073,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\s4svgyk56amkh5m10ww1n6rn3qpillo4.pdf",
+      "size_b": 237868,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\t38rcl75vblm15gpcpv54imp5par4cxd.pdf",
+      "size_b": 217211,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\tmm8mvnlw9k4j2gox4xlnvihnldbidad.pdf",
+      "size_b": 183720,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\turx9w5n7jb4rw5q38c0kmksahfz6zpp.pdf",
+      "size_b": 1079179,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\vhdp0wnbqjgd3ewecuccmkazzze9jiwe.pdf",
+      "size_b": 351640,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\vqon29ucojqxrfzrsr90mcvz19tp43ry.pdf",
+      "size_b": 720200,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\wl5eqm6sq59h7pm87rk40w0yfs8mlg5a.pdf",
+      "size_b": 710704,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\wntvvbciejg132wvuf4z69ltt92isces (1).doc",
+      "size_b": 274944,
+      "headings": [
+        "쿐놡\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000>\u0003￾\t\u0006\u0000\u0000\u0000\u0000\u0000\u0005\u0000Ȕ\u0000\u0000\u0000က\u0000Ȗ\u0000\u0001\u0000￾￿\u0000\u0000ȏ\u0000Ȑ\u0000ȑ\u0000Ȓ\u0000ȓ\u0000￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿",
+        "\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000￿\u000f\u0000\u0000\u0000\u0000￿\u000f\u0000\u0000\u0000\u0000￿\u000f\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000·\u0000\u0000ಒ\u0000\u0000\u0000ಒ\u0000ᨋ\u0000\u0000\u0000ᨋ\u0000\u0000\u0000ᨋ\u0000\u0000\u0000ᨋ\u0000\u0000\u0000ᨋ\u0000\u0014\u0000\u0000\u0000\u0000\u0000￿￿\u0000\u0000᨟\u0000\u0000\u0000᨟\u0000\u0000\u0000᨟\u00008\u0000ᩗ\u0000$\u0000᩻\u0000Ä\u0000᨟\u0000\u0000\u0000帄\u0000ƪ\u0000ᬿ\u0000\u0000\u0000ᬿ\u0000\u0000\u0000ᬿ\u0000\u0000\u0000ᬿ\u0000\u0000\u0000ᬿ\u0000\u0000\u0000ᱳ\u0000",
+        "\u0007ВСЕРОССИЙСКАЯ ФЕДЕРАЦИЯ ПАРУСНОГО СПОРТА\u0007\u0001\u0007\u0007",
+        "В Исполком"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\wntvvbciejg132wvuf4z69ltt92isces.doc",
+      "size_b": 274944,
+      "headings": [
+        "쿐놡\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000>\u0003￾\t\u0006\u0000\u0000\u0000\u0000\u0000\u0005\u0000Ȕ\u0000\u0000\u0000က\u0000Ȗ\u0000\u0001\u0000￾￿\u0000\u0000ȏ\u0000Ȑ\u0000ȑ\u0000Ȓ\u0000ȓ\u0000￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿￿",
+        "\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000￿\u000f\u0000\u0000\u0000\u0000￿\u000f\u0000\u0000\u0000\u0000￿\u000f\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000·\u0000\u0000ಒ\u0000\u0000\u0000ಒ\u0000ᨋ\u0000\u0000\u0000ᨋ\u0000\u0000\u0000ᨋ\u0000\u0000\u0000ᨋ\u0000\u0000\u0000ᨋ\u0000\u0014\u0000\u0000\u0000\u0000\u0000￿￿\u0000\u0000᨟\u0000\u0000\u0000᨟\u0000\u0000\u0000᨟\u00008\u0000ᩗ\u0000$\u0000᩻\u0000Ä\u0000᨟\u0000\u0000\u0000帄\u0000ƪ\u0000ᬿ\u0000\u0000\u0000ᬿ\u0000\u0000\u0000ᬿ\u0000\u0000\u0000ᬿ\u0000\u0000\u0000ᬿ\u0000\u0000\u0000ᱳ\u0000",
+        "\u0007ВСЕРОССИЙСКАЯ ФЕДЕРАЦИЯ ПАРУСНОГО СПОРТА\u0007\u0001\u0007\u0007",
+        "В Исполком"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\x65erut6beiz8cl3lhq6qusqnkwy27f8.pdf",
+      "size_b": 251567,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\xpbezil3fuhfn4h2tfwttpt1xbrbm2co.pdf",
+      "size_b": 145918,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\yf06ed53mfdbmplkbduxdd724hwzekl4.pdf",
+      "size_b": 165745,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "Documents\\yf9ddxmzbxdzc2ptka9ot1w9s76k2omo.pdf",
+      "size_b": 271374,
+      "headings": [
+        "Внешний документ (.pdf)"
+      ],
+      "usage_status": "MISSING",
+      "used_in": []
+    },
+    {
+      "source": "firmware_esp32\\Read_me.txt",
+      "size_b": 14572,
+      "headings": [
+        "1. монотипы/швертботы без сложной электроники",
+        "1. Сравнительный аудит классов и требований",
+        "1. Сравнительный аудит классов и требованийЭкспортировать в Таблицы",
+        "2. Вариант 1: Монотипы и швертботы (Автономный трекер-анализатор)",
+        "1. Косвенное определение TWD (Wind Shift) по поворотам:",
+        "2. Слияние датчиков (Sensor Fusion — фильтр Маджвика / Калмана):"
+      ]
+    },
+    {
+      "source": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-17\\01_SUMMARY_PROTOCOL_VFPS.docx",
+      "size_b": 36824,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-17\\02_STANDINGS_Луч.csv",
+      "size_b": 261,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-17\\02_STANDINGS_Луч.docx",
+      "size_b": 37164,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-17\\02_STANDINGS_Оптимист.csv",
+      "size_b": 1303,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-17\\02_STANDINGS_Оптимист.docx",
+      "size_b": 37796,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-17\\03_RACE_PROTOCOLS_AND_SIGNALS.docx",
+      "size_b": 37613,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-17\\04_ENTRIES_AND_MANDATE_COMMISSION.docx",
+      "size_b": 37547,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-17\\05_SAILING_INSTRUCTIONS_AND_DIRECTIVES.docx",
+      "size_b": 37041,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-17\\06_TECHNICAL_COMMITTEE_MEASUREMENTS.docx",
+      "size_b": 37433,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "Results_All_Regata\\Чемпионат России ВФПС 2026 (Полный аудит ППГ-25 и Обмера)_2026-12-17_16-17\\07_PROTEST_COMMITTEE_DECISIONS.docx",
+      "size_b": 37584,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "SailingRaces\\БланкПротеста.doc",
+      "size_b": 71680,
+      "headings": [
+        "Внешний документ (.doc)"
+      ]
+    },
+    {
+      "source": "SailingRaces\\МерительнаяДекларация.doc",
+      "size_b": 80384,
+      "headings": [
+        "Внешний документ (.doc)"
+      ]
+    },
+    {
+      "source": "server_backend\\TECH_SPEC_AND_ISSUES.md",
+      "size_b": 4606,
+      "headings": [
+        "# PaRUS v5.0 — Сводка текущих проблем и эталонное состояние («Как должно быть»)",
+        "## 1. Текущие проблемы и запросы (Что нужно исправить)",
+        "1. **Сервер (`server.py`):** устранить `IndentationError` перед `if __name__ == \"__main__\":`, убедиться в стаб",
+        "2. **БД SQLite (`parus.db`):** убрать хардкод несуществующей колонки `status` при вставке в `regattas` (исполь",
+        "3. **Симуляция (`SIMULATION\\` + `sim_fleet.py`):**",
+        "## 2. Целевое состояние («Как должно быть»)"
+      ]
+    },
+    {
+      "source": "server_backend\\_inbox.txt",
+      "size_b": 11508,
+      "headings": []
+    },
+    {
+      "source": "server_backend\\audit_snapshot.txt",
+      "size_b": 7808,
+      "headings": []
+    },
+    {
+      "source": "server_backend\\dump_ui.txt",
+      "size_b": 47149,
+      "headings": []
+    },
+    {
+      "source": "server_backend\\map_api.txt",
+      "size_b": 7599,
+      "headings": []
+    },
+    {
+      "source": "server_backend\\map_roles.txt",
+      "size_b": 10195,
+      "headings": []
+    },
+    {
+      "source": "server_backend\\rules_map.txt",
+      "size_b": 58383,
+      "headings": []
+    },
+    {
+      "source": "server_backend\\logs\\AUDIT_BUNDLE_PARUS.txt",
+      "size_b": 237572,
+      "headings": []
+    },
+    {
+      "source": "server_backend\\logs\\BUG_HUNT_DUMP.txt",
+      "size_b": 35313,
+      "headings": []
+    },
+    {
+      "source": "server_backend\\logs\\FULL_AUDIT_PACK.txt",
+      "size_b": 374476,
+      "headings": []
+    },
+    {
+      "source": "server_backend\\logs\\FULL_ECOSYSTEM_AUDIT.txt",
+      "size_b": 240436,
+      "headings": []
+    },
+    {
+      "source": "server_backend\\logs\\FULL_PROJECT_AUDIT.txt",
+      "size_b": 596824,
+      "headings": []
+    },
+    {
+      "source": "server_backend\\logs\\MATH_TACTICS_AUDIT.txt",
+      "size_b": 55927,
+      "headings": []
+    },
+    {
+      "source": "server_backend\\logs\\MOBILE_FULL_REDESIGN_PACK.txt",
+      "size_b": 486967,
+      "headings": []
+    },
+    {
+      "source": "server_backend\\logs\\MOBILE_SYNC_PACK.txt",
+      "size_b": 560009,
+      "headings": []
+    },
+    {
+      "source": "server_backend\\logs\\TOTAL_PROJECT_TEST_PACK.txt",
+      "size_b": 146141,
+      "headings": []
+    },
+    {
+      "source": "server_backend\\logs\\WEB_DESIGN_AND_SCORING_PACK.txt",
+      "size_b": 220075,
+      "headings": []
+    },
+    {
+      "source": "server_backend\\logs\\opti_101_h5000.csv",
+      "size_b": 713605,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\00_Итоговый_отчет_регаты.txt",
+      "size_b": 263,
+      "headings": []
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_420.csv",
+      "size_b": 3040,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_420.docx",
+      "size_b": 37914,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_49er.csv",
+      "size_b": 3034,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_49er.docx",
+      "size_b": 37907,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_Кадет.csv",
+      "size_b": 3036,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_Кадет.docx",
+      "size_b": 37916,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_Луч.csv",
+      "size_b": 3034,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_Луч.docx",
+      "size_b": 37910,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_Микро.csv",
+      "size_b": 3184,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_Микро.docx",
+      "size_b": 37941,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_Оптимист.csv",
+      "size_b": 3238,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Большая_Регата_оз_Синара_6_классов_15_гонок\\Протокол_Оптимист.docx",
+      "size_b": 37968,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Первая_декабрьская_регата\\00_Итоговый_отчет_регаты.txt",
+      "size_b": 227,
+      "headings": []
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Первая_декабрьская_регата\\Протокол_Кадет.csv",
+      "size_b": 2148,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Первая_декабрьская_регата\\Протокол_Кадет.docx",
+      "size_b": 37501,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Первая_декабрьская_регата\\Протокол_Луч.csv",
+      "size_b": 2420,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Первая_декабрьская_регата\\Протокол_Луч.docx",
+      "size_b": 37638,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\00_Итоговый_отчет_регаты.txt",
+      "size_b": 227,
+      "headings": []
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_420.csv",
+      "size_b": 441,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_420.docx",
+      "size_b": 37247,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_49er.csv",
+      "size_b": 441,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_49er.docx",
+      "size_b": 37249,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_Кадет.csv",
+      "size_b": 441,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_Кадет.docx",
+      "size_b": 37251,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_Луч.csv",
+      "size_b": 441,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_Луч.docx",
+      "size_b": 37251,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_Микро.csv",
+      "size_b": 441,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_Микро.docx",
+      "size_b": 37251,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_Оптимист.csv",
+      "size_b": 499,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Регата_ППГ-25_Эталон_V3_H5000\\Протокол_Оптимист.docx",
+      "size_b": 37301,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Тест-Регата_2_Оптимиста_5_гонок\\00_Итоговый_отчет_регаты.txt",
+      "size_b": 236,
+      "headings": []
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Тест-Регата_2_Оптимиста_5_гонок\\Протокол_Оптимист.csv",
+      "size_b": 673,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\regatta_archives\\Тест-Регата_2_Оптимиста_5_гонок\\Протокол_Оптимист.docx",
+      "size_b": 37356,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_420_147.csv",
+      "size_b": 3040,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_420_147.docx",
+      "size_b": 37914,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_420_149.csv",
+      "size_b": 3040,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_420_149.docx",
+      "size_b": 37914,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_420_155.csv",
+      "size_b": 3040,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_420_155.docx",
+      "size_b": 37914,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_49er_147.csv",
+      "size_b": 3034,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_49er_147.docx",
+      "size_b": 37907,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_49er_149.csv",
+      "size_b": 3034,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_49er_149.docx",
+      "size_b": 37907,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_49er_155.csv",
+      "size_b": 3034,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_49er_155.docx",
+      "size_b": 37907,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Кадет_147.csv",
+      "size_b": 3036,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Кадет_147.docx",
+      "size_b": 37916,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Кадет_149.csv",
+      "size_b": 3034,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Кадет_149.docx",
+      "size_b": 37912,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Кадет_155.csv",
+      "size_b": 3036,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Кадет_155.docx",
+      "size_b": 37916,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Луч_147.csv",
+      "size_b": 3034,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Луч_147.docx",
+      "size_b": 37910,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Луч_149.csv",
+      "size_b": 3034,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Луч_149.docx",
+      "size_b": 37910,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Луч_155.csv",
+      "size_b": 3034,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Луч_155.docx",
+      "size_b": 37910,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Микро_147.csv",
+      "size_b": 3184,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Микро_147.docx",
+      "size_b": 37941,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Микро_149.csv",
+      "size_b": 3184,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Микро_149.docx",
+      "size_b": 37941,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Микро_155.csv",
+      "size_b": 3184,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Микро_155.docx",
+      "size_b": 37941,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Оптимист_147.csv",
+      "size_b": 3238,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Оптимист_147.docx",
+      "size_b": 37968,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Оптимист_149.csv",
+      "size_b": 3238,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Оптимист_149.docx",
+      "size_b": 37968,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Оптимист_155.csv",
+      "size_b": 3238,
+      "headings": [
+        "Внешний документ (.csv)"
+      ]
+    },
+    {
+      "source": "server_backend\\Results_All_Regata\\Protocol_Оптимист_155.docx",
+      "size_b": 37968,
+      "headings": [
+        "Внешний документ (.docx)"
+      ]
+    },
+    {
+      "source": "server_backend\\_archive_trash\\audit_report.txt",
+      "size_b": 12815,
+      "headings": []
+    },
+    {
+      "source": "rules_base\\abc_cruising_basics_part1.json",
+      "size_b": 53860,
+      "headings": [
+        "Учебное пособие А.Б.С. Морская академия (Ч. 1, 32 с.)",
+        "Разделы JSON: doc_title, total_pages, full_pages_content"
+      ]
+    },
+    {
+      "source": "rules_base\\class_specs_v5.json",
+      "size_b": 2523,
+      "headings": [
+        "class_specs_v5.json",
+        "Разделы JSON: Оптимист, Кадет, Луч, 420, 49er, Микро"
+      ]
+    },
+    {
+      "source": "rules_base\\coach_dinghy_drills_v5.json",
+      "size_b": 6262,
+      "headings": [
+        "Методика швертботов и тактика гонок ППГ 2025–2028 (North U · Уокер · Перри · Бетвейт)",
+        "Разделы JSON: doc_title, instruments"
+      ]
+    },
+    {
+      "source": "rules_base\\coach_kb_tactics_rig_bio.json",
+      "size_b": 2140,
+      "headings": [
+        "Расширенная база знаний тренера PaRUS v5.0 (Тактика · Рангоут · ОФП/СФП)",
+        "Разделы JSON: doc_title, rig_presets, phys_zones, auto_drills"
+      ]
+    },
+    {
+      "source": "rules_base\\good_seamanship_anchoring.json",
+      "size_b": 16776,
+      "headings": [
+        "Хорошая морская практика (ХМП): Якорная стоянка (13 с.)",
+        "Разделы JSON: doc_title, optimal_depth_m, max_yacht_depth_m, chain_scope_depths, bite_test_depths, day_night_signals"
+      ]
+    },
+    {
+      "source": "rules_base\\iceboat_dn_class_rules.json",
+      "size_b": 3000,
+      "headings": [
+        "Правила постройки и обмера буеров класса DN (ред. февраль 2021 + интерпретации ТК, 18 с.)",
+        "Разделы JSON: doc_title, units, regatta_equipment_limits, fuselage_A, plank_B, mast_C_and_boom_D"
+      ]
+    },
+    {
+      "source": "rules_base\\meteo_wind_analytics_2026.json",
+      "size_b": 1066,
+      "headings": [
+        "?????-?????????, ???????????? ? ??????? (Expedition / B&G H5000 / Sailmon)",
+        "Разделы JSON: doc_title, version, sections"
+      ]
+    },
+    {
+      "source": "rules_base\\minsport_vfps_program_642.json",
+      "size_b": 219027,
+      "headings": [
+        "Приказ Минспорта РФ от 24.11.2014 № 642: Программа развития парусного спорта в РФ (99 с.)",
+        "Разделы JSON: doc_title, vfps_requisites, paralympic_classes, training_stages, coach_attestation_subjects, antidoping_10_obligations_fz329_art26"
+      ]
+    },
+    {
+      "source": "rules_base\\minsport_vrvs_inclusion.json",
+      "size_b": 12385,
+      "headings": [
+        "Рекомендации Минспорта РФ по включению дисциплины во ВРВС (3 с.)",
+        "Разделы JSON: doc_title, total_pages, full_pages_content"
+      ]
+    },
+    {
+      "source": "rules_base\\orc_ims_2025_rules.json",
+      "size_b": 148250,
+      "headings": [
+        "ORC 2025: Международная система обмера (IMS — International Measurement System)",
+        "Разделы JSON: doc_title, rounding_precision, engine_min_speed_formula, mast_boom_band_min_mm, spinnaker_rules, headsail_mid_ratio_max"
+      ]
+    },
+    {
+      "source": "rules_base\\orc_ims_2026_rules.json",
+      "size_b": 150905,
+      "headings": [
+        "ORC 2026: Международная система обмера IMS (43 с.)",
+        "Разделы JSON: doc_title, total_pages, full_pages_content"
+      ]
+    },
+    {
+      "source": "rules_base\\orc_rating_systems_2026.json",
+      "size_b": 146818,
+      "headings": [
+        "Системы рейтинга Конгресса по морским гонкам ORC 2026 (ORC International & ORC Club, 38 с.)",
+        "Разделы JSON: doc_title, effective_year, vpp_grid, formulas_sec100, racing_rules_sec200, certificates_and_protests_sec300"
+      ]
+    },
+    {
+      "source": "rules_base\\rrs_2025_2028_complete.json",
+      "size_b": 495829,
+      "headings": [
+        "Международные правила парусных гонок 2025–2028 (ППГ-25, перевод ВФПС, 154 с.)",
+        "Разделы JSON: doc_title, effective_from, key_2025_novelties, time_limits, appS_courses, source_raw_file"
+      ]
+    },
+    {
+      "source": "rules_base\\sailing_math_and_polars_v5.json",
+      "size_b": 134,
+      "headings": [
+        "Математическое ядро PaRUS v5.0 (Expedition / SAP Sailing / LiveLine AR)",
+        "Разделы JSON: doc_title, total_pages"
+      ]
+    },
+    {
+      "source": "rules_base\\vfps_accreditation_reg.json",
+      "size_b": 8519,
+      "headings": [
+        "Положение ВФПС о согласовании государственной аккредитации РФПС",
+        "Разделы JSON: doc_title, deadlines, financial_condition, program_sections, source_raw_file, total_pages"
+      ]
+    },
+    {
+      "source": "rules_base\\vfps_athlete_transfers_reg.json",
+      "size_b": 34149,
+      "headings": [
+        "Положение ВФПС о порядке перехода спортсменов между субъектами РФ (ред. 2 от 15.12.2016)",
+        "Разделы JSON: doc_title, min_age_years, transfer_windows, parallel_scoring, review_deadlines_days, unauthorized_transfer_penalty_seasons"
+      ]
+    },
+    {
+      "source": "rules_base\\vfps_calendar_2026.json",
+      "size_b": 8575,
+      "headings": [
+        "План-календарь ВФПС на 2026 год (версия 3, утв. 21.10.2025)",
+        "Разделы JSON: doc_title, total_events_in_document, events"
+      ]
+    },
+    {
+      "source": "rules_base\\vfps_class_recognition.json",
+      "size_b": 68023,
+      "headings": [
+        "Положение о признании классов яхт, ассоциаций классов яхт ВФПС (Протокол 02/24 от 01.06.2024)",
+        "Разделы JSON: doc_title, class_levels, min_rf_quotas_table1, deadlines, single_association_rule_4_3, class_spec_passport_app1"
+      ]
+    },
+    {
+      "source": "rules_base\\vfps_commissions_reg.json",
+      "size_b": 9301,
+      "headings": [
+        "Положение о комиссиях Всероссийской Федерации Парусного Спорта (Протокол 04/25 от 20.12.2025)",
+        "Разделы JSON: doc_title, status, mandatory_report_blocks, conflict_of_interest_removal_6_5, source_raw_file, total_pages"
+      ]
+    },
+    {
+      "source": "rules_base\\vfps_committees_reg.json",
+      "size_b": 12383,
+      "headings": [
+        "Положение о комитетах Всероссийской Федерации Парусного Спорта (Протокол 04/25 от 20.12.2025)",
+        "Разделы JSON: doc_title, status, systematic_violation_threshold, source_raw_file, total_pages, full_pages_content"
+      ]
+    },
+    {
+      "source": "rules_base\\vfps_day_skipper_22sqm.json",
+      "size_b": 75632,
+      "headings": [
+        "Квалификационные программы ВФПС: «Рулевой парусной яхты 22 кв.м.» (2019) и «Day Skipper» (2010)",
+        "Разделы JSON: doc_title, helmsman_22sqm, day_skipper, source_raw_file, total_pages, full_pages_content"
+      ]
+    },
+    {
+      "source": "rules_base\\vfps_insurance_rules.json",
+      "size_b": 12040,
+      "headings": [
+        "Положение ВФПС о страховании яхт и участников соревнований (от 17.02.2024)",
+        "Разделы JSON: doc_title, mandatory_accident_insurance, third_party_liability_recommended, source_raw_file, total_pages, full_pages_content"
+      ]
+    },
+    {
+      "source": "rules_base\\vfps_judges_vk_mk_2026.json",
+      "size_b": 12718,
+      "headings": [
+        "Реестр судей МК и ВК ВФПС на 2026 год (5 с.)",
+        "Разделы JSON: doc_title, total_pages, full_pages_content"
+      ]
+    },
+    {
+      "source": "rules_base\\vfps_licensing_rules.json",
+      "size_b": 5883,
+      "headings": [
+        "Порядок получения спортивных лицензий ВФПС",
+        "Разделы JSON: doc_title, types, tariffs_rub, rfps_operator_share_pct, registry_email, source_raw_file"
+      ]
+    },
+    {
+      "source": "rules_base\\vfps_measurers_reg.json",
+      "size_b": 26305,
+      "headings": [
+        "Положение о судьях-мерителях по парусному спорту ВФПС",
+        "Разделы JSON: doc_title, approved, categories, mandatory_attributes, conflict_of_interest_rule_2_2, owner_presence_rule_2_1"
+      ]
+    },
+    {
+      "source": "rules_base\\vfps_membership_reg.json",
+      "size_b": 41412,
+      "headings": [
+        "Положение о членстве во Всероссийской Федерации парусного спорта (Протокол 03/11 от 26.11.2011)",
+        "Разделы JSON: doc_title, member_types, legal_entity_required_docs, deadlines_days, organizer_right_4_2_4, source_raw_file"
+      ]
+    },
+    {
+      "source": "rules_base\\vfps_national_prescriptions_2025.json",
+      "size_b": 6976,
+      "headings": [
+        "Национальные предписания ВФПС к ППГ-25",
+        "Разделы JSON: doc_title, approved, rules, source_raw_file, total_pages, full_pages_content"
+      ]
+    },
+    {
+      "source": "rules_base\\vfps_official_forms_album.json",
+      "size_b": 922727,
+      "headings": [
+        "Альбом официальных бланков и нормативов (Приложение № 8 к Правилам вида спорта «Парусный спорт»)",
+        "Разделы JSON: doc_title, start_line_formula, crew_swap_app3, report_deadlines_days, forms_by_role, total_pages"
+      ]
+    },
+    {
+      "source": "rules_base\\vfps_online_registration_guide.json",
+      "size_b": 7381,
+      "headings": [
+        "Инструкция ВФПС по онлайн-регистрации на спортивное соревнование (3 с.)",
+        "Разделы JSON: doc_title, pre_checks, registration_modes, post_registration, source_raw_file, total_pages"
+      ]
+    },
+    {
+      "source": "rules_base\\vfps_rusada_antidoping.json",
+      "size_b": 5893,
+      "headings": [
+        "Регламент антидопингового допуска и интеграции профиля РУСАДА ВФПС",
+        "Разделы JSON: doc_title, mandatory_profile_fields, rule_basis, mandate_check_logic, source_raw_file, total_pages"
+      ]
+    },
+    {
+      "source": "rules_base\\vfps_skipper_qualification.json",
+      "size_b": 24259,
+      "headings": [
+        "Типовая программа подготовки «Яхтенный капитан прибрежного плавания» ВФПС (Протокол от 29.05.2010)",
+        "Разделы JSON: doc_title, qualification_ladder, mandatory_exam_disciplines, cruising_safety_checklist, source_raw_file, total_pages"
+      ]
+    },
+    {
+      "source": "rules_base\\vfps_umpires_2026.json",
+      "size_b": 9752,
+      "headings": [
+        "Список сертифицированных судей-ампайров ВФПС на 2026 год (утв. 22.12.2025)",
+        "Разделы JSON: doc_title, total_umpires, umpires"
+      ]
+    },
+    {
+      "source": "rules_base\\ws_match_racing_callbook_2025.json",
+      "size_b": 234256,
+      "headings": [
+        "Книга решений World Sailing для матчевых гонок 2025 (115 с.)",
+        "Разделы JSON: doc_title, effective_rules, four_umpire_principles, signals_and_penalties_appC, penalty_execution_C7_2_a, removed_or_modified_rules"
+      ]
+    },
+    {
+      "source": "rules_base\\ws_offshore_special_regs_2026.json",
+      "size_b": 302365,
+      "headings": [
+        "Специальные правила World Sailing для морских гонок 2026–2027 (СП-2026, 87 с.)",
+        "Разделы JSON: doc_title, effective_from, eco_code, categories, construction_and_hatches, stability"
+      ]
+    },
+    {
+      "source": "rules_base\\ws_rule42_29er_guide.json",
+      "size_b": 39043,
+      "headings": [
+        "Руководство World Sailing по Правилу 42 для класса 29-й (29er)",
+        "Разделы JSON: doc_title, flag_O_wind_threshold_kts, flag_O_rule, peak_violation_wind_kts, class_specific_cases, judge_boat_positioning"
+      ]
+    },
+    {
+      "source": "rules_base\\ws_rule42_420_guide.json",
+      "size_b": 29322,
+      "headings": [
+        "Руководство World Sailing по Правилу 42 для класса 420 (март 2022)",
+        "Разделы JSON: doc_title, flag_O_wind_threshold_kts, flag_O_rule, risk_wind_bands_kts, common_violations_420, source_raw_file"
+      ]
+    },
+    {
+      "source": "rules_base\\ws_rule42_interpretations.json",
+      "size_b": 23314,
+      "headings": [
+        "Официальные интерпретации World Sailing к Правилу 42 «Средства движения»",
+        "Разделы JSON: doc_title, terms, violation_codes, allowed_exceptions, source_raw_file, total_pages"
+      ]
+    },
+    {
+      "source": "rules_base\\ws_team_racing_callbook_2025.json",
+      "size_b": 2893,
+      "headings": [
+        "Книга решений World Sailing для командных гонок 2025–2028 (апрель 2025)",
+        "Разделы JSON: doc_title, umpire_core_principles, key_calls"
+      ]
+    },
+    {
+      "source": "rules_base\\ws_wingfoil_appendix_wf_2025.json",
+      "size_b": 36502,
+      "headings": [
+        "Правила гонок по вингфойлингу WS DR21-05 (Прил. WF 2025, 11 с.)",
+        "Разделы JSON: doc_title, total_pages, full_pages_content"
+      ]
+    }
+  ]
+}

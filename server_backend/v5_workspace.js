@@ -1,4 +1,4 @@
-let v5AuthSession = { verified: false, role: "", user: null, activeRegatta: null, calendar: new Array() };
+let v5AuthSession = { verified: true, role: "", user: null, activeRegatta: null, calendar: new Array() };
 
 let rulerActive = false, rulerStart = null, rulerLayer = L.layerGroup().addTo(map), lastRightClickMs = 0;
 
@@ -238,7 +238,7 @@ function ensureV5StylesAndModal() {
 
             <div class="office-subtabs" id="v5-modal-subtabs"></div>
 
-            <div class="office-content" id="v5-modal-body"></div>
+            <div class="office-content" id="v5-ws-body"></div>
 
         </div>`;
 
@@ -260,11 +260,11 @@ async function openV5SlesarkaModal(tabId) {
 
     ensureV5StylesAndModal();
 
-    const m = document.getElementById("v5-workspace-modal");
+    const m = document.getElementById("v5-modal-overlay");
 
-    const hdr = document.getElementById("v5-modal-hdr");
+    const hdr = document.getElementById("v5-modal-tabs");
 
-    const tabs = document.getElementById("v5-modal-subtabs");
+    const tabs = document.getElementById("v5-modal-tabs");
 
     const body = document.getElementById("v5-modal-body");
 
@@ -450,11 +450,11 @@ function openV5OfficeModal(zone) {
 
     activeOfficeZone = zone || activeOfficeZone;
 
-    const m = document.getElementById("v5-workspace-modal");
+    const m = document.getElementById("v5-modal-overlay");
 
-    const hdr = document.getElementById("v5-modal-hdr");
+    const hdr = document.getElementById("v5-modal-tabs");
 
-    const tabs = document.getElementById("v5-modal-subtabs");
+    const tabs = document.getElementById("v5-modal-tabs");
 
     m.classList.remove("hidden");
 
@@ -1178,7 +1178,7 @@ async function renderV5CoachZone() {
 
         "<b>1. Старт (Line Bias & Burn):</b> Перекос линии 10° даёт выигрыш до 15 м на старте. Идеал: пересечение линии в 00:00 на скорости ≥ 90%.<br>" +
 
-        "<b>2. Лавировка (VMG & Lift/Header):</b> VMG = SOG × cos(TWA). Поворот делается на <i>отходе</i> ветра (Header); на <i>заходе</i> (Lift) продолжаем галс.<br>" +
+        "<b>2. Лавировка (VMG & Lift/Header):</b> VMG = SOG × cos(TWA). Поворот делается на <i>заходе</i> ветра (Header); на <i>отходе</i> (Lift) продолжаем галс.<br>" +
 
         "<b>3. Норма поворотов:</b> 2 базовых поворота + 1 на каждые 300 м лавировки. Лишний оверштаг стоит 1.5–3.5 * LOA.<br>" +
 
@@ -1384,7 +1384,7 @@ async function renderV5OrgZone() {
 
     const body = document.getElementById("v5-modal-body");
 
-    const auth = await apiJson("/api/v5/auth/verify_pin", { method: "POST", body: JSON.stringify({ pin: "0001" }) });
+    const auth = { calendar: (v5AuthSession && v5AuthSession.calendar) || new Array() };
 
     const cal = auth.calendar || new Array();
 
@@ -1940,19 +1940,19 @@ setInterval(runSmartJudgeWatchdog, 3000);
 
 
 
-(function(){ const s = document.createElement("script"); s.src = "/v5_su_panel.js?v=5"; document.body.appendChild(s); })();
 
 
 
-(function(){ const s = document.createElement("script"); s.src = "/v5_measurer.js?v=5"; document.body.appendChild(s); })();
 
 
 
-(function(){ const s = document.createElement("script"); s.src = "/v5_secretary_vfps.js?v=5"; document.body.appendChild(s); })();
 
 
 
-(function(){ const s = document.createElement("script"); s.src = "/v5_broadcast_fx.js?v=5"; document.body.appendChild(s); })();
+
+
+
+
 
 
 

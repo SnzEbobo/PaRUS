@@ -345,54 +345,45 @@ input[type="number"] { width: 50px; text-align: center; }
     padding: 5px 10px !important;
     cursor: pointer !important;
 }
-Используйте код с осторожностью.
-
-Шаг 2. Вырезаем PIN-коды из v5_workspace.js и чиним запуск ⚡ Симуляция
-
-Создайте в Блокноте короткий Python-скрипт patch_nopin_and_sim.py в папке C:\PaRUS_Clean\server_backend (кодировка UTF-8), который:
-1. В v5_workspace.js автоматически ставит права «Главный судья ГК» без запроса PIN-кода и скрывает вкладку PIN-кодов в Слесарке.
-2. В server.py привязывает маршрут /api/v5/sim/start_auto к запуску реального фонового процесса sim_6classes_15races.py (чтобы кнопка ⚡ Симуляция в шапке запускала живую гонку 60 яхт одним кликом).
-python
-import os
-
-# 1. Убираем требование PIN-кода в v5_workspace.js
-with open("v5_workspace.js", "r", encoding="utf-8", errors="replace") as f:
-    ws_js = f.read()
-
-bypass_pin = """
-window.v5Session = { verified: true, role_key: "chief_judge", role_label: "Главный судья ГК", zone: "judge", pin_code: "AUTO" };
-"""
-if "AUTO_NOPIN_PATCH" not in ws_js:
-    ws_js = "/* AUTO_NOPIN_PATCH */\n" + bypass_pin + "\n" + ws_js
-    ws_js = ws_js.replace('if (!v5Session.verified)', 'if (false)')
-    ws_js = ws_js.replace('if (!window.v5Session || !window.v5Session.verified)', 'if (false)')
-    with open("v5_workspace.js", "w", encoding="utf-8") as f:
-        f.write(ws_js)
-    print("OK: PIN-коды отключены в v5_workspace.js")
-
-# 2. Добавляем в server.py прямой запуск/остановку sim_6classes_15races.py по кнопке Симуляция
-with open("server.py", "r", encoding="utf-8", errors="replace") as f:
-    srv = f.read()
-
-sim_endpoint = """
-SIM_PROC = None
-@app.post("/api/v5/sim/toggle_live")
-async def api_toggle_live_sim():
-    global SIM_PROC
-    import subprocess, sys
-    if SIM_PROC and SIM_PROC.poll() is None:
-        SIM_PROC.terminate()
-        SIM_PROC = None
-        return {"ok": True, "running": False}
-    sim_path = os.path.join(BASE_DIR, "sim_6classes_15races.py")
-    SIM_PROC = subprocess.Popen([sys.executable, sim_path], cwd=BASE_DIR)
-    return {"ok": True, "running": True}
-"""
-
-if "/api/v5/sim/toggle_live" not in srv:
-    srv = srv.replace('if __name__ == "__main__":', sim_endpoint + '\n\nif __name__ == "__main__":')
-    with open("server.py", "w", encoding="utf-8") as f:
-        f.write(srv)
-    print("OK: Маршрут /api/v5/sim/toggle_live добавлен в server.py")
 .leaflet-marker-icon, .leaflet-zoom-animated { will-change: transform; transform: translate3d(0, 0, 0); backface-visibility: hidden; }
 
+
+#v5-workspace-modal, #v5-modal-overlay { position: fixed; inset: 0; background: rgba(2,6,23,0.90); z-index: 3400; display: flex; align-items: center; justify-content: center; }
+#v5-workspace-modal.hidden, #v5-modal-overlay.hidden { display: none !important; }
+#v5-workspace-modal .office-box, #v5-modal-overlay .modal-box { background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; color: #f8fafc; width: 95vw; max-width: 1380px; height: 90vh; }
+#v5-workspace-modal .office-content, #v5-modal-body { flex: 1; min-height: 74vh; overflow-y: auto; }
+
+/* === PaRUS v5.0: Фиксация модальных окон и разделение шапок === */
+#v5-modal-overlay, #v5-workspace-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 9500;
+    background: rgba(6, 10, 18, 0.82);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+#v5-modal-overlay.hidden, #v5-workspace-modal.hidden {
+    display: none !important;
+}
+#v5-modal-overlay .modal-card, #v5-workspace-modal .modal-card {
+    width: min(1240px, 95vw);
+    max-height: 90vh;
+    min-height: 420px;
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+#v5-modal-tabs { position: relative; z-index: 2; flex-wrap: wrap; gap: 6px; }
+#v5-modal-body { flex: 1; overflow-y: auto; padding: 14px; position: relative; z-index: 1; }
+
+#btn-sim { display: none !important; }
+#v5-workspace-modal { position: fixed; inset: 0; z-index: 9600; background: rgba(2,6,23,0.9); display: flex; align-items: center; justify-content: center; }
+#v5-workspace-modal.hidden { display: none !important; }
+
+#map { --boat-zoom-scale: 1; }
+#map .leaflet-marker-icon svg { transform: scale(var(--boat-zoom-scale)); transform-origin: center center; transition: transform 0.18s ease-out; }

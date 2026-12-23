@@ -1,0 +1,175 @@
+import os, json, time, re
+def _sail_sort_key(a):
+    m = re.search(r'(\d+)', str(a.get('sail_number', '')))
+    return (int(m.group(1)) if m else 99999, str(a.get('sail_number', '')))
+from fastapi import APIRouter
+from database import get_db
+
+router = APIRouter()
+TRENER_ROOT = r"C:\PaRUS_Clean\trener_Docs"
+DEFAULT_COACH = {"nick": "Ebobo", "city": "Далекий", "team": "Неутомимые", "region": "УРФО"}
+OPTI_WEIGHTS = [round(20.0 + 30.0 * i / 9.0, 1) for i in range(10)]
+
+def _coach_dir(nick: str) -> str:
+    safe = "".join(c for c in (nick or "Ebobo") if c.isalnum() or c in ("_", "-")) or "Ebobo"
+    d = os.path.join(TRENER_ROOT, safe)
+    os.makedirs(os.path.join(d, "tracks"), exist_ok=True)
+    return d
+
+def ensure_ebobo_roster():
+    d = _coach_dir("Ebobo")
+    rp = os.path.join(d, "roster.json")
+    if os.path.exists(rp):
+        return json.load(open(rp, encoding="utf-8"))
+    roster = [{"sail_number": f"RUS {101+i}", "full_name": f"Гонщик-{101+i}", "group": "ГНП-1" if i < 5 else "УТГ-1", "age": 9 + (i % 6), "weight_kg": OPTI_WEIGHTS[i], "boat_class": "Оптимист", "city": "Далекий", "team": "Неутомимые", "region": "УРФО"} for i in range(10)]
+    json.dump({"coach": DEFAULT_COACH, "athletes": roster}, open(rp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    return {"coach": DEFAULT_COACH, "athletes": roster}
+
+@router.get("/api/v5/trener_docs/roster")
+async def get_trener_roster(coach: str = "Ebobo"):
+    ensure_ebobo_roster()
+    rp = os.path.join(_coach_dir(coach), "roster.json")
+    if not os.path.exists(rp):
+        json.dump({"coach": {"nick": coach, "city": "", "team": "", "region": ""}, "athletes": []}, open(rp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    conn = get_db()
+    logs = [dict(x) for x in conn.execute("SELECT sail_number, avg_sog, avg_heel FROM coach_telemetry_logs").fetchall()]
+    fins = [dict(x) for x in conn.execute("SELECT sail_number, row_order, penalty_code FROM race_protocols WHERE protocol_type='FINISH'").fetchall()]
+    conn.close()
+    smap = {}
+    for a in json.load(open(rp, encoding="utf-8")).get("athletes", []):
+        sl = a["sail_number"]
+        fl = [f["row_order"] for f in fins if f["sail_number"] == sl and not f["penalty_code"]]
+        lg = [x for x in logs if x["sail_number"] == sl]
+        smap[sl] = f"Гонок: {len(fl)} | Лучшее место: {min(fl) if fl else '-'} | Ср. место: {round(sum(fl)/len(fl),1) if fl else '-'} | Ср. SOG: {round(sum(x['avg_sog'] for x in lg)/len(lg),2) if lg else '-'} уз | Ср. крен: {round(sum(x['avg_heel'] for x in lg)/len(lg),1) if lg else '-'}°"
+    return {"ok": True, "dir": _coach_dir(coach), "stats_map": smap, **json.load(open(rp, encoding="utf-8"))}
+
+@router.post("/api/v5/trener_docs/athlete")
+async def upsert_trener_athlete(payload: dict):
+    coach = str(payload.get("coach") or "Ebobo")
+    rp = os.path.join(_coach_dir(coach), "roster.json")
+    data = json.load(open(rp, encoding="utf-8")) if os.path.exists(rp) else {"coach": {"nick": coach}, "athletes": []}
+    sail = str(payload.get("sail_number") or "").strip().upper()
+    row = {"sail_number": sail, "full_name": payload.get("full_name") or sail, "group": payload.get("group") or "УТГ-1", "age": int(payload.get("age") or 11), "weight_kg": float(payload.get("weight_kg") or 34.0), "boat_class": payload.get("boat_class") or "Оптимист", "city": payload.get("city") or "Далекий", "team": payload.get("team") or "Неутомимые", "region": payload.get("region") or "УРФО"}
+    data["athletes"] = sorted([a for a in data["athletes"] if a.get("sail_number") != sail] + [row], key=_sail_sort_key)
+    json.dump(data, open(rp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    return {"ok": True, "athlete": row}
+
+@router.get("/api/v5/trener_docs/compare")
+async def compare_trener_tracks(coach: str = "Ebobo", sails: str = "RUS 101"):
+    wanted = [s.strip().upper() for s in sails.split(",") if s.strip()]
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM coach_telemetry_logs ORDER BY id DESC LIMIT 200").fetchall() if str(r["sail_number"]).upper() in wanted]
+    conn.close()
+    summary = []
+    for s in wanted:
+        sub = [r for r in rows if str(r["sail_number"]).upper() == s]
+        avg_h = round(sum(float(x["avg_heel"] or 0) for x in sub) / max(1, len(sub)), 1)
+        avg_v = round(sum(float(x["avg_sog"] or 0) for x in sub) / max(1, len(sub)), 2)
+        tip = "[WB-2 Бетвейт] Средний крен выше 14.5° — на порывах +15% раньше выходить в откренивание и травить гика-шкот. [NU-1 North U] Выходить на новый галс на 2–3° полнее." if avg_h > 14.5 else "[WB-1 Уокер] Крен в рабочем коридоре 8–12° — поворачивать на заходе (Header), тянуть отход (Lift). [DP-1 Перри] Контроль связанности до зоны 6.93 м (3×LOA)."
+        summary.append({"sail_number": s, "races": len(sub), "avg_sog_kts": avg_v, "avg_heel_deg": avg_h, "advice": tip, "phases": {"start_60s": f"Старт и 60 с: SOG {avg_v} уз", "upwind": f"Лавировка: крен {avg_h}° (цель 8–12°)", "rounding_3loa": "Огибания 3×LOA (6.93 м) и спуск"}, "heel_series": (json.loads(sub[0].get("compact_track_json") or "[]") if sub else []), "logs": sub[:5]})
+    return {"ok": True, "coach": coach, "selected": wanted, "comparison": summary}
+
+@router.post("/api/v5/trener_docs/plan")
+async def save_trener_plan(payload: dict):
+    coach = str(payload.get("coach") or "Ebobo")
+    focus_mode = str(payload.get("mode") or "auto")
+    sails = [str(x).strip().upper() for x in (payload.get("sails") or ["RUS 101"]) if str(x).strip()]
+    d = os.path.join(_coach_dir(coach), "plans")
+    os.makedirs(d, exist_ok=True)
+    rp = os.path.join(_coach_dir(coach), "roster.json")
+    roster = {a["sail_number"]: a for a in json.load(open(rp, encoding="utf-8")).get("athletes", [])} if os.path.exists(rp) else {}
+    kb_p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "rules_base", "coach_kb_tactics_rig_bio.json")
+    kb = json.load(open(kb_p, encoding="utf-8")) if os.path.exists(kb_p) else {}
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT sail_number, avg_sog, avg_vmg, avg_heel, heel_std, avg_tack_loss_m FROM coach_telemetry_logs").fetchall() if str(r["sail_number"]).upper() in sails]
+    conn.close()
+    per_boat = []
+    for sl in sails:
+        sub = [r for r in rows if str(r["sail_number"]).upper() == sl]
+        ath = roster.get(sl, {})
+        wt = float(ath.get("weight_kg") or 35.0)
+        ah = round(sum(float(x["avg_heel"] or 0) for x in sub) / max(1, len(sub)), 1)
+        hs = round(sum(float(x["heel_std"] or 0) for x in sub) / max(1, len(sub)), 2)
+        av = round(sum(float(x["avg_vmg"] or 0) for x in sub) / max(1, len(sub)), 2)
+        task = ("Откренивание + сброс шкотом на порывах +15%" if (focus_mode == "gusts" or (focus_mode == "auto" and (ah > 13.0 or wt < 29.0))) else ("Серия 12 оверштагов: выход на +2-3° полнее" if focus_mode == "tacks" else "Контроль VMG, повороты строго на заходе (Header)"))
+        per_boat.append(f"{sl} ({wt} кг, {ath.get('group', 'ГНП-1')}): VMG {av} уз · крен {ah}° (±{hs}°) → {task}")
+    c_w = get_db(); wr = c_w.execute("SELECT wind_speed_kts FROM regatta_state WHERE id=1").fetchone(); c_w.close()
+    tws_live = float(wr[0] if wr and wr[0] else 11.5)
+    w_band = "< 8 уз" if tws_live < 8 else ("8–13 уз" if tws_live <= 13 else "> 13 уз")
+    mat = kb.get("weight_wind_matrix") or []
+    avg_wt = sum(float((roster.get(sl) or {}).get("weight_kg") or 34.0) for sl in sails) / max(1, len(sails))
+    wt_band = "20–28 кг" if avg_wt <= 28.5 else ("29–38 кг" if avg_wt <= 38.5 else "39–50 кг")
+    rig = dict(next((m for m in mat if m.get("wind") == w_band and m.get("weight_band") == wt_band), {"wind": w_band, "weight_band": wt_band}))
+    rig["tws_live"] = round(tws_live, 1)
+    ns_p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "rules_base", "ioda_northsails_optimist_2026.json")
+    if os.path.exists(ns_p):
+        rig["north_sails_2026"] = json.load(open(ns_p, encoding="utf-8")).get("north_sails_2026", {})
+    plan = {"created_at": time.strftime("%d.%m.%Y %H:%M"), "coach": coach, "mode": focus_mode, "sails": sails, "rig": rig, "per_boat": per_boat}
+    fn = f"plan_{int(time.time())}.json"
+    json.dump(plan, open(os.path.join(d, fn), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    return {"ok": True, "file": fn, "plan": plan}
+
+@router.get("/api/v5/trener_docs/kb_search")
+async def search_trener_kb(q: str = "", category: str = "all"):
+    kb_p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "rules_base", "coach_discovered_kb.json")
+    raw = json.load(open(kb_p, encoding="utf-8")).get("items", []) if os.path.exists(kb_p) else []
+    noise = ("logs\\", "regatta_archives\\", "Results_All_Regata\\", "_archive_trash\\")
+    ql = q.strip().lower()
+    items = []
+    for it in raw:
+        src = str(it.get("source") or "")
+        if any(n in src for n in noise):
+            continue
+        cat = "docs_pdf" if src.startswith("Documents\\") else ("sailing_races" if src.startswith("SailingRaces\\") else "specs")
+        if category != "all" and cat != category:
+            continue
+        blob = (src + " " + " ".join(it.get("headings") or [])).lower()
+        if ql and ql not in blob:
+            continue
+        items.append({"source": src, "cat": cat, "size_kb": round(int(it.get("size_b") or 0) / 1024, 1), "headings": it.get("headings") or []})
+    return {"ok": True, "total": len(items), "items": items[:40]}
+
+@router.get("/api/v5/trener_docs/rules_base")
+async def list_trener_rules_base(q: str = ""):
+    rb = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "rules_base")
+    ql = q.strip().lower()
+    items = []
+    for fn in sorted(os.listdir(rb)) if os.path.isdir(rb) else []:
+        if not fn.endswith(".json"):
+            continue
+        fp = os.path.join(rb, fn)
+        try:
+            d = json.load(open(fp, encoding="utf-8"))
+            title = (d.get("doc_title") or d.get("title") or d.get("name") or fn) if isinstance(d, dict) else fn
+            keys = ", ".join(list(d.keys())[:6]) if isinstance(d, dict) else f"list[{len(d)}]"
+        except Exception:
+            title, keys = fn, ""
+        if ql and ql not in (fn + " " + str(title) + " " + keys).lower():
+            continue
+        items.append({"file": fn, "title": str(title)[:115], "keys": keys, "size_kb": round(os.path.getsize(fp) / 1024, 1)})
+    return {"ok": True, "count": len(items), "items": items}
+
+@router.get("/api/v5/trener_docs/plans")
+async def list_trener_plans(coach: str = "Ebobo"):
+    d = os.path.join(_coach_dir(coach), "plans")
+    os.makedirs(d, exist_ok=True)
+    items = []
+    for fn in sorted((f for f in os.listdir(d) if f.endswith(".json")), reverse=True)[:25]:
+        try:
+            items.append({"file": fn, "plan": json.load(open(os.path.join(d, fn), encoding="utf-8"))})
+        except Exception:
+            pass
+    return {"ok": True, "plans": items}
+
+@router.get("/api/v5/trener_docs/mobile_summary")
+async def mobile_coach_summary():
+    base = os.path.dirname(os.path.abspath(__file__))
+    bp = os.path.join(base, "SIMULATION", "fleet_brain.json")
+    ns_p = os.path.join(base, "..", "rules_base", "ioda_northsails_optimist_2026.json")
+    brain = json.load(open(bp, encoding="utf-8")) if os.path.exists(bp) else {}
+    ns = json.load(open(ns_p, encoding="utf-8")).get("north_sails_2026", {}) if os.path.exists(ns_p) else {}
+    cw = get_db(); wr = cw.execute("SELECT wind_speed_kts, wind_dir_deg FROM regatta_state WHERE id=1").fetchone(); cw.close()
+    tws = float(wr[0] if wr and wr[0] else 12.0)
+    band = "light_flat" if tws < 8 else ("medium_flat" if tws <= 13 else "strong_flat")
+    tie_k = "light" if tws < 8 else ("medium" if tws <= 13 else "strong")
+    return {"ok": True, "tws": round(tws, 1), "rake_cm": (ns.get("mast_rake_cm") or {}).get(band, 279), "sail_ties_mm": (ns.get("sail_ties_mm_top_down") or {}).get(tie_k, "0-2-2-2-3-3-2-1"), "brain": list(brain.values())[:6]}

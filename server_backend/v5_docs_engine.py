@@ -2,7 +2,7 @@ import os, json, glob, hashlib, sqlite3
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 PARSED_DIR = os.path.join(ROOT_DIR, 'Documents', 'parsed_json')
-DB_PATH = os.path.join(os.path.dirname(__file__), 'parus_regatta.db')
+DB_PATH = os.path.join(os.path.dirname(__file__), 'parus.db')
 
 def sync_official_docs():
     if not os.path.isdir(PARSED_DIR):

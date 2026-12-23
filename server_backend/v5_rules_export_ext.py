@@ -134,6 +134,10 @@ def build_full_regatta_package(regatta_id: int, get_db_fn, export_root_dir: str)
                     open(os.path.join(out_dir, f"02_STANDINGS_{cname}.docx"), "wb").write(d_bytes)
             except Exception:
                 pass
+            g_st = calculate_class_standings(regatta_id, cid, "Младшие девочки")
+            if g_st.get("standings"):
+                open(os.path.join(out_dir, f"02_STANDINGS_{cname}_Младшие_девочки.html"), "w", encoding="utf-8").write(export_standings_html(g_st))
+                open(os.path.join(out_dir, f"02_STANDINGS_{cname}_Младшие_девочки.docx"), "wb").write(export_standings_docx(g_st))
             standings_blocks.append(f"<h3>Сводная ведомость: {_html.escape(cl.get('name',''))}</h3>" + h_str)
         except Exception as e_st:
             standings_blocks.append(f"<p>Класс {_html.escape(cl.get('name',''))}: {_html.escape(str(e_st))}</p>")
@@ -173,14 +177,6 @@ def build_full_regatta_package(regatta_id: int, get_db_fn, export_root_dir: str)
     meta = f"<p><b>Соревнование:</b> {_html.escape(rname)} | <b>Дата:</b> {rdate}</p><p><b>Экипажей:</b> {len(entries)} | <b>Гонок:</b> {len(races)} | <b>Дел ПК:</b> {len(protests)} | <b>Актов ТК:</b> {len(measurements)} | <b>Замен:</b> {len(replacements)} | <b>Сигналов ГК:</b> {len(signals)} | <b>Пр.42:</b> {len(r42_flags)} | <b>Норм. база:</b> {len(rules_audit)}/34</p>"
     open(os.path.join(out_dir, "01_SUMMARY_PROTOCOL_VFPS.html"), "w", encoding="utf-8").write(
         _mk_html("ИТОГОВЫЙ ПАКЕТ ДОКУМЕНТОВ СОРЕВНОВАНИЯ ВФПС (PaRUS v5.0)", meta + "".join(standings_blocks)))
-    _write_docx_bundle(out_dir, rname, rdate, (
-        ("01_SUMMARY_PROTOCOL_VFPS.docx", "ИТОГОВЫЙ СВОДНЫЙ ПРОТОКОЛ ВФПС", (), ()),
-        ("03_RACE_PROTOCOLS_AND_SIGNALS.docx", "ПРОТОКОЛЫ СТАРТА-ФИНИША (с.220) И СИГНАЛЫ ГК", ("Гонка", "Флаг", "Класс", "Парус", "Финиш", "Код", "Примечание"), tuple((p.get("race_name"), p.get("prep_flag"), p.get("class_code"), p.get("sail_number"), p.get("finish_time_str") or p.get("elapsed_sec"), p.get("penalty_code") or "OK", p.get("note") or p.get("notes")) for p in protocols)),
-        ("04_ENTRIES_AND_MANDATE_COMMISSION.docx", "ЗАЯВКИ (с.215) И ПРОТОКОЛ МАНДАТНОЙ КОМИССИИ (с.216, 218)", ("№", "Парус", "Класс", "Рулевой", "Г.р.", "Разряд", "Субъект РФ", "Тренер", "Допуск"), tuple((i + 1, e.get("sail_number"), e.get("boat_type"), e.get("helm_name"), e.get("helm_birth_year"), e.get("helm_rank"), e.get("region_rf") or e.get("city"), e.get("coach_name") or e.get("coach"), e.get("status") or "ДОПУЩЕН") for i, e in enumerate(entries))),
-        ("05_SAILING_INSTRUCTIONS_AND_DIRECTIVES.docx", "ГОНОЧНАЯ ИНСТРУКЦИЯ (с.218) И РАСПОРЯЖЕНИЯ ГК", ("Класс", "Код", "Последовательность знаков"), tuple((c.get("class_group"), c.get("course_code"), c.get("mark_sequence")) for c in class_courses)),
-        ("06_TECHNICAL_COMMITTEE_MEASUREMENTS.docx", "ПРОТОКОЛЫ КОНТРОЛЬНОГО ОБМЕРА ТК (с.263-269)", ("Парус", "Класс", "Сертификат", "Одежда", "Статус", "Замечания", "Меритель"), tuple((m.get("sail_number"), m.get("boat_class"), m.get("cert_number"), m.get("clothing_weight_kg"), m.get("status"), m.get("notes"), m.get("measurer_name")) for m in measurements)),
-        ("07_PROTEST_COMMITTEE_DECISIONS.docx", "РЕЕСТР ПРОТЕСТОВ И РЕШЕНИЙ ПК (с.240-257)", ("Дело", "Гонка", "Тип", "Заявитель", "Ответчик", "Правило", "Факты", "Решение", "Санкция"), tuple((p.get("id"), p.get("race_name"), p.get("case_type"), p.get("protestor_sail"), p.get("protestee_sail"), p.get("rule_cited"), p.get("facts_found") or p.get("incident_desc"), p.get("decision"), p.get("penalty_applied")) for p in protests)),
-    ))
     _write_docx_bundle(out_dir, rname, rdate, (
         ("01_SUMMARY_PROTOCOL_VFPS.docx", "ИТОГОВЫЙ СВОДНЫЙ ПРОТОКОЛ ВФПС", (), ()),
         ("03_RACE_PROTOCOLS_AND_SIGNALS.docx", "ПРОТОКОЛЫ СТАРТА-ФИНИША (с.220) И СИГНАЛЫ ГК", ("Гонка", "Флаг", "Класс", "Парус", "Финиш", "Код", "Примечание"), tuple((p.get("race_name"), p.get("prep_flag"), p.get("class_code"), p.get("sail_number"), p.get("finish_time_str") or p.get("elapsed_sec"), p.get("penalty_code") or "OK", p.get("note") or p.get("notes")) for p in protocols)),

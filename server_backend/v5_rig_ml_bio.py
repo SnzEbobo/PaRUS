@@ -17,7 +17,7 @@ class CrewFatigueTracker:
         hr_pct = (heart_rate_bpm / max(1, max_hr)) * 100.0
         tacks_rem = int(self.w_bal // 2000.0)
         if stamina_pct < 25.0 or hr_pct > 92.0:
-            adv = "RED: AVOID TACK DUEL (?????? ????????, ???? ??????? ??????)"
+            adv = "RED: Избегать дуэли поворотов (высокое утомление)"
         elif stamina_pct < 50.0:
             adv = f"YELLOW: MAX {tacks_rem} TACKS BEFORE RECOVERY"
         else:
@@ -31,7 +31,7 @@ def compute_rig_and_ml_insights(tws: float, sog: float, tack_count: int):
     actual_fs = round(target_fs + 35.0 * math.sin(tws), 0)
     rm_kgm = round(1450.0 + tws * 145.0, 0)
     broach_risk_pct = round(min(98.0, (rm_kgm / 4200.0) * 100.0), 1)
-    rig_status = "?? ????? ???? / ??????? ?????!" if broach_risk_pct >= 88.0 else f"????? ({preset_name})"
+    rig_status = "Высокая нагрузка на штаг / риск брочинга" if broach_risk_pct >= 88.0 else f"Норма ({preset_name})"
 
     # ????? ???????? ???????? ?????? VMG
     opt_twa = round(43.5 - min(4.0, max(0.0, (tws - 8.0) * 0.35)), 1)
@@ -46,6 +46,6 @@ def compute_rig_and_ml_insights(tws: float, sog: float, tack_count: int):
 
     return {
         "rig": {"rm_kgm": rm_kgm, "broach_risk_pct": broach_risk_pct, "preset": preset_name, "forestay_kg": actual_fs, "delta_fs_kg": round(actual_fs - target_fs, 0), "status": rig_status},
-        "ml_vmg": {"opt_twa": opt_twa, "opt_heel": opt_heel, "opt_forestay_kg": target_fs, "pred_vmg_gain": vmg_gain, "top_shap": "1. Heel (0.42) ? 2. TWA (0.35) ? 3. Forestay (0.23)"},
+        "ml_vmg": {"opt_twa": opt_twa, "opt_heel": opt_heel, "opt_forestay_kg": target_fs, "pred_vmg_gain": vmg_gain, "top_shap": "1. Крен (0.42) · 2. TWA (0.35) · 3. Штаг (0.23)"},
         "crew_bio": bio
     }

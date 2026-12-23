@@ -1,3 +1,4 @@
+from v5_compliance import evaluate_series_validity
 import io, csv, math, html
 from database import get_db
 PENALTY_CODES_INFO = {"OCS": "Фальстарт Пр. 30.1 (N+1)", "ZFP": "Штраф 20% Пр. 30.2", "UFD": "Дискв. Пр. 30.3 (N+1)", "BFD": "Чёрный флаг Пр. 30.4 (N+1)", "SCP": "Штраф 20% Пр. 44.3", "NSC": "Правило верёвочки Пр. 28 (N+1)", "TLE": "Контрольное время Пр. 35", "DNF": "Не финишировала (N+1)", "DNS": "Не стартовала (N+1)", "DNC": "Не прибыла (N+1)", "RET": "Вышла из гонки (N+1)", "DSQ": "Дисквалификация (N+1)", "DNE": "Неисключаемая дискв. (N+1)", "RDG": "Исправленный результат Пр. 62", "DPI": "Наказание ПК"}
@@ -58,12 +59,12 @@ def validate_race_protocols(race_id: int) -> dict:
     if by_t["START"]:
         for s in sorted(by_t["FINISH"] - by_t["START"]): errors.append(f"Парус {s} есть на Финише, но нет на Старте")
     return {"valid": len(errors) == 0, "errors": errors}
-def calculate_class_standings(regatta_id: int, class_id: int) -> dict:
+def calculate_class_standings(regatta_id: int, class_id: int, division: str = "") -> dict:
     conn = get_db()
     reg = conn.execute("SELECT * FROM regattas WHERE id = ?", (regatta_id,)).fetchone()
     cls = conn.execute("SELECT * FROM regatta_classes WHERE id = ?", (class_id,)).fetchone()
     entries = conn.execute("SELECT * FROM entries WHERE regatta_id = ? AND class_id = ? AND status = 'APPROVED' ORDER BY id ASC", (regatta_id, class_id)).fetchall()
-    races = conn.execute("SELECT * FROM races WHERE regatta_id = ? AND included = 1 ORDER BY race_order ASC", (regatta_id,)).fetchall()
+    races = conn.execute("SELECT r.* FROM races r WHERE r.regatta_id = ? AND r.included = 1 AND EXISTS (SELECT 1 FROM race_protocols rp WHERE rp.race_id = r.id AND rp.protocol_type = 'FINISH') ORDER BY r.race_order ASC", (regatta_id,)).fetchall()
     csails = {(e["sail_number"] or "").strip().upper() for e in entries}
     sys_name = (dict(cls).get("scoring_system") or "LINEAR") if cls else "LINEAR"
     dnf_pts = float(len(entries) + 1) if sys_name != "BONUS" else float(len(entries) + 7)
@@ -125,10 +126,13 @@ def calculate_class_standings(regatta_id: int, class_id: int) -> dict:
         kept = sorted(sc["pts"] for i, sc in enumerate(scores) if i not in dset)
         medal_pts = scores[-1]["pts"] if (scores and scores[-1]["is_medal"]) else 9999.0
         rev = [sc["pts"] for sc in reversed(scores)]
-        standings.append({"entry_id": ed["id"], "sail_number": sail, "helm_name": ed["helm_name"], "birth_date": ed.get("birth_date") or ed.get("birth_year") or "", "rank_title": ed.get("rank_title") or "б/р", "coach_name": ed.get("coach_name") or "", "club_name": ed.get("club_name") or "", "region_rf": ed.get("region_rf") or ed.get("city") or "", "city": ed.get("city") or "", "cells_2row": cells, "race_cells": [f"({c['top']} {c['pts']:.1f})" if c["disc"] else f"{c['top']} / {c['pts']:.1f}" for c in cells], "total_points": round(tot, 2), "net_points": round(net, 2), "tie_key": (round(net, 2), round(medal_pts, 2), kept, rev)})
+        standings.append({"entry_id": ed["id"], "sail_number": sail, "helm_name": ed["helm_name"], "birth_date": ed.get("birth_date") or ed.get("birth_year") or "", "rank_title": ed.get("rank_title") or "б/р", "coach_name": ed.get("coach_name") or "", "club_name": ed.get("club_name") or "", "region_rf": ed.get("region_rf") or ed.get("city") or "", "city": ed.get("city") or "", "division": ed.get("division") or "", "cells_2row": cells, "race_cells": [f"({c['top']} {c['pts']:.1f})" if c["disc"] else f"{c['top']} / {c['pts']:.1f}" for c in cells], "total_points": round(tot, 2), "net_points": round(net, 2), "tie_key": (round(net, 2), round(medal_pts, 2), kept, rev)})
     standings.sort(key=lambda x: x["tie_key"])
+    if division and division != "ALL":
+        standings = [r for r in standings if r.get("division") == division]
     for idx, row in enumerate(standings, start=1): row["place"] = idx; row.pop("tie_key", None)
-    return {"regatta": dict(reg) if reg else {}, "class_info": dict(cls) if cls else {}, "races": [dict(r) for r in races], "standings": standings}
+    ser = evaluate_series_validity(len(races))
+    return {"regatta": dict(reg) if reg else {}, "class_info": dict(cls) if cls else {}, "races": [dict(r) for r in races], "series_status": ser, "standings": standings}
 def _fmt_pt(val: float) -> str:
     return f"{val:.1f}".replace(".", ",")
 def export_standings_csv(data: dict, encoding: str = "utf-8-sig") -> bytes:
@@ -141,6 +145,8 @@ def export_standings_csv(data: dict, encoding: str = "utf-8-sig") -> bytes:
         w.writerow([idx, r["sail_number"], r["helm_name"], r.get("birth_date",""), r.get("rank_title","б/р")] + r["race_cells"] + [_fmt_pt(r["net_points"]), r["place"], tc, r.get("region_rf","")])
     return buf.getvalue().encode(encoding, errors="replace")
 def export_standings_html(data: dict) -> str:
+    _b = (data.get('series_status') or {}).get('banner') or ''
+    _b_html = f"<div style='background:#fef3c7;color:#92400e;border:1px solid #f59e0b;padding:6px 10px;margin:6px 0;font-weight:bold;'>{_b}</div>" if _b else ''
     reg = data.get("regatta") or {}
     cls = data.get("class_info") or {}
     races = data.get("races") or []
@@ -151,14 +157,16 @@ def export_standings_html(data: dict) -> str:
         c2 = r.get("cells_2row") or []
         tds = "".join(f"<td>{html.escape('('+c['top']+')' if c['disc'] else str(c['top']))}<br><b>{html.escape('('+_fmt_pt(c['pts'])+')' if c['disc'] else _fmt_pt(c['pts']))}</b></td>" for c in c2)
         tc = f"<b>{html.escape(r.get('coach_name') or '')}</b><br><span style='font-size:10px'>{html.escape(r.get('club_name') or '')}</span>"
-        rows_h += f"<tr><td>{idx}</td><td><b>{html.escape(str(r['sail_number']))}</b></td><td style='text-align:left'><b>{html.escape(str(r['helm_name']))}</b></td><td>{html.escape(str(r.get('birth_date') or ''))}</td><td>{html.escape(str(r.get('rank_title') or 'б/р'))}</td>{tds}<td><b>{_fmt_pt(r['net_points'])}</b></td><td><b>{r['place']}</b></td><td style='text-align:left'>{tc}</td><td style='text-align:left'>{html.escape(str(r.get('region_rf') or ''))}</td></tr>"
+        rows_h += f"<tr><td>{idx}</td><td><b>{html.escape(str(r['sail_number']))}</b></td><td style='text-align:left'><b>{html.escape(str(r['helm_name']))}</b>" + (f"<br><span style='font-size:9px;color:#be185d'>{html.escape(r['division'])}</span>" if r.get('division') else '') + f"</td><td>{html.escape(str(r.get('birth_date') or ''))}</td><td>{html.escape(str(r.get('rank_title') or 'б/р'))}</td>{tds}<td><b>{_fmt_pt(r['net_points'])}</b></td><td><b>{r['place']}</b></td><td style='text-align:left'>{tc}</td><td style='text-align:left'>{html.escape(str(r.get('region_rf') or ''))}</td></tr>"
     cj = html.escape(reg.get("chief_judge_name") or "Главный судья")
     cs = html.escape(reg.get("chief_secretary_name") or "Главный секретарь")
-    return ("<!DOCTYPE html><html lang='ru'><head><meta charset='utf-8'><title>Официальные результаты ВФПС</title><style>@page{size:landscape;margin:10mm}body{font-family:Arial,sans-serif;font-size:11px;color:#000}.hdr{text-align:center;margin-bottom:8px}.signs{display:flex;justify-content:space-between;margin:8px 0;font-weight:bold}table{border-collapse:collapse;width:100%}th,td{border:1px solid #000;padding:3px 5px;text-align:center;vertical-align:middle}th{background:#f3f4f6}</style></head><body>" + f"<div class='hdr'><b>{html.escape(reg.get('name','Соревнования'))}</b><br>{ekp}<br>{html.escape(reg.get('place',''))} · {html.escape(reg.get('dates',''))}<br><h3>Официальные результаты, класс «{html.escape(cls.get('name',''))}»</h3></div><div class='signs'><span>Главный секретарь ______________ / {cs} /</span><span>Главный судья ______________ / {cj} /</span></div><table><thead><tr><th>№</th><th>Парус №</th><th>Участник (ФИО)</th><th>ДатаР</th><th>Рзр</th>{ths}<th>Очки</th><th>Место</th><th>Тренер/Команда</th><th>Субъект РФ</th></tr></thead><tbody>{rows_h}</tbody></table><p style='font-size:9px;margin-top:6px'>Для подсчёта результатов использована программа PaRUS v5.0 (стандарт ВФПС / SailingRaces)</p></body></html>")
+    return ("<!DOCTYPE html><html lang='ru'><head><meta charset='utf-8'><title>Официальные результаты ВФПС</title><style>@page{size:landscape;margin:10mm}body{font-family:Arial,sans-serif;font-size:11px;color:#000}.hdr{text-align:center;margin-bottom:8px}.signs{display:flex;justify-content:space-between;margin:8px 0;font-weight:bold}table{border-collapse:collapse;width:100%}th,td{border:1px solid #000;padding:3px 5px;text-align:center;vertical-align:middle}th{background:#f3f4f6}</style></head><body>" + f"<div class='hdr'><b>{html.escape(reg.get('name','Соревнования'))}</b><br>{ekp}<br>{html.escape(reg.get('place',''))} · {html.escape(reg.get('dates',''))}<br><h3>Официальные результаты, класс «{html.escape(cls.get('name',''))}»</h3></div><div class='signs'><span>Главный секретарь ______________ / {cs} /</span><span>Главный судья ______________ / {cj} /</span></div>{_b_html}<table><thead><tr><th>№</th><th>Парус №</th><th>Участник (ФИО)</th><th>ДатаР</th><th>Рзр</th>{ths}<th>Очки</th><th>Место</th><th>Тренер/Команда</th><th>Субъект РФ</th></tr></thead><tbody>{rows_h}</tbody></table><p style='font-size:9px;margin-top:6px'>Для подсчёта результатов использована программа PaRUS v5.0 (стандарт ВФПС / SailingRaces)</p></body></html>")
 def export_standings_docx(data: dict) -> bytes:
+    _b = (data.get('series_status') or {}).get('banner') or ''
     from docx import Document
     from docx.enum.section import WD_ORIENT
     doc = Document()
+    if _b: doc.add_paragraph(_b)
     sec = doc.sections[0]; sec.orientation = WD_ORIENT.LANDSCAPE; sec.page_width, sec.page_height = sec.page_height, sec.page_width
     reg, cls, races = data.get("regatta") or {}, data.get("class_info") or {}, data.get("races") or []
     doc.add_heading(f"{reg.get('name','Регата')} — Официальные результаты ({cls.get('name','')})", level=2)

@@ -1,1 +1,1 @@
-﻿/* legacy patch replaced by app.js */
+/* legacy patch replaced by app.js */
