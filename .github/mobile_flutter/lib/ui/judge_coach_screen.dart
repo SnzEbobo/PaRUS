@@ -199,7 +199,7 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
                 if (r == 'umpire') ..._buildUmpirePanel(s),
                 if (r == 'measurer') ..._buildMeasurerPanel(s),
                 if (r == 'shore_judge') ..._buildShoreJudgePanel(s),
-                if (r == 'coach') ...[const SailingInstrumentsGrid8(), const StartLineRadarWidget(), const SizedBox(height: 10), ..._buildCoachWaterPanel(s)],
+                if (r == 'coach') ...[ListTile(dense: true, tileColor: const Color(0xFF0F172A), title: const Text('Кабинет Тренера: RUS 101 vs RUS 102', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)), subtitle: const Text('3 фазы: Старт 60 с · Лавировка (8–12°) · Огибания 3×LOA', style: TextStyle(fontSize: 11)), trailing: const Icon(Icons.analytics_outlined), onTap: () => http.get(s.buildHttpUri('/api/v5/trener_docs/compare?coach=Ebobo&sails=RUS%20101,RUS%20102'))), const SailingInstrumentsGrid8(), const StartLineRadarWidget(), const SizedBox(height: 10), ..._buildCoachWaterPanel(s)],
               ],
             ),
           ),
