@@ -1,20 +1,23 @@
 window._boatMetricMap = {};
-window.calcBoatMetric = function (b, idx, list, sortMode) {
+window.calcBoatMetric = function (b, idx, list) {
     const mAll = (window.lastState && window.lastState.race && window.lastState.race.marks) || {};
     const distM = (a, c) => (!a || !c || !a.lat || !c.lat) ? 0 : Math.hypot((a.lat - c.lat) * 111132, (a.lon - c.lon) * 111320 * Math.cos(a.lat * Math.PI / 180));
     const midPt = (p, q) => (p && q) ? { lat: (Number(p.lat) + Number(q.lat)) / 2, lon: (Number(p.lon) + Number(q.lon)) / 2 } : null;
     const t = b.telemetry || {}, stg = String(t.stage || "LEG1_BEAT");
     const targ = stg === "PRESTART" ? midPt(mAll.start_pin, mAll.rc_boat) : (stg.startsWith("LEG2") ? mAll.mark_2 : (stg === "LEG3_FINISH" ? midPt(mAll.finish_pin, mAll.finish_rc) : mAll.mark_1));
-    const lbl = stg === "PRESTART" ? "старт" : (stg === "LEG3_FINISH" ? "финиш" : (stg.startsWith("LEG2") ? "Зн.2" : "Зн.1"));
+    const tLbl = stg === "PRESTART" ? "старт" : (stg === "LEG3_FINISH" ? "финиш" : (stg.startsWith("LEG2") ? "Зн.2" : "Зн.1"));
     const kmh = `${(Number(t.sog || 0) * 1.852).toFixed(1)} км/ч`;
-    let dTxt = `${Math.round(distM(t, targ))} м ${lbl}`;
-    if (idx > 0) {
-        const ref = sortMode === "LEAD" ? (list[0].telemetry || {}) : (list[idx - 1].telemetry || {});
-        dTxt = `+${Math.round(distM(t, ref))} м ${sortMode === "LEAD" ? "от #1" : "до #" + idx}`;
+    const twa = Math.abs(Number(t.twa ?? t.twa_deg ?? 45));
+    const opt = twa < 95 ? 45.0 : 155.0;
+    const twaCol = Math.abs(twa - opt) <= 4.5 ? "#4ade80" : "#f87171";
+    let gapTxt = `${Math.round(distM(t, targ))} м ${tLbl}`;
+    if (idx > 0 && list && list[idx - 1]) {
+        const ahead = list[idx - 1].telemetry || {};
+        gapTxt = `${Math.round(distM(t, ahead))} м`;
     }
-    const res = sortMode === 'HEEL' ? `${kmh} · ${dTxt} · ${Math.abs(Number(t.heel || 0)).toFixed(1)}°` : `${kmh} · ${dTxt}`;
-    window._boatMetricMap[b.client_id] = res;
-    return res;
+    const html = `${kmh} · <span style="color:${twaCol};">${Math.round(twa)}°</span> · ${gapTxt}`;
+    window._boatMetricMap[b.client_id] = html;
+    return html;
 };
 
 window.activeRegattaId = 1;
@@ -214,6 +217,7 @@ window.destLL = function (lat, lon, brng, dist) {
 window.redraw = function () {
     if (!window.lastState) return;
     window.drawLayer.clearLayers();
+    window._placedLabelBoxes = [];
     const r = window.lastState.race || {};
     const m = r.marks || {};
     const wDir = Number(r.wind_dir_deg || 0);
@@ -263,8 +267,16 @@ window.redraw = function () {
         const cog = Number(t.cog || 0), sog = Number(t.sog || 0);
         const app = window.calcApparentWind(wSpd, wDir, sog, cog);
         const sailAng = Math.max(-65, Math.min(65, app.awaDeg * 0.65));
-        const compactTxt = (window.map && window.map.getZoom() >= 19) ? `${b.sail_number} · ${window._boatMetricMap[b.client_id] || ""}` : b.sail_number;
-        const lbl = showLabels ? `<div title="${b.sail_number} · ${window._boatMetricMap[b.client_id] || ""}" style="position:absolute;left:20px;top:-5px;background:rgba(9,13,22,0.82);border:1px solid ${col};color:#f8fafc;font-size:9px;font-weight:800;padding:0 4px;border-radius:3px;white-space:nowrap;">${compactTxt}</div>` : "";
+        const bIdx = (window._placedLabelBoxes || []).length;
+        window._placedLabelBoxes = window._placedLabelBoxes || [];
+        const ptPx = window.map.latLngToContainerPoint([t.lat, t.lon]);
+        let dy = -6;
+        for (const bx of window._placedLabelBoxes) {
+            if (Math.abs(bx.x - ptPx.x) < 118 && Math.abs((bx.y) - (ptPx.y + dy)) < 15) dy += 15;
+        }
+        window._placedLabelBoxes.push({ x: ptPx.x, y: ptPx.y + dy });
+        const metricHtml = window._boatMetricMap[b.client_id] || `${(sog * 1.852).toFixed(1)} км/ч`;
+        const lbl = showLabels ? `<div style="position:absolute;left:18px;top:${dy}px;background:rgba(9,13,22,0.86);border:1px solid ${col};color:#f8fafc;font-size:8.5px;font-weight:800;padding:0 4px;border-radius:3px;white-space:nowrap;pointer-events:none;line-height:1.25;">${metricHtml}</div>` : "";
         const boatHtml = `<div style="position:relative;width:24px;height:24px;"><svg width="24" height="24" viewBox="-15 -15 30 30"><g transform="rotate(${cog})"><polygon points="-3,10 3,10 11,44 -11,44" fill="rgba(226,232,240,0.13)"/><path d="M 0,-13 C 6,-6 6,5 4,12 L -4,12 C -6,5 -6,-6 0,-13 Z" fill="${col}" stroke="#fff" stroke-width="1.2"/><path d="M 0,-9 Q ${sailAng > 0 ? 11 : -11},2 ${sailAng > 0 ? 7 : -7},12 L 0,4 Z" fill="${sailAng > 0 ? "#22c55e" : "#ef4444"}" fill-opacity="0.88" stroke="#fff" stroke-width="1.3"/></g></svg>${lbl}</div>`;
         L.marker([t.lat, t.lon], { icon: L.divIcon({ className: "", html: boatHtml, iconSize: new Array(24, 24), iconAnchor: new Array(12, 12) }) }).addTo(window.drawLayer);
     });

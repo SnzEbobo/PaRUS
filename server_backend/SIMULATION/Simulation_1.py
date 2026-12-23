@@ -206,8 +206,9 @@ async def run_simulation():
                     b["sog"] += ((1.2 if b["fin"] else tv) - b["sog"]) * (0.16 if tv > b["sog"] else 0.24); lw_deg = round(max(0.8, min(9.5, (9.5 * abs(b.get("heel_cur", 8.0))) / max(1.6, abs(b["sog"]) ** 2))) if twa < 95.0 else 0.9, 1)
                     cog = (b["hdg"] + math.copysign(lw_deg, b["tack"])) % 360.0
                     b["lat"], b["lon"] = _move_ll(b["lat"], b["lon"], cog if b["sog"] >= 0 else (b["hdg"] + 180.0) % 360.0, abs(b["sog"]) * 0.5144 * dt)
-                    if not b["fin"] and b["stage"] == "LEG3_FINISH" and (_intersect(prev, (b["lat"], b["lon"]), (float(m["frc"]["lat"]), float(m["frc"]["lon"])), (float(m["fpin"]["lat"]), float(m["fpin"]["lon"]))) or (dist < 5.0 and b["lat"] >= (float(m["frc"]["lat"]) + float(m["fpin"]["lat"])) / 2.0 - 0.000015)):
-                        b["fin"], b["stage"] = True, "FINISHED"; fin_rows.append({"row_order": len(fin_rows) + 1, "sail_number": b["sail"], "penalty_code": "", "finish_time": time.strftime("%H:%M:%S")})
+                    if not b["fin"] and b["stage"] == "LEG3_FINISH" and b.get("m1_ok") and b.get("m2_ok") and _intersect(prev, (b["lat"], b["lon"]), (float(m["frc"]["lat"]), float(m["frc"]["lon"])), (float(m["fpin"]["lat"]), float(m["fpin"]["lon"]))):
+                        b["fin"], b["stage"] = True, "FINISHED"; pcode_fin = "OCS" if b.get("ocs") else ("" if (b.get("m1_ok") and b.get("m2_ok")) else "NSC")
+                        fin_rows.append({"row_order": len(fin_rows) + 1, "sail_number": b["sail"], "penalty_code": pcode_fin, "finish_time": time.strftime("%H:%M:%S")})
                         if first_fin_t is None: first_fin_t = elapsed
                         if len(fin_rows) == len(boats): all_fin_t = elapsed
                     b["heel_cur"] = calc_dynamic_heel(ws, twa, b.get("weight_kg", 35.0), b["tack"], b.get("heel_cur", 8.0), gust_d, shift_d)
@@ -225,8 +226,7 @@ async def run_simulation():
                         except Exception:
                             pass
                 await asyncio.sleep(dt)
-            for b in boats:
-                if not b["fin"]: fin_rows.append({"row_order": len(fin_rows) + 1, "sail_number": b["sail"], "penalty_code": "DNF", "finish_time": ""})
+
             _post(f"/api/races/{race_id}/protocols/START", {"rows": [{"row_order": idx + 1, "sail_number": bt["sail"], "penalty_code": "OCS" if bt.get("ocs") else ""} for idx, bt in enumerate(boats)]})
             _post(f"/api/races/{race_id}/protocols/ZONE", {"rows": zone_rows}); _post(f"/api/races/{race_id}/protocols/FINISH", {"rows": fin_rows})
             c_log = get_db()

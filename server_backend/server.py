@@ -534,10 +534,18 @@ async def api_save_protocol(race_id: int, protocol_type: str, payload: dict):
     ptype = protocol_type.upper()
     conn = get_db()
     cols = [r["name"] for r in conn.execute("PRAGMA table_info(race_protocols)").fetchall()]
+    if ptype == "FINISH":
+        z_sails = {x[0].upper() for x in conn.execute("SELECT sail_number FROM race_protocols WHERE race_id = ? AND protocol_type = 'ZONE'", (race_id,)).fetchall()}
+        s_ocs = {x[0].upper() for x in conn.execute("SELECT sail_number FROM race_protocols WHERE race_id = ? AND protocol_type = 'START' AND penalty_code IN ('OCS','UFD','BFD')", (race_id,)).fetchall()}
     conn.execute("DELETE FROM race_protocols WHERE race_id = ? AND protocol_type = ?", (race_id, ptype))
     for idx, r in enumerate(payload.get("rows") or list(), start=1):
         sail = (r.get("sail_number") or "").upper()
         pen = (r.get("penalty_code") or "").upper()
+        if ptype == "FINISH" and sail and not r.get("finish_time"):
+            continue
+        if ptype == "FINISH" and not pen:
+            if sail in s_ocs: pen = "OCS"
+            elif z_sails and sail not in z_sails: pen = "NSC"
         if "finish_time" in cols:
             conn.execute(
                 "INSERT INTO race_protocols (race_id, protocol_type, row_order, sail_number, penalty_code, finish_time) VALUES (?, ?, ?, ?, ?, ?)",
