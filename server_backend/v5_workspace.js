@@ -590,9 +590,7 @@ async function renderV5JudgeZone() {
 
         { id: "measurer", label: "📏 Мерительный комитет" },
 
-        { id: "start_judge", label: "🚩 Старт" },
 
-        { id: "finish_judge", label: "🏁 Финиш" },
 
         { id: "organizer", label: "🏗️ Организатор" }
 
@@ -602,7 +600,7 @@ async function renderV5JudgeZone() {
 
         rTabs.map(t => `<button class="btn btn-sm ${activeJudgeRoleTab === t.id ? 'btn-primary' : 'btn-secondary'}" onclick="activeJudgeRoleTab='${t.id}';renderV5JudgeZone()">${t.label}</button>`).join("") +
 
-        `<button class="btn btn-danger btn-xs" style="margin-left:auto;" onclick="v5AuthSession.verified=true;renderV5JudgeZone()">Выйти из PIN</button></div><div id="v5-judge-subbody"></div>`;
+        `</div><div id="v5-judge-subbody"></div>`;
 
     body.innerHTML = barHtml;
 

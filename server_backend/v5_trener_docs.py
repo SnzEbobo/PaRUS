@@ -213,3 +213,72 @@ async def record_debrief_snapshot(payload: dict):
     hist.append(snap)
     json.dump(hist, open(jp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     return {"ok": True, "entries_count": len(hist), "snapshot": snap}
+
+@router.get("/api/v5/trener_docs/athlete_evolution")
+async def get_athlete_evolution(coach: str = "Ebobo", sail: str = "RUS 101", date_from: str = "", date_to: str = ""):
+    from datetime import datetime
+    sl = sail.strip().upper()
+    d = _coach_dir(coach)
+    jp = os.path.join(d, "debrief_journal.json")
+    hist = json.load(open(jp, encoding="utf-8")) if os.path.exists(jp) else []
+
+    def _in_range(ts_str: str) -> bool:
+        if not date_from and not date_to:
+            return True
+        raw = (ts_str or "").strip().split(" ")[0]
+        iso = ""
+        for fmt in ("%d.%m.%Y", "%Y-%m-%d"):
+            try:
+                iso = datetime.strptime(raw, fmt).strftime("%Y-%m-%d")
+                break
+            except Exception:
+                pass
+        if not iso:
+            return True
+        if date_from and iso < date_from:
+            return False
+        if date_to and iso > date_to:
+            return False
+        return True
+
+    points = []
+    for snap in hist:
+        ts_s = str(snap.get("ts") or "")
+        if not _in_range(ts_s):
+            continue
+        match = next((t for t in (snap.get("trends") or []) if str(t.get("sail_number") or "").upper() == sl), None)
+        if match:
+            points.append({
+                "ts": ts_s,
+                "note": snap.get("note") or "",
+                "races": int(match.get("races") or 0),
+                "vmg": float(match.get("vmg_last") or 0.0),
+                "delta_vmg": float(match.get("delta_vmg") or 0.0),
+                "heel": float(match.get("heel_last") or 0.0),
+                "verdict": match.get("verdict") or "",
+                "smart": match.get("smart_interpretation") or "",
+            })
+
+    if not points:
+        conn = get_db()
+        rows = [dict(r) for r in conn.execute("SELECT race_num, avg_vmg, avg_heel, heel_std, avg_rudder FROM coach_telemetry_logs WHERE UPPER(sail_number)=? ORDER BY id ASC", (sl,)).fetchall()]
+        conn.close()
+        for r in rows[-20:]:
+            points.append({
+                "ts": f"Гонка #{r['race_num']}",
+                "note": "Телеметрия заезда",
+                "races": int(r["race_num"] or 0),
+                "vmg": float(r["avg_vmg"] or 0.0),
+                "delta_vmg": 0.0,
+                "heel": float(r["avg_heel"] or 0.0),
+                "verdict": "НОРМА" if 8.0 <= float(r["avg_heel"] or 0.0) <= 12.5 else "КОРРЕКЦИЯ КРЕНА",
+                "smart": f"Крен {r['avg_heel']}° (±{r['heel_std']}°) · руль {r['avg_rudder']}°",
+            })
+
+    dvmg_tot = round(points[-1]["vmg"] - points[0]["vmg"], 2) if len(points) >= 2 else 0.0
+    dheel_tot = round(points[-1]["heel"] - points[0]["heel"], 1) if len(points) >= 2 else 0.0
+    c_res = get_db()
+    fin_rows = c_res.execute("SELECT race_id, row_order, penalty_code FROM race_protocols WHERE protocol_type='FINISH' AND UPPER(sail_number)=? ORDER BY id DESC LIMIT 12", (sl,)).fetchall()
+    c_res.close()
+    off_res = [f"Гн#{r[0]}: {r[2] or (str(r[1]) + ' м')}" for r in fin_rows]
+    return {"ok": True, "coach": coach, "sail_number": sl, "date_from": date_from, "date_to": date_to, "count": len(points), "delta_vmg_period": dvmg_tot, "delta_heel_period": dheel_tot, "official_results": off_res, "points": points}
