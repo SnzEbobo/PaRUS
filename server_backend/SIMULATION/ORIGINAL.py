@@ -55,6 +55,8 @@ async def run_simulation():
             await asyncio.sleep(0.25)
         fin = [{"row_order": p+1, "sail_number": crews[i][0], "finish_time": time.strftime("%H:%M:%S")} for p, i in enumerate(sorted(range(len(crews)), key=lambda x: -speeds[x]))]
         _post(f"/api/races/{race_id}/protocols/FINISH", {"rows": fin})
+        import coach_learning_engine as cle
+        cle.record_post_race_learning("Ebobo", r_idx, [{"cid": f"OPTI_{101+i}", "sail": crews[i][0], "helm": crews[i][1], "coach_name": "Ebobo", "boat_class": "Луч", "sog_log": [round(4.6 * speeds[i], 2)], "heel_log": [10.5]} for i in range(len(crews))], 0.0, 0.0, 0.5)
         await asyncio.sleep(2.0)
     while True: await asyncio.sleep(10)
 

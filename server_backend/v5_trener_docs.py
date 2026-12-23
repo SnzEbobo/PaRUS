@@ -190,6 +190,8 @@ async def get_debrief_journal(coach: str = "Ebobo", boat_class: str = ""):
     by_sail = {}
     for r in rows:
         by_sail.setdefault(str(r["sail_number"]).upper(), []).append(r)
+    import coach_learning_engine as cle
+    lmap = (cle.load_learning_state(coach).get('boats') or {})
     trends = []
     for sl in sorted(by_sail.keys(), key=lambda x: _sail_sort_key({"sail_number": x})):
         b_cls = cls_map.get(sl, "Оптимист")
@@ -205,7 +207,8 @@ async def get_debrief_journal(coach: str = "Ebobo", boat_class: str = ""):
         end_lbl = "Старт. буй" if float(bm or 0) < 0 else "Судно ГК"
         smart = f"Перекос линии (Bias): {bdeg}° ({bm} м) · Выгоднее: {end_lbl}. Опт. угол лавировки {opt_twa}°. Крен {last['avg_heel']}° (руль {last['avg_rudder']}°)."
         verdict = "РОСТ ЭФФЕКТИВНОСТИ" if (dvmg > 0 or dheel < 0) else ("СТАБИЛЬНО" if dvmg == 0 else "НУЖНА КОРРЕКЦИЯ")
-        trends.append({"sail_number": sl, "boat_class": b_cls, "athlete": last["athlete_name"], "races": len(seq), "vmg_first": first["avg_vmg"], "vmg_last": last["avg_vmg"], "delta_vmg": dvmg, "heel_last": last["avg_heel"], "verdict": verdict, "smart_interpretation": smart})
+        _lr = lmap.get(sl) or {}
+        trends.append({"sail_number": sl, "boat_class": b_cls, "level": int(_lr.get("level") or 1), "xp": int(_lr.get("xp") or 0), "plan_file": str(_lr.get("active_plan_file") or "auto"), "athlete": last["athlete_name"], "races": len(seq), "vmg_first": first["avg_vmg"], "vmg_last": last["avg_vmg"], "delta_vmg": dvmg, "heel_last": last["avg_heel"], "verdict": verdict, "smart_interpretation": smart})
     return {"ok": True, "coach": coach, "journal_file": jp, "entries_count": len(hist), "saved_entries": hist[-15:], "trends": trends}
 
 @router.post("/api/v5/trener_docs/debrief_journal")
