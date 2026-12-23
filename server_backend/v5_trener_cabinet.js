@@ -85,7 +85,7 @@ function buildCompareSvg(list) {
                 <input id="tr-edit-group" class="dark-input" value="ГНП-1" style="width:82px;font-size:11px;" placeholder="Группа">
                 <input id="tr-edit-age" type="number" class="dark-input" value="9" style="width:62px;font-size:11px;" placeholder="Возраст">
                 <input id="tr-edit-wt" type="number" step="0.1" class="dark-input" value="20.0" style="width:70px;font-size:11px;" placeholder="Вес кг">
-                <button class="btn btn-green btn-xs" id="tr-edit-save">💾 Сохранить карточку</button>
+                <button class="btn btn-green btn-xs" id="tr-edit-save">💾 Сохранить карточку</button><button class="btn btn-blue btn-xs" id="tr-lvl-up">⬆ Ур.+1</button><button class="btn btn-dark btn-xs" id="tr-lvl-reset">↺ Сброс Ур.1</button>
             </div><table class="sr-table"><thead><tr><th>Выбор</th><th>Парус</th><th>Спортсмен</th><th>Класс</th><th>Группа</th><th>Возраст</th><th>Вес</th><th>Команда</th></tr></thead><tbody>${rows}</tbody></table><div id="tr-cmp-out" style="margin-top:10px;"></div><div id="tr-plans-hist" style="margin-top:8px;font-size:11px;"></div><div id="tr-jrn-box" style="margin-top:12px;padding-top:10px;border-top:1px solid #1e293b;"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;"><b style="color:#4ade80;font-size:12px;">📈 Журнал эффективности разборов и «Умное толкование» (Ebobo)</b><input id="tr-jrn-note" class="dark-input" placeholder="Пометка тренера к серии гонок..." style="font-size:11px;min-width:210px;"><select id="tr-jrn-cls" class="dark-input" style="font-size:11px;"><option value="ALL">Все классы</option><option value="Оптимист">Оптимист</option><option value="Луч">Луч</option></select><button class="btn btn-green btn-xs" id="tr-jrn-save">📌 Зафиксировать срез</button><button class="btn btn-blue btn-xs" id="tr-grp-print">🖨 Сводный отчёт группы (.html)</button></div><div id="tr-jrn-list" style="max-height:200px;overflow-y:auto;font-size:11px;"></div><div id="tr-evo-panel"></div></div><div id="tr-kb-box" style="margin-top:12px;padding-top:10px;border-top:1px solid #1e293b;">
                 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;">
                     <b style="color:#38bdf8;font-size:12px;">📚 База знаний (Documents · Спецификации · SailingRaces)</b>
@@ -125,15 +125,15 @@ function buildCompareSvg(list) {
         };
         document.getElementById("tr-jrn-save").onclick = async () => {
             await fetch("/api/v5/trener_docs/debrief_journal", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ coach: coachNick || "Ebobo", note: document.getElementById("tr-jrn-note")?.value || "" }) });
-            document.getElementById('tr-jrn-cls').onchange = loadJournal;
+            loadJournal();
+        };
+        document.getElementById('tr-jrn-cls').onchange = loadJournal;
         document.getElementById('tr-grp-print').onclick = async () => {
             const cls = document.getElementById('tr-jrn-cls')?.value || 'ALL';
             const j = await (await fetch(`/api/v5/trener_docs/debrief_journal?coach=${encodeURIComponent(coachNick || 'Ebobo')}&boat_class=${encodeURIComponent(cls)}`)).json();
             const rows = (j.trends || []).map((t, i) => `<tr><td>${i + 1}</td><td><b>${t.sail_number}</b></td><td>${t.athlete}</td><td>${t.boat_class || 'Оптимист'}</td><td>${t.races}</td><td>${t.vmg_last} уз (${t.delta_vmg >= 0 ? '+' : ''}${t.delta_vmg})</td><td>${t.heel_last}°</td><td>${t.verdict}</td><td>${t.smart_interpretation}</td></tr>`).join('');
             const html = `<!DOCTYPE html><html lang='ru'><head><meta charset='utf-8'><title>Сводный отчёт ${coachNick || 'Ebobo'}</title><style>body{font-family:Arial,sans-serif;margin:20px;color:#0f172a}table{border-collapse:collapse;width:100%;font-size:11.5px}th,td{border:1px solid #334155;padding:4px 6px}th{background:#f1f5f9}</style></head><body><h2>Сводный отчёт группы тренера ${coachNick || 'Ebobo'} (класс: ${cls})</h2><table><thead><tr><th>№</th><th>Парус</th><th>Спортсмен</th><th>Класс</th><th>Гонок</th><th>VMG (Δ)</th><th>Крен</th><th>Оценка</th><th>Умное толкование</th></tr></thead><tbody>${rows}</tbody></table><script>window.print();</script></body></html>`;
             const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' })); a.download = `Group_Report_${coachNick || 'Ebobo'}_${Date.now()}.html`; a.click();
-        };
-        loadJournal();
         };
         loadJournal();
         const loadSavedPlans = async () => {
@@ -150,6 +150,13 @@ function buildCompareSvg(list) {
             const r = await (await fetch(`/api/v5/trener_docs/rules_base?q=${q}`)).json();
             document.getElementById("tr-kb-list").innerHTML = `<div style="color:#38bdf8;margin-bottom:4px;">Справочников rules_base: <b>${r.count || 0}</b></div>` + (r.items || []).map(x => `<div style="padding:4px 6px;border-bottom:1px solid #1e293b;"><b style="color:#f8fafc;">${x.file}</b> <span style="color:#64748b;">(${x.size_kb} КБ)</span><div style="color:#93c5fd;">${x.title} · [${x.keys}]</div></div>`).join("");
         };
+        const chgLvl = async (op) => {
+            const sail = document.getElementById("tr-edit-sail")?.value || "RUS 101";
+            await fetch("/api/v5/trener_docs/athlete_level", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ coach: coachNick || "Ebobo", sail_number: sail, op }) });
+            loadJournal();
+        };
+        document.getElementById("tr-lvl-up").onclick = () => chgLvl("up");
+        document.getElementById("tr-lvl-reset").onclick = () => chgLvl("reset");
         document.getElementById("tr-edit-save").onclick = async () => {
             const body = { coach: coachNick || "Ebobo", sail_number: document.getElementById("tr-edit-sail").value, full_name: document.getElementById("tr-edit-name").value, group: document.getElementById("tr-edit-group").value, age: Number(document.getElementById("tr-edit-age").value || 10), weight_kg: Number(document.getElementById("tr-edit-wt").value || 30) };
             await fetch("/api/v5/trener_docs/athlete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

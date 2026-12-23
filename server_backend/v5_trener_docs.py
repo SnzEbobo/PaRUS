@@ -182,7 +182,7 @@ async def get_debrief_journal(coach: str = "Ebobo", boat_class: str = ""):
     bp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "SIMULATION", "fleet_brain.json")
     brain = json.load(open(bp, encoding="utf-8")) if os.path.exists(bp) else {}
     conn = get_db()
-    rows = [dict(r) for r in conn.execute("SELECT race_num, sail_number, athlete_name, avg_sog, avg_vmg, avg_heel, heel_std, avg_rudder, avg_tack_loss_m FROM coach_telemetry_logs ORDER BY race_num ASC, sail_number ASC").fetchall()]
+    rows = [dict(r) for r in conn.execute("SELECT race_num, sail_number, athlete_name, avg_sog, avg_vmg, avg_heel, heel_std, avg_rudder, avg_tack_loss_m FROM coach_telemetry_logs WHERE LOWER(coach_id)=LOWER(?) ORDER BY race_num ASC, sail_number ASC", (coach,)).fetchall()]
     conn.close()
     c_ent = get_db()
     cls_map = {str(r[0]).upper(): str(r[1] or "Оптимист") for r in c_ent.execute("SELECT e.sail_number, COALESCE(c.name, 'Оптимист') FROM entries e LEFT JOIN regatta_classes c ON e.class_id = c.id").fetchall()}
@@ -291,3 +291,23 @@ async def get_athlete_evolution(coach: str = "Ebobo", sail: str = "RUS 101", dat
     c_res.close()
     off_res = [f"Гн#{r[0]}: {r[2] or (str(r[1]) + ' м')}" for r in fin_rows]
     return {"ok": True, "coach": coach, "sail_number": sl, "date_from": date_from, "date_to": date_to, "count": len(points), "delta_vmg_period": dvmg_tot, "delta_heel_period": dheel_tot, "official_results": off_res, "points": points}
+
+@router.post("/api/v5/trener_docs/athlete_level")
+async def update_athlete_level(payload: dict):
+    coach = str(payload.get("coach") or "Ebobo")
+    sail = str(payload.get("sail_number") or "RUS 101").strip().upper()
+    op = str(payload.get("op") or "up").strip().lower()
+    fp = os.path.join(_coach_dir(coach), "learning_state.json")
+    st = json.load(open(fp, encoding="utf-8")) if os.path.exists(fp) else {"coach": coach, "boats": {}}
+    bmap = st.setdefault("boats", {})
+    rec = bmap.get(sail) or {"sail": sail, "athlete": sail, "xp": 0, "level": 1, "races": 0, "skill_bonus": 0.0, "opt_twa": 45.0, "heel_trim": 1.0, "start_frac": 0.5, "active_plan_mode": "auto", "active_plan_file": "auto"}
+    if op == "reset":
+        rec["level"], rec["xp"], rec["skill_bonus"] = 1, 0, 0.0
+    else:
+        lvl = min(10, int(rec.get("level") or 1) + 1)
+        rec["level"] = lvl
+        rec["xp"] = max(int(rec.get("xp") or 0), (lvl - 1) * 100)
+        rec["skill_bonus"] = round(min(0.18, 0.012 * (lvl - 1)), 4)
+    bmap[sail] = rec
+    json.dump(st, open(fp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    return {"ok": True, "sail_number": sail, "level": rec["level"], "xp": rec["xp"], "skill_bonus": rec["skill_bonus"]}

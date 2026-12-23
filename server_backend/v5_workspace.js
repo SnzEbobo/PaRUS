@@ -480,7 +480,8 @@ function openV5OfficeModal(zone) {
 
     ];
 
-    tabs.innerHTML = zones.map(z => `<button class="otab-btn ${activeOfficeZone === z.id ? 'active' : ''}" onclick="openV5OfficeModal('${z.id}')">${z.label}</button>`).join("");
+    const curZone = zones.find(z => z.id === activeOfficeZone) || zones[0];
+    tabs.innerHTML = `<strong style="color:#38bdf8;font-size:13px;">${curZone.label}</strong>`;
 
 
 
