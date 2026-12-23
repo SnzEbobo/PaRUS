@@ -1,0 +1,11 @@
+# Реестр применённых изменений PaRUS v5.0 (2026-12-23 23:49)
+- server_backend/server.py: автоподстановка finish_time при сохранении протокола FINISH без времени
+- server_backend/v5_missing_routes.py: удалены дубли маршрутов polar/drills/audit
+- server_backend/style.css: сняты конфликтующие !important внутри .modal-body
+- server_backend/v5_roles_core.js, v5_workspace.js: убраны лишние символы * в разметке
+- server_backend/SIMULATION/Simulation_1.py: переиспользование последней регаты вместо создания +1
+- server_backend/v5_slesarka_sim.js: добавлена однострочная команда перевода Meizu standby -> active
+- mobile_flutter/lib/ui/judge_coach_screen.dart: живая телеметрия в SailingInstrumentsGrid8 и StartLineRadarWidget
+- mobile_flutter/lib/ui/racer_screen.dart: контраст подписей в дневном режиме sunMode
+- mobile_flutter/lib/services/node_failover.dart, telemetry_service.dart: автопереключение primaryHost (b05b123ae19d14.app.lhr.life) <-> backupHost (10.99.11.136:8000)
+- watch_sync.py: фоновая синхронизация wind_speed_kts, wind_dir_deg и race_status между ПК и Infinix

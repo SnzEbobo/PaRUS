@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
     window._tunRefresh = async function () {
         const d = await (await fetch("/api/v5/tunnel/status", { cache: "no-store" })).json();
         const el = document.getElementById("sl-tun-host");
