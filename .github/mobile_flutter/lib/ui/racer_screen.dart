@@ -134,6 +134,51 @@ class _RacerScreenState extends State<RacerScreen> {
     );
   }
 
+
+  void _openPortfolioSheet() {
+    final s = widget.service;
+    final yCtrl = TextEditingController(text: s.birthYear);
+    final rCtrl = TextEditingController(text: s.rankTitle);
+    final regCtrl = TextEditingController(text: s.regionRf);
+    final insCtrl = TextEditingController(text: s.insuranceInfo);
+    final rusCtrl = TextEditingController(text: s.rusadaOk);
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF0F172A),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(ctx).viewInsets.bottom + 16),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Портфолио роли (привязано к телефону ${s.deviceUuid})', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF38BDF8))),
+              const SizedBox(height: 10),
+              TextField(controller: yCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Год рождения (IODA ≤ 15 лет)', isDense: true)),
+              const SizedBox(height: 8),
+              TextField(controller: rCtrl, decoration: const InputDecoration(labelText: 'Разряд (б/р, 1 юн., КМС...)', isDense: true)),
+              const SizedBox(height: 8),
+              TextField(controller: regCtrl, decoration: const InputDecoration(labelText: 'Субъект РФ / город', isDense: true)),
+              const SizedBox(height: 8),
+              TextField(controller: insCtrl, decoration: const InputDecoration(labelText: 'Страховка (полис и срок)', isDense: true)),
+              const SizedBox(height: 8),
+              TextField(controller: rusCtrl, decoration: const InputDecoration(labelText: 'Лицензия ВФПС / РУСАДА', isDense: true)),
+              const SizedBox(height: 12),
+              ElevatedButton(
+                onPressed: () async {
+                  await s.saveBoundPortfolio(bYear: yCtrl.text, rank: rCtrl.text, region: regCtrl.text, insurance: insCtrl.text, rusada: rusCtrl.text);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+                child: const Text('Сохранить на этом телефоне'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _openDashboardConfig() {
     final labels = {
       'timer': 'Таймер старта',
@@ -507,6 +552,8 @@ tooltip: 'Выбор приборов и ветра',
 icon: const Icon(Icons.tune),
 onPressed: _openDashboardConfig,
 ),
+IconButton(
+tooltip: 'Портфолио (привязано к телефону)', icon: const Icon(Icons.badge_outlined), onPressed: _openPortfolioSheet),
 IconButton(
 tooltip: 'Дебрифинг (Coach Card)', icon: const Icon(Icons.analytics), onPressed: _openDebriefSheet),
 IconButton(

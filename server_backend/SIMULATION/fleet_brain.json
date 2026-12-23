@@ -1,182 +1,92 @@
 {
-  "RUS 101": {
-    "beat_ang": 42.0,
-    "tack_thr": 16.5,
-    "start_bias": 0.12,
-    "layline_tol": 1.0,
-    "locked_master": true,
-    "races": 259,
-    "best_place": 1
-  },
-  "RUS 102": {
-    "beat_ang": 42.4,
-    "tack_thr": 17.3,
-    "start_bias": 0.2,
-    "layline_tol": 1.0,
-    "locked_master": true,
-    "races": 259,
-    "best_place": 1
-  },
-  "RUS 103": {
-    "beat_ang": 42.8,
-    "tack_thr": 18.1,
-    "start_bias": 0.29,
-    "layline_tol": 1.0,
-    "locked_master": true,
-    "races": 259,
-    "best_place": 1
-  },
-  "RUS 104": {
-    "beat_ang": 42.0,
-    "tack_thr": 18.9,
-    "start_bias": 0.37,
-    "layline_tol": 1.0,
-    "locked_master": true,
-    "races": 259,
-    "best_place": 1
-  },
-  "RUS 105": {
-    "beat_ang": 42.4,
-    "tack_thr": 16.5,
-    "start_bias": 0.46,
-    "layline_tol": 1.0,
-    "locked_master": true,
-    "races": 259,
-    "best_place": 1
-  },
-  "RUS 106": {
-    "beat_ang": 42.8,
-    "tack_thr": 17.3,
-    "start_bias": 0.54,
-    "layline_tol": 1.0,
-    "locked_master": true,
-    "races": 259,
-    "best_place": 1
-  },
-  "RUS 107": {
-    "beat_ang": 42.0,
-    "tack_thr": 18.1,
-    "start_bias": 0.63,
-    "layline_tol": 1.0,
-    "locked_master": true,
-    "races": 259,
-    "best_place": 1
-  },
-  "RUS 108": {
-    "beat_ang": 42.4,
-    "tack_thr": 18.9,
-    "start_bias": 0.71,
-    "layline_tol": 1.0,
-    "locked_master": true,
-    "races": 259,
-    "best_place": 1
-  },
-  "RUS 109": {
-    "beat_ang": 42.8,
-    "tack_thr": 16.5,
-    "start_bias": 0.8,
-    "layline_tol": 1.0,
-    "locked_master": true,
-    "races": 259,
-    "best_place": 1
-  },
-  "RUS 110": {
-    "beat_ang": 42.0,
-    "tack_thr": 17.3,
-    "start_bias": 0.88,
-    "layline_tol": 1.0,
-    "locked_master": true,
-    "races": 259,
-    "best_place": 1
-  },
   "OPTI_101": {
     "sail": "RUS 101",
-    "opt_twa": 46.5,
-    "heel_trim": 0.88,
+    "opt_twa": 45.0,
+    "heel_trim": 1.0,
     "start_frac": 0.518,
-    "bias_deg": 1.9,
-    "bias_m": 0.9,
-    "avg_heel": 14.4
+    "bias_deg": 8.4,
+    "bias_m": 3.9,
+    "avg_heel": 11.5
   },
   "OPTI_102": {
     "sail": "RUS 102",
-    "opt_twa": 46.5,
-    "heel_trim": 0.88,
+    "opt_twa": 45.0,
+    "heel_trim": 1.0,
     "start_frac": 0.564,
-    "bias_deg": 1.9,
-    "bias_m": 0.9,
-    "avg_heel": 15.2
+    "bias_deg": 8.4,
+    "bias_m": 3.9,
+    "avg_heel": 11.8
   },
   "OPTI_103": {
     "sail": "RUS 103",
-    "opt_twa": 46.5,
-    "heel_trim": 0.88,
+    "opt_twa": 45.0,
+    "heel_trim": 1.0,
     "start_frac": 0.609,
-    "bias_deg": 1.9,
-    "bias_m": 0.9,
-    "avg_heel": 15.1
+    "bias_deg": 8.4,
+    "bias_m": 3.9,
+    "avg_heel": 11.6
   },
   "OPTI_104": {
     "sail": "RUS 104",
-    "opt_twa": 46.5,
-    "heel_trim": 0.88,
+    "opt_twa": 45.0,
+    "heel_trim": 1.0,
     "start_frac": 0.653,
-    "bias_deg": 1.9,
-    "bias_m": 0.9,
-    "avg_heel": 14.9
+    "bias_deg": 8.4,
+    "bias_m": 3.9,
+    "avg_heel": 11.5
   },
   "OPTI_105": {
     "sail": "RUS 105",
-    "opt_twa": 46.5,
-    "heel_trim": 0.88,
+    "opt_twa": 45.0,
+    "heel_trim": 1.0,
     "start_frac": 0.699,
-    "bias_deg": 1.9,
-    "bias_m": 0.9,
-    "avg_heel": 14.9
+    "bias_deg": 8.4,
+    "bias_m": 3.9,
+    "avg_heel": 11.3
   },
   "OPTI_106": {
     "sail": "RUS 106",
-    "opt_twa": 46.5,
-    "heel_trim": 0.88,
+    "opt_twa": 45.0,
+    "heel_trim": 1.0,
     "start_frac": 0.743,
-    "bias_deg": 1.9,
-    "bias_m": 0.9,
-    "avg_heel": 15.1
+    "bias_deg": 8.4,
+    "bias_m": 3.9,
+    "avg_heel": 10.5
   },
   "OPTI_107": {
     "sail": "RUS 107",
-    "opt_twa": 46.5,
-    "heel_trim": 0.88,
+    "opt_twa": 45.0,
+    "heel_trim": 1.0,
     "start_frac": 0.788,
-    "bias_deg": 1.9,
-    "bias_m": 0.9,
-    "avg_heel": 14.7
+    "bias_deg": 8.4,
+    "bias_m": 3.9,
+    "avg_heel": 10.2
   },
   "OPTI_108": {
     "sail": "RUS 108",
-    "opt_twa": 46.5,
-    "heel_trim": 0.88,
+    "opt_twa": 45.0,
+    "heel_trim": 1.0,
     "start_frac": 0.833,
-    "bias_deg": 1.9,
-    "bias_m": 0.9,
-    "avg_heel": 14.9
+    "bias_deg": 8.4,
+    "bias_m": 3.9,
+    "avg_heel": 9.5
   },
   "OPTI_109": {
     "sail": "RUS 109",
-    "opt_twa": 46.5,
-    "heel_trim": 0.88,
+    "opt_twa": 45.0,
+    "heel_trim": 1.0,
     "start_frac": 0.878,
-    "bias_deg": 1.9,
-    "bias_m": 0.9,
-    "avg_heel": 14.8
+    "bias_deg": 8.4,
+    "bias_m": 3.9,
+    "avg_heel": 9.0
   },
   "OPTI_110": {
     "sail": "RUS 110",
-    "opt_twa": 46.5,
-    "heel_trim": 0.88,
+    "opt_twa": 45.0,
+    "heel_trim": 1.0,
     "start_frac": 0.9,
-    "bias_deg": 1.9,
-    "bias_m": 0.9,
-    "avg_heel": 14.8
+    "bias_deg": 8.4,
+    "bias_m": 3.9,
+    "avg_heel": 9.0
   }
 }

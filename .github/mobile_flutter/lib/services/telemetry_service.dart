@@ -58,6 +58,7 @@ class TelemetryService extends ChangeNotifier {
   String regionRf = 'УРФО';
   String insuranceInfo = 'Полис-2026';
   String rusadaOk = 'OK';
+  String deviceUuid = '';
   double liveWindSpeedKts = 12.0;
   double liveLeewayDeg = 2.8;
   double liveVppTargetKts = 4.2;
@@ -171,6 +172,49 @@ class TelemetryService extends ChangeNotifier {
     }
   }
 
+
+  String get _portfolioPrefix => 'pf_${activePin.isEmpty ? "local" : activePin}_${deviceUuid.isEmpty ? "dev" : deviceUuid}_';
+
+  Future<void> ensureDeviceBinding() async {
+    final p = await SharedPreferences.getInstance();
+    deviceUuid = p.getString('device_uuid') ?? '';
+    if (deviceUuid.isEmpty) {
+      deviceUuid = 'DEV_${DateTime.now().millisecondsSinceEpoch}_${Random().nextInt(9999)}';
+      await p.setString('device_uuid', deviceUuid);
+    }
+    birthYear = p.getString('${_portfolioPrefix}birthYear') ?? birthYear;
+    rankTitle = p.getString('${_portfolioPrefix}rankTitle') ?? rankTitle;
+    regionRf = p.getString('${_portfolioPrefix}regionRf') ?? regionRf;
+    insuranceInfo = p.getString('${_portfolioPrefix}insuranceInfo') ?? insuranceInfo;
+    rusadaOk = p.getString('${_portfolioPrefix}rusadaOk') ?? rusadaOk;
+  }
+
+  Future<void> saveBoundPortfolio({
+    required String bYear,
+    required String rank,
+    required String region,
+    required String insurance,
+    required String rusada,
+  }) async {
+    birthYear = bYear.trim();
+    rankTitle = rank.trim();
+    regionRf = region.trim();
+    insuranceInfo = insurance.trim();
+    rusadaOk = rusada.trim();
+    final p = await SharedPreferences.getInstance();
+    await p.setString('${_portfolioPrefix}birthYear', birthYear);
+    await p.setString('${_portfolioPrefix}rankTitle', rankTitle);
+    await p.setString('${_portfolioPrefix}regionRf', regionRf);
+    await p.setString('${_portfolioPrefix}insuranceInfo', insuranceInfo);
+    await p.setString('${_portfolioPrefix}rusadaOk', rusadaOk);
+    await p.setString('birthYear', birthYear);
+    await p.setString('rankTitle', rankTitle);
+    await p.setString('regionRf', regionRf);
+    await p.setString('insuranceInfo', insuranceInfo);
+    await p.setString('rusadaOk', rusadaOk);
+    notifyListeners();
+  }
+
   Future<void> loadProfile() async {
     final p = await SharedPreferences.getInstance();
     serverHost = p.getString('serverHost') ?? serverHost;
@@ -190,6 +234,7 @@ rusadaOk = p.getString('rusadaOk') ?? rusadaOk;
     mountMode = p.getString('mountMode') ?? 'VERTICAL';
     final orcRaw = p.getString('orcCert') ?? '{}';
     orcCert = jsonDecode(orcRaw);
+    await ensureDeviceBinding();
     await applyMountMode(mountMode);
     notifyListeners();
   }
@@ -275,6 +320,7 @@ await p.setString('rusadaOk', rusadaOk);
           regattaName = areg['name'].toString();
           activeRegattaId = (areg['id'] as num?)?.toInt() ?? activeRegattaId;
         }
+        await ensureDeviceBinding();
         regattaLocked = (role == 'racer');
         notifyListeners();
         return true;
