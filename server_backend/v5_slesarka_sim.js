@@ -1,4 +1,24 @@
 ﻿(function () {
+    window._tunRefresh = async function () {
+        const d = await (await fetch("/api/v5/tunnel/status", { cache: "no-store" })).json();
+        const el = document.getElementById("sl-tun-host");
+        if (el) el.value = d.host || "";
+        const st = document.getElementById("sl-tun-st");
+        if (st) { st.style.color = d.running && d.host ? "#22c55e" : "#94a3b8"; st.textContent = d.running && d.host ? " " : " СТ"; }
+    };
+    window._tunStart = async function () {
+        const st = document.getElementById("sl-tun-st");
+        if (st) { st.style.color = "#fde047"; st.textContent = " УС..."; }
+        await fetch("/api/v5/tunnel/start", { method: "POST" });
+        window._tunRefresh();
+    };
+    window._tunCopy = async function () {
+        const v = document.getElementById("sl-tun-host")?.value || "";
+        if (!v) return;
+        await navigator.clipboard.writeText(v);
+        const btn = document.getElementById("sl-tun-copy-btn");
+        if (btn) { btn.textContent = " Скопировано"; setTimeout(() => { btn.textContent = " опировать"; }, 1800); }
+    };
     window._saveWindCfg = async function () {
         const g = Number(document.getElementById("sc-gust")?.value ?? 15);
         const sh = Number(document.getElementById("sc-shift")?.value ?? 6.5);
@@ -32,6 +52,6 @@
         document.getElementById("sl-t-pins").onclick = async () => { const d = await (await fetch("/api/v5/slesarka/pins")).json(); body.innerHTML = "<table class='sr-table'><thead><tr><th>Роль</th><th>ФИО</th><th>Категория</th></tr></thead><tbody>" + (d.personal_pins || []).map(p => `<tr><td>${p.role}</td><td>${p.full_name}</td><td>${p.judge_category || "-"}</td></tr>`).join("") + "</tbody></table>"; };
         document.getElementById("sl-t-db").onclick = async () => { const d = await (await fetch("/api/v5/slesarka/backups")).json(); body.innerHTML = "<div class='panel-section'><h3>Снимки БД</h3>" + ((d.backups || []).map(b => `<div>${b.name} (${b.size_kb} КБ)</div>`).join("") || "Нет снимков") + "</div>"; };
         document.getElementById("sl-t-smoke").onclick = async () => { const eps = ["/api/race/state", "/api/v5/docs/audit/1", "/api/v5/sim/profiles", "/api/v5/sim/config", "/api/v5/trener_docs/roster?coach=Ebobo", "/api/v5/trener_docs/plans?coach=Ebobo", "/api/v5/trener_docs/rules_base"]; const out = []; for (const ep of eps) { try { const r = await fetch(ep); out.push(`<tr><td>${ep}</td><td style="color:${r.ok ? "#4ade80" : "#f87171"};font-weight:700;">${r.status}</td></tr>`); } catch (e) { out.push(`<tr><td>${ep}</td><td style="color:#f87171;">ERR</td></tr>`); } } body.innerHTML = `<div class="panel-section"><h3>🩺 Автопроверка</h3><table class="sr-table"><thead><tr><th>Маршрут</th><th>Статус</th></tr></thead><tbody>${out.join("")}</tbody></table></div>`; };
-        document.getElementById("sl-t-sim").click(); setTimeout(() => { const wc = (window.lastState && window.lastState.race && window.lastState.race.wind_config) || {}; const g = wc.gust_pct ?? 15, sh = wc.shift_deg ?? 6.5; const ge = document.getElementById("sc-gust"), se = document.getElementById("sc-shift"); if (ge) { ge.value = g; document.getElementById("sc-gust-l").textContent = g + "%"; } if (se) { se.value = sh; document.getElementById("sc-shift-l").textContent = sh + "°"; } }, 180);
+        document.getElementById("sl-t-sim").click(); setTimeout(() => { if (window._tunRefresh) window._tunRefresh(); }, 220); setTimeout(() => { const wc = (window.lastState && window.lastState.race && window.lastState.race.wind_config) || {}; const g = wc.gust_pct ?? 15, sh = wc.shift_deg ?? 6.5; const ge = document.getElementById("sc-gust"), se = document.getElementById("sc-shift"); if (ge) { ge.value = g; document.getElementById("sc-gust-l").textContent = g + "%"; } if (se) { se.value = sh; document.getElementById("sc-shift-l").textContent = sh + "°"; } }, 180);
     };
 })();

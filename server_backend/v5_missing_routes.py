@@ -154,3 +154,46 @@ async def save_sim_config(payload: dict):
             cfg[k] = int(payload[k]) if k in ("boats_count", "races_count", "age_min", "age_max") else str(payload[k])
     json.dump(cfg, open(_SIM_CFG_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     return {"ok": True, "config": cfg}
+
+_TUN_PROC = None
+_TUN_LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs", "lhr_tunnel.log")
+
+def _extract_lhr_host() -> str:
+    import re
+    if not os.path.exists(_TUN_LOG):
+        return ""
+    txt = open(_TUN_LOG, encoding="utf-8", errors="replace").read()
+    hits = re.findall(r"([a-z0-9-]+\.(?:app\.)?lhr\.life)", txt)
+    return hits[-1] if hits else ""
+
+@router.get("/api/v5/tunnel/status")
+async def tunnel_status():
+    alive = bool(_TUN_PROC and _TUN_PROC.poll() is None)
+    return {"ok": True, "running": alive, "host": _extract_lhr_host()}
+
+@router.post("/api/v5/tunnel/start")
+async def tunnel_start():
+    global _TUN_PROC
+    if _TUN_PROC and _TUN_PROC.poll() is None:
+        _TUN_PROC.terminate()
+    os.makedirs(os.path.dirname(_TUN_LOG), exist_ok=True)
+    log_f = open(_TUN_LOG, "w", encoding="utf-8")
+    _TUN_PROC = subprocess.Popen(
+        ["ssh", "-T", "-o", "StrictHostKeyChecking=no", "-o", "ServerAliveInterval=30", "-R", "80:127.0.0.1:8000", "nokey@localhost.run"],
+        stdout=log_f, stderr=subprocess.STDOUT,
+    )
+    import asyncio
+    for _ in range(16):
+        h = _extract_lhr_host()
+        if h:
+            return {"ok": True, "running": True, "host": h}
+        await asyncio.sleep(0.5)
+    return {"ok": True, "running": bool(_TUN_PROC and _TUN_PROC.poll() is None), "host": _extract_lhr_host()}
+
+@router.post("/api/v5/tunnel/stop")
+async def tunnel_stop():
+    global _TUN_PROC
+    if _TUN_PROC and _TUN_PROC.poll() is None:
+        _TUN_PROC.terminate()
+    _TUN_PROC = None
+    return {"ok": True, "running": False, "host": ""}
