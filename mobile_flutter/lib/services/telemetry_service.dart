@@ -1,3 +1,4 @@
+import 'node_failover.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -815,4 +816,8 @@ isConnected = false;
 await WakelockPlus.disable();
 notifyListeners();
 }
+
+  Future<String> resolveActiveHost([String? preferred]) async {
+    return NodeFailover.pickLiveHost(preferred: preferred);
+  }
 }

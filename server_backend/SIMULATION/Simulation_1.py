@@ -99,6 +99,13 @@ def _load_sim_cfg():
     return d
 
 def setup_opti_regatta():
+    import sqlite3, glob
+    for _db in glob.glob("*.db"):
+        _c = sqlite3.connect(_db)
+        _row = _c.execute("SELECT id FROM regattas ORDER BY id DESC LIMIT 1").fetchone()
+        _c.close()
+        if _row:
+            return _row[0], []
     vcd.init_coaches_tables()
     conn = get_db()
     for t in ("race_protocols", "races", "entries", "regatta_classes", "regattas", "live_telemetry", "live_trail_history"):
