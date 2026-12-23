@@ -34,7 +34,7 @@ class HomeSetupScreen extends StatefulWidget {
 
 class _HomeSetupScreenState extends State<HomeSetupScreen> {
   final _service = TelemetryService();
-  final _hostCtrl = TextEditingController(), _portCtrl = TextEditingController(), _sailCtrl = TextEditingController(), _helmCtrl = TextEditingController();
+  final _hostCtrl = TextEditingController(), _portCtrl = TextEditingController(), _sailCtrl = TextEditingController(), _helmCtrl = TextEditingController(), _pinCtrl = TextEditingController();
   String _group = 'racer', _judgeRole = 'chief_judge', _boatClass = 'Оптимист';
   bool _loading = true;
   static const _classes = ['Оптимист', 'Кадет', 'Луч', '420', 'ILCA 4', 'ILCA 6', 'ILCA 7', '29er', 'Финн', '470', 'Микро', 'SB20', 'MX700', 'Open 800'];
@@ -45,13 +45,15 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
   Future<void> _init() async {
     await _service.loadProfile();
     _hostCtrl.text = _service.serverHost; _portCtrl.text = _service.serverPort;
-    _sailCtrl.text = _service.sailNumber; _helmCtrl.text = _service.helmName;
+    _sailCtrl.text = _service.sailNumber; _helmCtrl.text = _service.helmName; _pinCtrl.text = _service.activePin;
     if (_classes.contains(_service.boatClass)) _boatClass = _service.boatClass;
     if (mounted) setState(() => _loading = false);
   }
   Future<void> _openWorkspace({required bool raceLock}) async {
     final role = _group == 'judge' ? _judgeRole : _group;
     _service.role = role;
+    _service.activePin = _pinCtrl.text.trim();
+    await _service.ensureDeviceBinding();
     await _service.saveProfile(host: _hostCtrl.text.trim(), port: _portCtrl.text.trim(), helm: _helmCtrl.text.trim(), vfps: '', school: '', coach: '', sail: _sailCtrl.text.trim().toUpperCase(), bClass: _boatClass, mount: 'VERTICAL');
     await _service.startSession(lockForRace: raceLock && role == 'racer');
     if (!mounted) return;
@@ -80,6 +82,7 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
           if (_group == 'racer') Row(children: [Expanded(child: TextField(controller: _sailCtrl, decoration: const InputDecoration(labelText: 'Парус', isDense: true))), const SizedBox(width: 8), Expanded(child: DropdownButtonFormField<String>(value: _boatClass, isExpanded: true, isDense: true, decoration: const InputDecoration(labelText: 'Класс'), items: _classes.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(), onChanged: (v) => setState(() => _boatClass = v ?? 'Оптимист')))]),
           const SizedBox(height: 10),
           TextField(controller: _helmCtrl, decoration: const InputDecoration(labelText: 'ФИО / Команда', isDense: true)),
+          if (_group == 'racer') ...[const SizedBox(height: 8), TextField(controller: _pinCtrl, keyboardType: TextInputType.number, maxLength: 4, decoration: const InputDecoration(labelText: 'PIN гонщиков (последние 4 цифры для участия)', counterText: '', isDense: true))],
           const SizedBox(height: 12),
           if (_group == 'racer') Row(children: [
             Expanded(child: ElevatedButton(onPressed: () { _service.sessionMode = 'ONLINE'; _openWorkspace(raceLock: false); }, child: const Text('На связи', style: TextStyle(fontSize: 12)))),

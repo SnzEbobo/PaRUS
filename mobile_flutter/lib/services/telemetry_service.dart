@@ -465,7 +465,7 @@ _trackFile = File('${dir.path}/parus${boatId}_${DateTime.now().millisecondsSince
 var perm = await Geolocator.checkPermission();
 if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
 _gpsSub = Geolocator.getPositionStream(
-locationSettings: LocationSettings(accuracy: sessionMode == 'ONLINE' ? LocationAccuracy.balanced : LocationAccuracy.bestForNavigation, distanceFilter: sessionMode == 'ONLINE' ? 5 : 0),
+locationSettings: LocationSettings(accuracy: sessionMode == 'ONLINE' ? LocationAccuracy.medium : LocationAccuracy.bestForNavigation, distanceFilter: sessionMode == 'ONLINE' ? 5 : 0),
 ).listen((pos) {
 lat = pos.latitude;
 lon = pos.longitude;
@@ -727,6 +727,7 @@ final pt = {
 'stage': regattaLocked ? 'LEG1_BEAT' : 'PRESTART',
 'sail_mode': 'TRIMMED',
 'session_mode': sessionMode,
+'racer_pin': activePin,
 'tacks': tackCount,
 'gybes': gybeCount,
 };

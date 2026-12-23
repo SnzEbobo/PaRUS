@@ -70,7 +70,7 @@ async def probe_11th_boat():
         async with websockets.connect(f"ws://127.0.0.1:8000/ws/racer/{cid}", ping_interval=None) as ws:
             await ws.send(json.dumps(pkt, ensure_ascii=False))
             await asyncio.sleep(0.5)
-        st = json.loads(urllib.request.urlopen("http://127.0.0", timeout=4).read().decode("utf-8"))
+        st = json.loads(urllib.request.urlopen("http://127.0.0.1:8000" + "/api/race/state", timeout=4).read().decode("utf-8"))
         boats = st.get("boats") or {}
         log(f"WS_11TH_BOAT: present={cid in boats} total_boats={len(boats)}")
     except Exception as e:

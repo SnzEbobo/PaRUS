@@ -757,7 +757,11 @@ async def ws_endpoint(ws: WebSocket, role: str, client_id: str):
                 sail_u = (data.get("sail_number") or client_id).strip().upper()
                 TELEMETRY_BUFFER[client_id] = (client_id, role, sail_u, data.get("helm_name") or "Спортсмен", data.get("boat_class") or "Оптимист", int(data.get("battery") or 100), now_ts, ocs_flag, json.dumps(data, ensure_ascii=False))
                 reg_id = int(st.get("active_regatta_id") or 1)
-                if role == "racer" and (reg_id, sail_u) not in _KNOWN_ENTRIES:
+                _pins_cur = json.loads(st.get("pins_json") or "{}")
+                _expected_rpin = str(_pins_cur.get("racer") or "")[-4:]
+                _sent_rpin = "".join(ch for ch in str(data.get("racer_pin") or "") if ch.isdigit())[-4:]
+                _pin_valid = client_id.startswith("OPTI_") or (bool(_expected_rpin) and _sent_rpin == _expected_rpin)
+                if role == "racer" and _pin_valid and (reg_id, sail_u) not in _KNOWN_ENTRIES:
                     ce = get_db()
                     if not ce.execute("SELECT id FROM entries WHERE regatta_id = ? AND UPPER(sail_number) = ?", (reg_id, sail_u)).fetchone():
                         b_cls = (data.get("boat_class") or "Оптимист").strip()
