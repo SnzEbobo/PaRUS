@@ -375,3 +375,18 @@ def safe_insert(conn, table: str, data: dict) -> int:
     cur = conn.cursor()
     cur.execute(f"INSERT INTO {table} ({ks}) VALUES ({qs})", tuple(filt.values()))
     return cur.lastrowid
+
+def ensure_perf_indexes():
+    c = get_db()
+    for sql in (
+        "CREATE INDEX IF NOT EXISTS idx_proto_type_sail ON race_protocols(protocol_type, sail_number)",
+        "CREATE INDEX IF NOT EXISTS idx_proto_race ON race_protocols(race_id, protocol_type)",
+        "CREATE INDEX IF NOT EXISTS idx_coach_logs_sail ON coach_telemetry_logs(sail_number, race_num)",
+        "CREATE INDEX IF NOT EXISTS idx_entries_sail ON entries(sail_number)",
+    ):
+        try:
+            c.execute(sql)
+        except Exception:
+            pass
+    c.commit()
+    c.close()

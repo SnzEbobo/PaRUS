@@ -1,3 +1,5 @@
+from database import ensure_perf_indexes
+ensure_perf_indexes()
 import sailing_math_engine as sm
 _CACHED_POLAR = sm.build_polar_from_logs(())
 from fastapi.middleware.gzip import GZipMiddleware
