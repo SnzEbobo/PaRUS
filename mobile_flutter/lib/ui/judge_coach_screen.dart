@@ -265,7 +265,7 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
       heel: s.heelDeg, pitch: s.pitchDeg, rudder: s.rudderDeg, loadKg: s.sheetLoadKg,
     ),
     StartLineRadarWidget(
-      dtl: s.distToStartLineM, ttb: s.burnTimeSec, cog: s.cogDeg, sog: s.sogKnots, onPingPin: () => s.pingMark('start_pin'), onSyncTimer: s.syncStartTimerToNearestMinute, onPingBoat: () => s.pingMark('rc_boat'), onPingPin: () => s.pingMark('start_pin'), onSyncTimer: s.syncStartTimerToNearestMinute, onPingBoat: () => s.pingMark('rc_boat'),
+      dtl: s.distToStartLineM, ttb: s.burnTimeSec, cog: s.cogDeg, sog: s.sogKnots, onPingPin: () => s.pingMark('start_pin'), onSyncTimer: s.syncStartTimerToNearestMinute, onPingBoat: () => s.pingMark('rc_boat'),
       secToStart: s.startTimestamp > 0 ? ((s.startTimestamp + s.timerSyncOffsetSec) - DateTime.now().millisecondsSinceEpoch / 1000).round().clamp(0, 3600) : 0,
     ), const SizedBox(height: 10), ..._buildCoachWaterPanel(s)],
               ],
