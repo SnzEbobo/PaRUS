@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 class NodeFailover {
-  static const String primaryHost = "334f9794e2b48d.app.lhr.life"\tdevice$" | Select-Object -First 1).Line.Split("`t")[0]";
+  static const String primaryHost = "rated-external-airlines-persistent.trycloudflare.com"\tdevice$" | Select-Object -First 1).Line.Split("`t")[0]";
   static const String backupHost = "10.99.11.136:8000";
 
   static Uri endpoint(String host, String path) {
