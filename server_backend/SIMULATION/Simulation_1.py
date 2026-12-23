@@ -59,6 +59,8 @@ def read_live_course():
     _wc = json.load(open(_wp, encoding="utf-8")) if os.path.exists(_wp) else {}
     _wd = float(_wc["wind_dir_deg"]) if "wind_dir_deg" in _wc else float(rs["wind_dir_deg"] or 0.0)
     _ws = float(_wc["wind_speed_kts"]) if "wind_speed_kts" in _wc else float(rs["wind_speed_kts"] or 12.0)
+    cur["_gust_pct"] = float(_wc.get("gust_pct", 15.0))
+    cur["_shift_deg"] = float(_wc.get("shift_deg", 6.5))
     return cur, _wd, _ws
 
 _BRAIN_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fleet_brain.json")
@@ -123,6 +125,12 @@ def setup_opti_regatta():
         for _fl in fleet:
             if _fl["sail"] in _wmap:
                 _fl["weight_kg"] = _wmap[_fl["sail"]]
+    if os.path.exists(_BRAIN_FILE):
+        _old_b = json.load(open(_BRAIN_FILE, encoding="utf-8"))
+        for _fl in fleet:
+            if _fl["cid"] in _old_b and isinstance(_old_b[_fl["cid"]], dict):
+                _fl["advice"] = _old_b[_fl["cid"]]
+                _fl["frac"] = float(_old_b[_fl["cid"]].get("start_frac", 0.5))
     return rid, fleet
 
 
@@ -135,7 +143,7 @@ async def run_simulation():
         for r_num in range(1, max(1, min(15, int(_load_sim_cfg()['races_count']))) + 1):
             conn = get_db()
             race_id = safe_insert(conn, "races", {"sync_uuid": new_uuid(), "updated_at_ms": now_ms(), "regatta_id": rid, "name": f"Гонка #{r_num}", "race_order": r_num, "included": 1, "prep_flag": _load_sim_cfg()["prep_flag"]})
-            conn.execute("UPDATE regatta_state SET race_number=?, prep_flag='P', prep_duration_sec=20 WHERE id=1", (r_num,))
+            conn.execute("UPDATE regatta_state SET race_number=?, prep_flag=?, prep_duration_sec=20 WHERE id=1", (r_num, _load_sim_cfg()["prep_flag"]))
             conn.commit(); conn.close()
             _post("/api/race/command", {"action": "START_TIMER", "value": {"seconds": 20, "prep_flag": _load_sim_cfg()["prep_flag"]}})
             m, wd, ws = read_live_course()
@@ -145,8 +153,8 @@ async def run_simulation():
             while elapsed < 420.0 and not ((first_fin_t is not None and elapsed - first_fin_t >= 60.0) or (all_fin_t is not None and elapsed - all_fin_t >= 10.0)):
                 elapsed += dt
                 if int(elapsed * 2) % 2 == 0: m, wd_base, ws_base = read_live_course()
-                gust_d = ws_base * (float((json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'wind_config.json'), encoding='utf-8')) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'wind_config.json')) else {}).get('gust_pct', 15.0)) / 100.0) * (0.65 * math.sin(elapsed * 0.27) + 0.35 * math.cos(elapsed * 0.71))
-                shift_d = float((json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'wind_config.json'), encoding='utf-8')) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'wind_config.json')) else {}).get('shift_deg', 6.5)) * math.sin(elapsed * 0.14 + 0.8) + 2.0 * math.cos(elapsed * 0.43)
+                gust_d = ws_base * (float(m.get('_gust_pct', 15.0)) / 100.0) * (0.65 * math.sin(elapsed * 0.27) + 0.35 * math.cos(elapsed * 0.71))
+                shift_d = float(m.get('_shift_deg', 6.5)) * math.sin(elapsed * 0.14 + 0.8) + 2.0 * math.cos(elapsed * 0.43)
                 ws = round(max(2.0, min(26.0, ws_base + gust_d)), 2); wd = (wd_base + shift_d) % 360.0
                 for b in boats:
                     prev = (b["lat"], b["lon"]); b["tcd"] = max(0.0, b["tcd"] - dt)

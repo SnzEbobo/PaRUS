@@ -53,7 +53,7 @@ function buildCompareSvg(list) {
                     <b style="color:#38bdf8;font-size:12px;">📚 База знаний (Documents · Спецификации · SailingRaces)</b>
                     <input id="tr-kb-q" class="dark-input" placeholder="Поиск по названию или теме..." style="font-size:11px;min-width:190px;">
                     <select id="tr-kb-cat" class="dark-input" style="font-size:11px;"><option value="all">Все разделы</option><option value="docs_pdf">Documents (PDF/DOC/XLSX)</option><option value="specs">Спецификации и ESP32</option><option value="sailing_races">Бланки SailingRaces</option></select>
-                    <button class="btn btn-dark btn-xs" id="tr-kb-find">Найти</button><button class="btn btn-blue btn-xs" id="tr-rb-btn">Справочники rules_base (43 JSON)</button>
+                    <button class="btn btn-dark btn-xs" id="tr-kb-find">Найти</button><button class="btn btn-blue btn-xs" id="tr-rb-btn">Справочники rules_base (JSON)</button>
                 </div>
                 <div id="tr-kb-list" style="max-height:170px;overflow-y:auto;font-size:11px;"></div>
             </div></div>`;

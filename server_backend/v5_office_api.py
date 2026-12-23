@@ -388,8 +388,12 @@ async def v5_sec_patch_regatta(regatta_id: int, payload: dict):
     return {"status": "ok"}
 @router.post("/secretary/entries/{regatta_id}")
 async def v5_sec_add_entry(regatta_id: int, payload: dict):
+    import v5_compliance as vc
+    mchk = vc.check_mandate_fields(payload)
+    st_v = "APPROVED" if mchk["approved_allowed"] else "PENDING"
+    note_v = "; ".join(mchk["missing"] + ([mchk["age_check"]["note"]] if mchk["age_check"]["code"] == "UNDER_12_SELECTION" else []))
     conn = get_db()
-    conn.execute("INSERT INTO entries (sync_uuid, updated_at_ms, regatta_id, class_id, sail_number, helm_name, birth_date, helm_gender, rank_title, vfps_id, coach_name, club_name, region_rf, city, fleet, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'APPROVED')", (new_uuid(), now_ms(), regatta_id, int(payload.get("class_id") or 1), str(payload.get("sail_number") or "").strip().upper(), str(payload.get("helm_name") or "").strip(), str(payload.get("birth_date") or "").strip(), str(payload.get("helm_gender") or "М"), str(payload.get("rank_title") or "б/р"), str(payload.get("vfps_id") or ""), str(payload.get("coach_name") or "").strip(), str(payload.get("club_name") or "").strip(), str(payload.get("region_rf") or "").strip(), str(payload.get("region_rf") or "").strip(), str(payload.get("fleet") or "Общий")))
+    conn.execute("INSERT INTO entries (sync_uuid, updated_at_ms, regatta_id, class_id, sail_number, helm_name, birth_date, birth_year, helm_gender, rank_title, vfps_id, coach_name, club_name, region_rf, city, fleet, insurance_info, rusada_ok, mandate_note, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (new_uuid(), now_ms(), regatta_id, int(payload.get("class_id") or 1), str(payload.get("sail_number") or "").strip().upper(), str(payload.get("helm_name") or "").strip(), str(payload.get("birth_date") or "").strip(), str(payload.get("birth_year") or payload.get("birth_date") or "").strip(), str(payload.get("helm_gender") or "М"), str(payload.get("rank_title") or "б/р"), str(payload.get("vfps_id") or ""), str(payload.get("coach_name") or "").strip(), str(payload.get("club_name") or "").strip(), str(payload.get("region_rf") or "").strip(), str(payload.get("region_rf") or "").strip(), str(payload.get("fleet") or "Общий"), str(payload.get("insurance_info") or ""), str(payload.get("rusada_ok") or ""), note_v, st_v))
     conn.commit(); conn.close()
     return {"status": "ok"}
 @router.patch("/secretary/races/{race_id}/medal")

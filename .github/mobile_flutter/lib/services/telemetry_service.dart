@@ -179,6 +179,11 @@ class TelemetryService extends ChangeNotifier {
     vfpsId = p.getString('vfpsId') ?? '';
     clubSchool = p.getString('clubSchool') ?? '';
     coachName = p.getString('coachName') ?? '';
+birthYear = p.getString('birthYear') ?? birthYear;
+rankTitle = p.getString('rankTitle') ?? rankTitle;
+regionRf = p.getString('regionRf') ?? regionRf;
+insuranceInfo = p.getString('insuranceInfo') ?? insuranceInfo;
+rusadaOk = p.getString('rusadaOk') ?? rusadaOk;
     sailNumber = p.getString('sailNumber') ?? sailNumber;
     boatClass = p.getString('boatClass') ?? boatClass;
     if (!boatClasses.containsKey(boatClass)) boatClass = 'Оптимист';
@@ -217,6 +222,11 @@ class TelemetryService extends ChangeNotifier {
     await p.setString('vfpsId', vfpsId);
     await p.setString('clubSchool', clubSchool);
     await p.setString('coachName', coachName);
+await p.setString('birthYear', birthYear);
+await p.setString('rankTitle', rankTitle);
+await p.setString('regionRf', regionRf);
+await p.setString('insuranceInfo', insuranceInfo);
+await p.setString('rusadaOk', rusadaOk);
     await p.setString('sailNumber', sailNumber);
     await p.setString('boatClass', boatClass);
     await p.setString('mountMode', mountMode);
@@ -536,6 +546,9 @@ liveWindSpeedKts = (r['wind_speed_kts'] as num?)?.toDouble() ?? liveWindSpeedKts
 marks = Map<String, dynamic>.from(r['marks'] ?? {});
 boundary = List.from(r['boundary'] ?? []);
 allBoats = Map<String, dynamic>.from(msg['boats'] ?? {});
+final meT = (allBoats[boatId]?['telemetry'] as Map?) ?? {};
+liveLeewayDeg = (meT['leeway_deg'] as num?)?.toDouble() ?? liveLeewayDeg;
+liveVppTargetKts = (meT['vpp_target_kts'] as num?)?.toDouble() ?? liveVppTargetKts;
 if (r['is_running'] == false && regattaLocked) {
 regattaLocked = false;
 stopSession();
