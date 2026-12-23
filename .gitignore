@@ -10,3 +10,4 @@ __pycache__/
 mobile_flutter/.dart_tool/
 mobile_flutter/build/
 mobile_flutter/android/
+server_backend/regatta_archives/

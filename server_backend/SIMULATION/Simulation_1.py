@@ -145,8 +145,8 @@ async def run_simulation():
             while elapsed < 420.0 and not ((first_fin_t is not None and elapsed - first_fin_t >= 60.0) or (all_fin_t is not None and elapsed - all_fin_t >= 10.0)):
                 elapsed += dt
                 if int(elapsed * 2) % 2 == 0: m, wd_base, ws_base = read_live_course()
-                gust_d = ws_base * 0.15 * (0.65 * math.sin(elapsed * 0.27) + 0.35 * math.cos(elapsed * 0.71))
-                shift_d = 6.5 * math.sin(elapsed * 0.14 + 0.8) + 2.0 * math.cos(elapsed * 0.43)
+                gust_d = ws_base * (float((json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'wind_config.json'), encoding='utf-8')) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'wind_config.json')) else {}).get('gust_pct', 15.0)) / 100.0) * (0.65 * math.sin(elapsed * 0.27) + 0.35 * math.cos(elapsed * 0.71))
+                shift_d = float((json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'wind_config.json'), encoding='utf-8')) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'wind_config.json')) else {}).get('shift_deg', 6.5)) * math.sin(elapsed * 0.14 + 0.8) + 2.0 * math.cos(elapsed * 0.43)
                 ws = round(max(2.0, min(26.0, ws_base + gust_d)), 2); wd = (wd_base + shift_d) % 360.0
                 for b in boats:
                     prev = (b["lat"], b["lon"]); b["tcd"] = max(0.0, b["tcd"] - dt)
