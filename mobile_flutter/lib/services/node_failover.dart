@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 class NodeFailover {
-  static const String primaryHost = "rated-external-airlines-persistent.trycloudflare.com"\tdevice$" | Select-Object -First 1).Line.Split("`t")[0]";
+  static const String primaryHost = "https://trycloudflare.com";
   static const String backupHost = "10.99.11.136:8000";
 
   static Uri endpoint(String host, String path) {
@@ -21,9 +21,7 @@ class NodeFailover {
           if (res.statusCode == 200) return h;
         } catch (_) {}
       }
-    } finally {
-      client.close(force: true);
-    }
+    } finally { client.close(force: true); }
     return primaryHost;
   }
 }
