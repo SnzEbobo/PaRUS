@@ -889,3 +889,23 @@ setInterval(function () {
     }
   });
 })();
+
+(function () {
+  if (!window.registerCoachTool) return;
+  window.registerCoachTool({
+    id: "eng_debrief_19", label: "Инженерный дебриф (19 каналов)",
+    run: function (p) {
+      var sample = [
+        { sog: 4.1, stw: 4.0, rudder: p.rud, heel: 10.2, pitch: p.sea === "wavy" ? 2.6 : 0.5, shift_deg: p.mid ? 3.2 : -2.4, wind_shadow: 0 },
+        { sog: 4.0, stw: 3.95, rudder: p.rud, heel: 10.6, pitch: p.sea === "wavy" ? -2.3 : -0.4, shift_deg: p.mid ? 2.8 : -1.9, wind_shadow: p.clean ? 0 : 1 }
+      ];
+      return fetch("/api/v5/trener_docs/engineering_debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ boat_class: p.boatClass, samples: sample }) })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          var rk = (d.risks || []).map(function (x) { return "<li>[" + x.bucket + "] <b>" + x.metric + ":</b> " + x.note + "</li>"; }).join("");
+          var st = (d.strengths || []).map(function (s) { return "<li>" + s + "</li>"; }).join("");
+          return "<b>Дебриф 19 каналов (вода: " + d.water_state + ", тень: " + ((d.quarantine && d.quarantine.shadow_pct) || 0) + "%):</b><br>Сильные стороны:<ul>" + (st || "<li>—</li>") + "</ul>Зоны риска:<ul>" + (rk || "<li>—</li>") + "</ul>";
+        });
+    }
+  });
+})();

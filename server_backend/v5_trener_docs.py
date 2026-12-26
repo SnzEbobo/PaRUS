@@ -644,3 +644,9 @@ async def api_full_race_pack(payload: dict):
     enriched = [enrich_sample(pt, wind_cfg, b_cls, sea) for pt in raw_pts]
     plan = build_athlete_training_plan(enriched)
     return {"ok": True, "schema_version": "full_pack_v1", "coach": payload.get("coach") or "Ebobo", "source_mode": payload.get("source_mode") or "SIMULATION_SERVER", "wind_config": wind_cfg, "enriched_count": len(enriched), "sample_preview": enriched[:3], "training_plan": plan}
+
+@router.post("/engineering_debrief")
+async def api_engineering_debrief(payload: dict):
+    from race_full_pack_analyzer import run_engineering_debrief
+    pts = payload.get("samples") or []
+    return run_engineering_debrief(pts, str(payload.get("boat_class") or "Оптимист"))

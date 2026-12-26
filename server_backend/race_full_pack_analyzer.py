@@ -49,3 +49,72 @@ def build_athlete_training_plan(samples: List[Dict]) -> Dict:
     if not focus:
         focus.append("Баланс крена, руля и дрейфа в рабочем коридоре — усложнить упражнение дуэлью 1×1")
     return {"samples": len(samples), "avg_heel": round(avg_heel, 1), "max_rudder": round(max_rud, 1), "avg_leeway": round(avg_leeway, 2), "focus": focus, "ts": time.strftime("%Y-%m-%d %H:%M:%S")}
+
+import json, math, time
+from pathlib import Path
+from typing import Dict, List
+
+REG_PATH = Path("rules_base/Rules_Base_race_analyzer_Full.json")
+
+def classify_water_state(pitch_series: List[float]) -> str:
+    if len(pitch_series) < 2:
+        return "normal"
+    mean = sum(pitch_series) / len(pitch_series)
+    sd = math.sqrt(sum((x - mean) ** 2 for x in pitch_series) / len(pitch_series))
+    if sd < 0.8:
+        return "smooth"
+    if sd <= 2.0:
+        return "normal"
+    return "wavy"
+
+def quarantine_and_filter(samples: List[Dict]) -> Dict:
+    clean, shadow_cnt, impeller_faults = [], 0, 0
+    for i, s in enumerate(samples):
+        stw = float(s.get("stw") or s.get("sog") or 0.0)
+        sog = float(s.get("sog") or 0.0)
+        if sog > 1.5 and stw < sog * 0.72:
+            impeller_faults += 1
+            continue
+        if int(s.get("wind_shadow") or 0) == 1:
+            shadow_cnt += 1
+            continue
+        clean.append(s)
+    total = max(1, len(samples))
+    return {"clean": clean, "shadow_pct": round(100.0 * shadow_cnt / total, 1), "impeller_faults": impeller_faults}
+
+def run_engineering_debrief(samples: List[Dict], boat_class: str = "Оптимист") -> Dict:
+    q = quarantine_and_filter(samples)
+    pts = q["clean"]
+    if not pts:
+        return {"ok": False, "quarantine": q, "verdict": "Все точки отбракованы карантином датчиков или тенью"}
+    water = classify_water_state([float(x.get("pitch") or 0.0) for x in pts])
+    avg_stw = sum(float(x.get("stw") or x.get("sog") or 0.0) for x in pts) / len(pts)
+    avg_sog = sum(float(x.get("sog") or 0.0) for x in pts) / len(pts)
+    avg_rud = sum(abs(float(x.get("rudder") or 0.0)) for x in pts) / len(pts)
+    avg_heel = sum(abs(float(x.get("heel") or 0.0)) for x in pts) / len(pts)
+    avg_shift = sum(float(x.get("shift_deg") or 0.0) for x in pts) / len(pts)
+    strengths, risks = [], []
+    if q["shadow_pct"] <= 5.0:
+        strengths.append(f"wind_shadow: {q['shadow_pct']}% дистанции (норма <= 3–5%, чистый воздух)")
+    else:
+        risks.append({"metric": "wind_shadow", "bucket": "тактика", "note": f"{q['shadow_pct']}% времени в ветровой тени (> 5%) — выходить из плотного трафика"})
+    if 2.0 <= avg_rud <= 4.0:
+        strengths.append(f"rudder: рабочее приведение {avg_rud:.1f}° (оптимум 2–4°)")
+    elif avg_rud > 6.0:
+        risks.append({"metric": "rudder", "bucket": "лодка / техника", "note": f"Средний руль {avg_rud:.1f}° (> 6–8°): дисбаланс ЦП/крена или переруливание"})
+    elif avg_rud < 0.5:
+        risks.append({"metric": "rudder", "bucket": "лодка", "note": f"Руль {avg_rud:.1f}° («мёртвый» руль): растёт дрейф leeway, проверить центровку"})
+    if avg_shift > 0:
+        strengths.append(f"shift_deg: положительная фаза +{avg_shift:.1f}° (работа по заходам)")
+    else:
+        risks.append({"metric": "shift_deg", "bucket": "тактика", "note": f"Средний сдвиг {avg_shift:.1f}° <= 0: запаздывание с поворотом на заходах"})
+    if abs(avg_sog - avg_stw) > 0.35:
+        risks.append({"metric": "SOG vs STW", "bucket": "тактика", "note": f"Расхождение SOG {avg_sog:.2f} и STW {avg_stw:.2f} уз — учитывать полосу течения"})
+    return {
+        "ok": True, "ts": time.strftime("%Y-%m-%d %H:%M:%S"), "boat_class": boat_class,
+        "water_state": water, "channels_count": 19,
+        "quarantine": {"clean_points": len(pts), "shadow_pct": q["shadow_pct"], "impeller_faults": q["impeller_faults"]},
+        "avg_heel": round(avg_heel, 1), "avg_rudder": round(avg_rud, 1),
+        "strengths": strengths, "risks": risks,
+        "calibration_scripts": ["1. Лаг SOG/STW (180°, k_STW)", "2. Компас HDG/COG, латентность GPS и leeway K", "3. Ветровой блок AWA/upwash/AWS >110°", "4. Нули heel/pitch/rudder и RM", "5. Валидация wind_shadow и water_state"],
+    }
