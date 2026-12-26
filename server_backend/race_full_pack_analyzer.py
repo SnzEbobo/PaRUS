@@ -2,12 +2,12 @@ import math, time
 from typing import Dict, List
 
 def enrich_sample(sample: Dict, wind_cfg: Dict, boat_class: str = "Оптимист", sea_state: str = "normal") -> Dict:
-    sog = float(sample.get("sog") or 0.0)
+    sog = float(sample.get("sog") if sample.get("sog") is not None else (sample.get("avg_sog") or 0.0))
     stw = float(sample.get("stw") or sog)
     hdg = float(sample.get("hdg") or 0.0)
     cog = float(sample.get("cog") or hdg)
-    heel = float(sample.get("heel") or 0.0)
-    rudder = float(sample.get("rudder") or 0.0)
+    heel = float(sample.get("heel") if sample.get("heel") is not None else (sample.get("avg_heel") or 0.0))
+    rudder = float(sample.get("rudder") if sample.get("rudder") is not None else (sample.get("avg_rudder") or 0.0))
     twd = float(sample.get("twd") or wind_cfg.get("wind_dir_deg") or 0.0)
     tws = float(sample.get("tws") or wind_cfg.get("wind_speed_kts") or 12.0)
     twa = float(sample.get("twa") or ((hdg - twd + 540.0) % 360.0 - 180.0))
@@ -16,7 +16,7 @@ def enrich_sample(sample: Dict, wind_cfg: Dict, boat_class: str = "Оптими�
     awa = round(math.degrees(math.atan2(tws * math.sin(rad), stw + tws * math.cos(rad))), 1)
     if twa < 0:
         awa = -awa
-    vmg = round(sog * math.cos(rad), 2)
+    vmg = round(float(sample["avg_vmg"]) if sample.get("avg_vmg") is not None else (sog * math.cos(rad)), 2)
     leeway = round(float(sample.get("leeway") or (max(0.0, abs(heel) * 0.22) if abs(twa) < 70 else 0.0)), 2)
     pitch = round(float(sample.get("pitch") or (1.8 if sea_state == "wavy" else 0.6)), 2)
     rm_nm = round(max(1.0, (18.0 + 38.0) * 9.81 * 0.42 * math.sin(math.radians(max(1.0, abs(heel))))), 1)
@@ -25,7 +25,7 @@ def enrich_sample(sample: Dict, wind_cfg: Dict, boat_class: str = "Оптими�
         "twd": round(twd, 1), "tws": round(tws, 2), "twa": round(twa, 1), "awa": awa, "aws": aws,
         "gust_pct": float(wind_cfg.get("gust_pct") or 0.0), "shift_deg": float(wind_cfg.get("shift_deg") or 0.0),
         "heel": round(heel, 1), "pitch": pitch, "leeway": leeway, "rudder": round(rudder, 1),
-        "rm_nm": rm_nm, "hr_bpm": int(sample.get("hr_bpm") or 0), "sea_state": sea_state, "boat_class": boat_class,
+        "rm_nm": rm_nm, "hr_bpm": int(sample.get("hr_bpm") or sample.get("avg_hr") or 0), "sea_state": sea_state, "boat_class": boat_class,
     }
 
 def build_athlete_training_plan(samples: List[Dict]) -> Dict:

@@ -672,14 +672,28 @@ async def api_engineering_debrief_from_db(
         params.append(sail_number.strip().upper())
     win_map = {"week": 7 * 86400, "month": 30 * 86400, "year": 365 * 86400}
     if period in win_map and ts_col:
-        conds.append(f"CAST({ts_col} AS REAL) >= ?")
-        params.append(_t.time() - win_map[period])
+        cutoff = _t.strftime("%Y-%m-%d %H:%M:%S", _t.localtime(_t.time() - win_map[period]))
+        conds.append(f"{ts_col} >= ?")
+        params.append(cutoff)
     if conds:
         sql += " WHERE " + " AND ".join(conds)
     sql += " ORDER BY id DESC LIMIT " + ("250" if period == "last_regatta" else "1500")
     raw_rows = [dict(r) for r in conn.execute(sql, tuple(params)).fetchall()]
     conn.close()
-    enriched = [enrich_sample(r, wind_cfg, boat_class, "normal") for r in reversed(raw_rows)]
+    expanded = []
+    for r in reversed(raw_rows):
+        try:
+            arr = json.loads(r.get("compact_track_json") or "[]")
+        except Exception:
+            arr = []
+        if isinstance(arr, list) and arr:
+            for h_val in arr:
+                item = dict(r)
+                item["heel"] = h_val
+                expanded.append(enrich_sample(item, wind_cfg, boat_class, "normal"))
+        else:
+            expanded.append(enrich_sample(r, wind_cfg, boat_class, "normal"))
+    enriched = expanded
     res = run_engineering_debrief(enriched, boat_class)
     res["sail_number"] = sail_number
     res["period"] = period
