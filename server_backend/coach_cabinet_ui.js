@@ -848,3 +848,44 @@ setInterval(function () {
   }
   setInterval(mountRcPresets, 500);
 })();
+
+(function () {
+  if (!window.registerCoachTool) return;
+  window.registerCoachTool({
+    id: "ws_cases", label: "Прецеденты WS (случаи)",
+    run: function () {
+      return fetch("/api/v5/trener_docs/ws_casebook_search?rule=18&limit=4").then(function (r) { return r.json(); }).then(function (d) {
+        var rows = (d.matches || []).map(function (m) { return "<li><b>Случай " + m.case + "</b> (пр. " + (m.rules || []).join(", ") + "): " + m.summary + "</li>"; }).join("");
+        return "<b>Книга случаев WS (активных: " + (d.active_cases_total || 0) + ", выборка по пр. 18):</b><ul>" + rows + "</ul>";
+      });
+    }
+  });
+})();
+
+(function () {
+  if (!window.registerCoachTool) return;
+  window.registerCoachTool({
+    id: "elvstrom_tech", label: "Техника (Эльвстрем)",
+    run: function (p) {
+      var topic = p.tws >= 14 ? "gybing_squalls" : (p.rud > 11 ? "tacking" : "upwind_trim");
+      return fetch("/api/v5/trener_docs/elvstrom_search?topic=" + encodeURIComponent(topic) + "&limit=3").then(function (r) { return r.json(); }).then(function (d) {
+        var rows = (d.excerpts || []).map(function (e) { return "<li><b>Стр. " + e.page + ":</b> " + e.snippet + "</li>"; }).join("");
+        return "<b>Эльвстрем — " + d.topic + " (совпадений стр.: " + (d.pages_matched || 0) + "):</b><ul>" + rows + "</ul>";
+      });
+    }
+  });
+})();
+
+(function () {
+  if (!window.registerCoachTool) return;
+  window.registerCoachTool({
+    id: "marchaj_theory", label: "Аэро/гидро (Мархай)",
+    run: function (p) {
+      var topic = p.sea === "wavy" ? "hull_hydro" : (p.tws >= 14 ? "stability_balance" : "sail_aero");
+      return fetch("/api/v5/trener_docs/marchaj_search?topic=" + encodeURIComponent(topic) + "&limit=3").then(function (r) { return r.json(); }).then(function (d) {
+        var rows = (d.excerpts || []).map(function (e) { return "<li><b>Стр. " + e.page + ":</b> " + e.snippet + "</li>"; }).join("");
+        return "<b>Мархай — " + d.topic + " (совпадений стр.: " + (d.pages_matched || 0) + "):</b><ul>" + rows + "</ul>";
+      });
+    }
+  });
+})();

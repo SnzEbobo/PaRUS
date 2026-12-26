@@ -597,3 +597,39 @@ async def api_rc_rig_card(arm_main_a: float = 100.0, arm_jib_b: float = 100.0, f
     else:
         verdict = "Оптимум по Дрейеру: SWF равен или чуть меньше SWG (закрыто 1°/4°, открыто 85°)"
     return {"ok": True, "sheet_balance": verdict, "slot_and_sheet_travel": g.get("slot_and_sheet_travel") or {}, "mast_rake": g.get("mast_rake_and_balance") or {}, "wrinkles": g.get("wrinkle_diagnostics") or {}}
+
+@router.get("/ws_casebook_search")
+async def api_ws_casebook_search(rule: str = "", q: str = "", limit: int = 5):
+    data = _cached_json_load("rules_base/ws_casebook_index_v1.json", {})
+    r_clean = rule.strip()
+    q_low = q.strip().lower()
+    hits = []
+    for c in data.get("cases") or []:
+        if r_clean and not any(x == r_clean or x.startswith(r_clean + ".") for x in (c.get("rules") or [])):
+            continue
+        if q_low and q_low not in (c.get("summary") or "").lower():
+            continue
+        hits.append(c)
+        if len(hits) >= max(1, min(20, int(limit))):
+            break
+    return {"ok": True, "active_cases_total": data.get("active_cases_count", 0), "matches": hits}
+
+@router.get("/elvstrom_search")
+async def api_elvstrom_search(topic: str = "tacking", limit: int = 3):
+    data = _cached_json_load("rules_base/elvstrom_technique_index_v1.json", {})
+    t_key = topic.strip().lower()
+    found = next((t for t in (data.get("topics") or []) if t.get("topic") == t_key), None)
+    if not found and (data.get("topics") or []):
+        found = data["topics"][0]
+    ex = (found or {}).get("excerpts") or []
+    return {"ok": True, "total_pages": data.get("total_pages", 0), "topic": (found or {}).get("title", ""), "pages_matched": (found or {}).get("pages_matched", 0), "excerpts": ex[:max(1, min(8, int(limit)))]}
+
+@router.get("/marchaj_search")
+async def api_marchaj_search(topic: str = "sail_aero", limit: int = 3):
+    data = _cached_json_load("rules_base/marchaj_aero_hydro_index_v1.json", {})
+    t_key = topic.strip().lower()
+    found = next((t for t in (data.get("topics") or []) if t.get("topic") == t_key), None)
+    if not found and (data.get("topics") or []):
+        found = data["topics"][0]
+    ex = (found or {}).get("excerpts") or []
+    return {"ok": True, "total_pages": data.get("total_pages", 0), "topic": (found or {}).get("title", ""), "pages_matched": (found or {}).get("pages_matched", 0), "excerpts": ex[:max(1, min(8, int(limit)))]}
