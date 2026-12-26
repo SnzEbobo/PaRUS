@@ -699,3 +699,39 @@ async def api_engineering_debrief_from_db(
     res["period"] = period
     res["db_rows_loaded"] = len(raw_rows)
     return res
+
+@router.post("/apply_debrief_cycle")
+async def api_apply_debrief_cycle(payload: dict):
+    import sqlite3
+    from physics_telemetry_loop import compute_physics_race_fields, apply_debrief_feedback
+    from race_full_pack_analyzer import enrich_sample, run_engineering_debrief
+    sail = str(payload.get("sail_number") or "RUS 101").strip()
+    crew_kg = float(payload.get("crew_mass_kg") or 35.0)
+    wind_cfg = _cached_json_load("SIMULATION/wind_config.json", {"wind_dir_deg": 0.0, "wind_speed_kts": 12.0, "gust_pct": 15.0, "shift_deg": 6.5})
+    conn = sqlite3.connect("parus.db")
+    conn.row_factory = sqlite3.Row
+    row = conn.execute("SELECT * FROM coach_telemetry_logs WHERE UPPER(TRIM(sail_number)) = ? ORDER BY id DESC LIMIT 1", (sail.upper(),)).fetchone()
+    if not row:
+        conn.close()
+        return {"ok": False, "error": f"Нет записей для {sail}"}
+    rd = dict(row)
+    enr = enrich_sample(rd, wind_cfg, str(payload.get("boat_class") or "Оптимист"), str(payload.get("sea_state") or "normal"))
+    deb = run_engineering_debrief([enr], str(payload.get("boat_class") or "Оптимист"))
+    calc = compute_physics_race_fields(
+        sail_number=sail,
+        crew_mass_kg=crew_kg,
+        hull_mass_kg=35.0,
+        sail_area_m2=3.5,
+        tws_kts=float(wind_cfg.get("wind_speed_kts") or 12.0),
+        gust_pct=float(wind_cfg.get("gust_pct") or 15.0),
+        shift_deg=float(wind_cfg.get("shift_deg") or 6.5),
+        avg_sog=float(rd.get("avg_sog") or 4.0),
+        avg_heel=float(rd.get("avg_heel") or 10.0),
+        water_state=str(deb.get("water_state") or "normal"),
+    )
+    sets = ", ".join(f"{k}=?" for k in calc)
+    conn.execute(f"UPDATE coach_telemetry_logs SET {sets} WHERE id=?", tuple(list(calc.values()) + [rd["id"]]))
+    conn.commit()
+    conn.close()
+    skills = apply_debrief_feedback(sail, deb)
+    return {"ok": True, "sail_number": sail, "row_id": rd["id"], "computed_physics": calc, "debrief": deb, "updated_skills": skills}
