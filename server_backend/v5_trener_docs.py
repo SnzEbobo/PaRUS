@@ -379,3 +379,221 @@ async def update_athlete_level(payload: dict):
     bmap[sail] = rec
     _atomic_json_dump(fp, st, indent=2)
     return {"ok": True, "sail_number": sail, "level": rec["level"], "xp": rec["xp"], "skill_bonus": rec["skill_bonus"]}
+
+@router.get("/match_race_notebook_template")
+async def api_match_race_notebook_template():
+    g = _cached_json_load("rules_base/match_racing_guide_v1.json", {})
+    secs = g.get("coach_notebook_sections") or []
+    return {"ok": True, "sections": secs, "extra_section": {"key": "questions", "ru": "Вопросы тренеру и ампайру", "en": "Questions for Coach & Umpire"}}
+
+@router.post("/match_race_penalty_pull/{regatta_id}")
+async def api_match_race_penalty_pull(regatta_id: int, payload: dict):
+    import v5_stage34_ops as s34
+    body = dict(payload or {})
+    body["reason"] = "PENALTY_KILLING"
+    return await s34.api_request_pull_window(regatta_id, body)
+
+@router.get("/protest_skipper_card")
+async def api_protest_skipper_card(boat_class: str = "Оптимист", tws: float = 12.0):
+    from unified_boat_math import CLASS_LOA_M, base_polar_kts
+    guide = _cached_json_load("rules_base/protest_prep_guide_v1.json", {})
+    loa = float(CLASS_LOA_M.get(boat_class.strip().lower(), 2.31))
+    up_kts = float(base_polar_kts(boat_class, tws, 45.0))
+    up_mps = round(up_kts * 0.5144, 2)
+    table = {
+        "boat_class": boat_class,
+        "tws_kts": tws,
+        "loa_m": loa,
+        "speed_mps_by_tws": up_mps,
+        "tack_duration_s": round(2.6 + loa * 0.75, 1),
+        "gybe_duration_s": round(2.1 + loa * 0.65, 1),
+        "tack_upwind_gain_m": round(up_mps * 2.2, 1),
+        "accel_0_to_full_s": round(3.0 + loa * 0.9, 1),
+        "penalty_circle_time_s": round(7.0 + loa * 2.4, 1),
+        "penalty_circle_diameter_m": round(loa * 3.1, 1),
+    }
+    return {"ok": True, "boat_performance_table": table, "answer_discipline": guide.get("answer_discipline_3_steps") or [], "hearing_stages": guide.get("hearing_stages_appendix_m") or [], "overlap_checklist": ["Была ли связанность (overlap)?", "Дистанция между бортами в длинах корпуса (LOA)?", "Сколько секунд оставалось до контакта?"], "rrs_map": guide.get("legacy_to_rrs2025_map") or []}
+
+@router.get("/upwind_trim_card")
+async def api_upwind_trim_card(boat_class: str = "Оптимист", tws: float = 10.0, sea_state: str = "normal"):
+    g = _cached_json_load("rules_base/upwind_trim_guide_v1.json", {})
+    mat = g.get("wind_and_sea_matrix") or {}
+    states = mat.get("sea_states") or {}
+    sea_key = sea_state.strip().lower() if sea_state.strip().lower() in states else "normal"
+    adapt = g.get("class_adaptation_rule") or {}
+    is_single = boat_class.strip().lower() in [x.lower() for x in (adapt.get("single_sail_no_backstay") or [])]
+    controls = dict(g.get("control_hierarchy") or {})
+    if is_single:
+        controls["secondary"] = ["sprit_and_boom_vang"]
+        controls["tertiary"] = ["cunningham", "outhaul"]
+    return {
+        "ok": True,
+        "boat_class": boat_class,
+        "single_sail_mode": is_single,
+        "tws_kts": max(float(mat.get("tws_min_kts") or 6), min(float(mat.get("tws_max_kts") or 16), float(tws))),
+        "sea_state": sea_key,
+        "sea_profile": states.get(sea_key) or {},
+        "puff_response": g.get("puff_response_sequence") or {},
+        "control_hierarchy": controls,
+        "scale_rules": g.get("scale_normalization_rules") or {},
+        "quiz": g.get("quiz_questions") or [],
+        "glossary_pairs": g.get("glossary_pairs") or [],
+    }
+
+@router.get("/downwind_1v1_interpret")
+async def api_downwind_1v1_interpret(
+    coach: str = "Ebobo",
+    boat_class: str = "Оптимист",
+    gap_loa: float = 2.4,
+    rudder_peak_deg: float = 8.0,
+    attack_toward_middle: bool = True,
+    hot_exit_trimmed: bool = True,
+    tws: float = 10.0,
+):
+    g = _cached_json_load("rules_base/downwind_1v1_guide_v1.json", {})
+    roster = (get_trener_roster(coach) or {}).get("athletes") or []
+    win = g.get("distance_windows_loa") or {"luff_trap_max_loa": 1.0, "optimal_jibe_attack_min_loa": 2.0, "optimal_jibe_attack_max_loa": 3.0}
+    findings = []
+    if gap_loa <= float(win["luff_trap_max_loa"]):
+        findings.append("Опасно близко (<= 1 LOA): соперник может привести вверх (To the Moon) и уйти в чистый ветер — безопаснее Cross Over")
+    elif float(win["optimal_jibe_attack_min_loa"]) <= gap_loa <= float(win["optimal_jibe_attack_max_loa"]) and attack_toward_middle:
+        findings.append("Оптимальное окно 2–3 LOA к центру: ветровая тень накрывает соперника без риска контрприведения")
+    elif not attack_toward_middle:
+        findings.append("Атака к краю дистанции открывает сопернику коридор внутрь — удерживать центр (Protect the Middle)")
+    else:
+        findings.append("Дистанция > 3 LOA: держать скорость и умеренный спуск (Soak), в слабый ветер не переспускаться")
+    if rudder_peak_deg > 12.0:
+        findings.append(f"Фордевинд выполнен рулём (пик {rudder_peak_deg:.0f}°): переносить управление на вес корпуса")
+    if not hot_exit_trimmed:
+        findings.append("Выход Come Out Hot без синхронного добора парусов: заранее предупреждать команду и добирать под вымпельный ветер")
+    if tws < 8.0:
+        findings.append("Слабый ветер (< 8 уз): не затягивать Soak и избегать ветровой тени наветренной лодки при Cross Over")
+    return {"ok": True, "coach": coach, "boat_class": boat_class, "athletes_count": len(roster[:10]), "athletes": [a.get("name") or a.get("sail_number") for a in roster[:10]], "findings": findings, "tactical_states": g.get("tactical_states") or [], "checks": g.get("athlete_checks") or []}
+
+@router.get("/upwind_1v1_interpret")
+async def api_upwind_1v1_interpret(
+    coach: str = "Ebobo",
+    boat_class: str = "Оптимист",
+    gap_loa: float = 2.5,
+    rudder_peak_deg: float = 9.0,
+    protect_middle: bool = True,
+    clean_air_ok: bool = True,
+    tws: float = 10.0,
+):
+    g = _cached_json_load("rules_base/upwind_1v1_guide_v1.json", {})
+    roster = (get_trener_roster(coach) or {}).get("athletes") or []
+    findings = []
+    if gap_loa < 1.0:
+        findings.append("Слишком близкий поворот (< 1 LOA): риск нарушения ППГ-25 Пр. 13/15 и потери хода при выходе")
+    elif gap_loa <= 2.0:
+        findings.append("Зона подветренного поворота (lee-bow, 1–2 LOA): важен быстрый разгон, иначе соперник переедет сверху")
+    elif gap_loa <= 5.0 and protect_middle:
+        findings.append("Рабочее свободное прикрытие (2–5 LOA) со стороны центра: контроль дистанции без лишних поворотов")
+    elif not protect_middle:
+        findings.append("Поворот смещён к краю дистанции: соперник получает свободный выход в центр")
+    else:
+        findings.append("Дистанция > 5 LOA: приоритет — скорость и сторона следующего захода ветра, а не дуэль")
+    if rudder_peak_deg > 12.0:
+        findings.append(f"Резкая перекладка руля на оверштаге ({rudder_peak_deg:.0f}°): тормозит корпус в фазе приведения")
+    if not clean_air_ok:
+        findings.append("Лодка в отработанном воздухе: увалиться на 3–5° для разгона или уйти коротким контргалсом")
+    return {"ok": True, "coach": coach, "boat_class": boat_class, "athletes_count": len(roster[:10]), "findings": findings, "checks": g.get("athlete_checks") or [], "source_excerpt": (g.get("source_excerpt") or "")[:900]}
+
+@router.get("/upwind_1v1_interpret")
+async def api_upwind_1v1_interpret(
+    coach: str = "Ebobo",
+    boat_class: str = "Оптимист",
+    gap_loa: float = 2.5,
+    rudder_peak_deg: float = 9.0,
+    protect_middle: bool = True,
+    clean_air_ok: bool = True,
+    tws: float = 10.0,
+):
+    g = _cached_json_load("rules_base/upwind_1v1_guide_v1.json", {})
+    roster = (get_trener_roster(coach) or {}).get("athletes") or []
+    findings = []
+    if gap_loa < 1.0:
+        findings.append("Слишком близкий поворот (< 1 LOA): риск нарушения ППГ-25 Пр. 13/15 и потери хода при выходе")
+    elif gap_loa <= 2.0:
+        findings.append("Зона подветренного поворота (lee-bow, 1–2 LOA): важен быстрый разгон, иначе соперник переедет сверху")
+    elif gap_loa <= 5.0 and protect_middle:
+        findings.append("Рабочее свободное прикрытие (2–5 LOA) со стороны центра: контроль дистанции без лишних поворотов")
+    elif not protect_middle:
+        findings.append("Поворот смещён к краю дистанции: соперник получает свободный выход в центр")
+    else:
+        findings.append("Дистанция > 5 LOA: приоритет — скорость и сторона следующего захода ветра, а не дуэль")
+    if rudder_peak_deg > 12.0:
+        findings.append(f"Резкая перекладка руля на оверштаге ({rudder_peak_deg:.0f}°): тормозит корпус в фазе приведения")
+    if not clean_air_ok:
+        findings.append("Лодка в отработанном воздухе: увалиться на 3–5° для разгона или уйти коротким контргалсом")
+    return {"ok": True, "coach": coach, "boat_class": boat_class, "athletes_count": len(roster[:10]), "findings": findings, "checks": g.get("athlete_checks") or [], "source_excerpt": (g.get("source_excerpt") or "")[:900]}
+
+@router.get("/prestart_card")
+async def api_prestart_card(phase: str = "all"):
+    g = _cached_json_load("rules_base/prestart_guide_v1.json", {})
+    return {"ok": True, "phase": phase, "entry": g.get("entry") or {}, "first_meeting": g.get("first_meeting") or {}, "middle_phase": g.get("middle_phase") or {}, "final_approach": g.get("final_approach") or {}, "both_rule": g.get("both_rule") or ""}
+
+@router.get("/heavy_puff_card")
+async def api_heavy_puff_card(boat_class: str = "Оптимист", tws: float = 17.0):
+    g = _cached_json_load("rules_base/heavy_puff_guide_v1.json", {})
+    low = boat_class.strip().lower()
+    mech_map = g.get("boat_mechanisms") or {}
+    if any(x in low for x in ("оптим", "optim", "луч", "ilca", "кадет", "420", "29er", "49er", "финн")):
+        mech = mech_map.get("dinghy_vang_sheeting") or ""
+    else:
+        mech = mech_map.get("keelboat_moderate") or ""
+    thr = g.get("heavy_air_threshold_kts") or {"min": 15, "max": 20}
+    return {"ok": True, "boat_class": boat_class, "tws_kts": tws, "is_heavy_air": float(tws) >= float(thr.get("min") or 15), "countdown_call": g.get("countdown_call") or "Puff in 3-2-1!", "physics": g.get("physics") or "", "sequence": g.get("sequence") or [], "class_mechanism": mech, "all_mechanisms": mech_map}
+
+@router.get("/penalty_c7_calc")
+async def api_penalty_c7_calc(leg: int = 1, lead_loa: float = 3.5, in_mark_zone: bool = False, is_finish_zone: bool = False, gate_bias_deg: float = 0.0):
+    g = _cached_json_load("rules_base/match_playbook_4ed_v1.json", {})
+    pe = g.get("penalty_engine") or {}
+    up = leg in (1, 3)
+    cfg = pe.get("upwind_legs_1_3" if up else "downwind_legs_2_4") or {}
+    need = float(cfg.get("min_lead_loa") or (3.0 if up else 4.0))
+    zone_ok = (not in_mark_zone) or is_finish_zone
+    verdict = "Запрещено в зоне верхнего/нижнего знака (C7.3(b)) — используйте 10 & Tack после выхода" if not zone_ok else ("Spin & Win: запаса хватает" if lead_loa >= need else "Недостаточно отрыва: Draw Them In / Luff & Spin")
+    gate_warn = "Перекос ворот >= 10°: выгоднее идти на наветренный знак ворот" if gate_bias_deg >= 10.0 else "Ворота 3 LOA в допуске"
+    return {"ok": True, "leg": leg, "maneuver": cfg.get("maneuver") or "", "required_lead_loa": need, "play_2_loa": 2.0, "verdict": verdict, "gate_status": gate_warn}
+
+@router.get("/drills_catalog")
+async def api_drills_catalog(group: str = "all"):
+    cat = (_cached_json_load("rules_base/match_playbook_4ed_v1.json", {})).get("drills_catalog") or {}
+    keys = [group] if group in cat else list(cat.keys())
+    items = [{"group": k, "drill": d} for k in keys for d in (cat.get(k) or [])]
+    return {"ok": True, "total": len(items), "items": items}
+
+@router.get("/kb_registry_audit")
+async def api_kb_registry_audit():
+    import os
+    want = [
+        "class_specs_v5.json",
+        "vfps_id_registry_guide.json",
+        "marine_glossary_ru_en.json",
+        "match_racing_guide_v1.json",
+        "protest_prep_guide_v1.json",
+        "upwind_trim_guide_v1.json",
+        "downwind_1v1_guide_v1.json",
+        "upwind_1v1_guide_v1.json",
+        "prestart_guide_v1.json",
+        "heavy_puff_guide_v1.json",
+        "match_playbook_4ed_v1.json",
+        "rc_rig_tuning_dreyer_v1.json",
+    ]
+    rdir = "rules_base" if os.path.isdir("rules_base") else os.path.join("..", "rules_base")
+    status = {fn: os.path.isfile(os.path.join(rdir, fn)) for fn in want}
+    return {"ok": all(status.values()), "active_count": sum(status.values()), "total_expected": len(want), "files": status}
+
+@router.get("/rc_rig_card")
+async def api_rc_rig_card(arm_main_a: float = 100.0, arm_jib_b: float = 100.0, free_main_flg: float = 45.0, free_jib_flf: float = 40.0):
+    g = _cached_json_load("rules_base/rc_rig_tuning_dreyer_v1.json", {})
+    ratio_main = free_main_flg / max(1.0, arm_main_a)
+    ratio_jib = free_jib_flf / max(1.0, arm_jib_b)
+    if ratio_jib > ratio_main * 1.03:
+        verdict = "SWF > SWG: стаксель-гик обгоняет грота-гик при травлении — сдвинуть точку стаксель-шкота вперёд"
+    elif ratio_jib < ratio_main * 0.85:
+        verdict = "SWF заметно меньше SWG: стаксель сильно отстаёт при травлении — выровнять плечо B или свободную длину FLF"
+    else:
+        verdict = "Оптимум по Дрейеру: SWF равен или чуть меньше SWG (закрыто 1°/4°, открыто 85°)"
+    return {"ok": True, "sheet_balance": verdict, "slot_and_sheet_travel": g.get("slot_and_sheet_travel") or {}, "mast_rake": g.get("mast_rake_and_balance") or {}, "wrinkles": g.get("wrinkle_diagnostics") or {}}

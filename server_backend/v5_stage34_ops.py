@@ -1,3 +1,15 @@
+
+def describe_beaufort(kts: float) -> str:
+    import json as _j, os as _o
+    val = max(0.0, float(kts or 0.0))
+    for cand in (_o.path.join("rules_base", "marine_glossary_ru_en.json"), _o.path.join("..", "rules_base", "marine_glossary_ru_en.json")):
+        if _o.path.isfile(cand):
+            rows = ((_j.loads(open(cand, encoding="utf-8").read()).get("scales") or {}).get("beaufort")) or []
+            for row in rows:
+                if float(row["min_kts"]) <= val <= float(row["max_kts"]):
+                    return f"{row['b']} б. Бофорта / {row['en']} / {row['ru']}"
+    return f"{val:.1f} уз"
+
 import json
 import time
 import uuid
@@ -30,7 +42,7 @@ async def api_area_signal(regatta_id: int, area_code: str, payload: dict):
     conn.execute("INSERT INTO area_signals (regatta_id, area_code, race_number, flag_code, sound_info, wind_dir_deg, wind_speed_kts, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (regatta_id, ac, rnum, flag, str(payload.get("sound_info") or ""), wd, ws, ts_txt))
     conn.commit()
     conn.close()
-    return {"ok": True, "area_code": ac, "flag_code": flag, "race_number": rnum, "created_at": ts_txt}
+    return {"ok": True, "area_code": ac, "flag_code": flag, "race_number": rnum, "wind_speed_kts": ws, "beaufort": describe_beaufort(ws), "created_at": ts_txt}
 @router.post("/races/sign_close/{regatta_id}")
 async def api_sign_close_area_race(regatta_id: int, payload: dict):
     init_stage34_tables()
@@ -157,3 +169,38 @@ async def api_bilingual_meas(regatta_id: int):
     conn.close()
     trs = "".join(f"<tr><td>{r['sail_number']}</td><td>{r['boat_class']}</td><td>{r['cert_number']}</td><td>{r['measurer_stamp']}</td><td>{r['status']}</td></tr>" for r in rows)
     return f"<!doctype html><html><head><meta charset='utf-8'><title>Equipment Inspection RU/EN</title></head><body><h2>Положение (NoR) · ГИ (SI) · Контрольный обмер / Equipment Inspection #{regatta_id}</h2><table border='1' cellpadding='5'><tr><th>Парус / Sail</th><th>Класс / Class</th><th>Сертификат / Cert</th><th>Штамп / Stamp</th><th>Статус / Status</th></tr>{trs}</table></body></html>"
+
+def init_protest_meta_table() -> None:
+    conn = get_db()
+    conn.execute("CREATE TABLE IF NOT EXISTS protest_intake_meta (protest_id INTEGER PRIMARY KEY, regatta_id INTEGER NOT NULL, case_type TEXT DEFAULT 'PROTEST', rdg_basis TEXT DEFAULT '', hail_ok INTEGER DEFAULT 1, received_at TEXT DEFAULT '', received_by_initials TEXT DEFAULT '', within_time_limit INTEGER DEFAULT 1, copy_delivered_to_protestee INTEGER DEFAULT 0, copy_delivered_at TEXT DEFAULT '', witnesses_json TEXT DEFAULT '[]', facts_found TEXT DEFAULT '', rules_applied TEXT DEFAULT '')")
+    conn.commit()
+    conn.close()
+
+@router.post("/protest_intake/{regatta_id}/{protest_id}")
+async def api_protest_intake_meta(regatta_id: int, protest_id: int, payload: dict):
+    init_protest_meta_table()
+    ctype = str(payload.get("case_type") or "PROTEST").strip().upper()
+    rdg_basis = str(payload.get("rdg_basis") or "").strip().upper()
+    if ctype == "RDG" and rdg_basis == "PC_DECISION_MERITS":
+        raise HTTPException(status_code=400, detail="Нельзя требовать RDG из-за несогласия с решением ПК по существу; допустима только процедурная ошибка ПК")
+    now_s = time.strftime("%Y-%m-%d %H:%M:%S")
+    deliv = int(bool(payload.get("copy_delivered_to_protestee")))
+    conn = get_db()
+    conn.execute("INSERT OR REPLACE INTO protest_intake_meta (protest_id, regatta_id, case_type, rdg_basis, hail_ok, received_at, received_by_initials, within_time_limit, copy_delivered_to_protestee, copy_delivered_at, witnesses_json, facts_found, rules_applied) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (protest_id, regatta_id, ctype, rdg_basis, int(bool(payload.get("hail_ok", True))), str(payload.get("received_at") or now_s), str(payload.get("received_by_initials") or "PC").strip()[:8], int(bool(payload.get("within_time_limit", True))), deliv, now_s if deliv else "", json.dumps(payload.get("witnesses") or [], ensure_ascii=False), str(payload.get("facts_found") or ""), str(payload.get("rules_applied") or "")))
+    conn.commit()
+    conn.close()
+    return {"ok": True, "protest_id": protest_id, "received_at": now_s, "copy_delivered": bool(deliv)}
+
+@router.get("/bilingual_protest_full/{regatta_id}", response_class=HTMLResponse)
+async def api_bilingual_protest_full(regatta_id: int):
+    init_protest_meta_table()
+    conn = get_db()
+    rows = conn.execute("SELECT p.id, p.race_name, p.protestor_sail, p.protestee_sail, p.rule_cited, p.decision, m.hail_ok, m.received_at, m.received_by_initials, m.copy_delivered_to_protestee, m.witnesses_json, m.facts_found, m.rules_applied FROM protest_forms p LEFT JOIN protest_intake_meta m ON m.protest_id = p.id WHERE p.regatta_id=? ORDER BY p.id DESC", (regatta_id,)).fetchall()
+    conn.close()
+    trs = []
+    for r in rows:
+        wlist = json.loads(r["witnesses_json"] or "[]")
+        wtxt = ", ".join(f"{w.get('name','')}{' [PC Member Witness]' if w.get('pc_member_witness') else ''}" for w in wlist) or "-"
+        stamp = f"{r['received_at'] or '-'} ({r['received_by_initials'] or 'PC'})"
+        trs.append(f"<tr><td>#{r['id']} · {r['race_name']}</td><td>{r['protestor_sail']} vs {r['protestee_sail']}</td><td>{'ДА/YES' if r['hail_ok'] else 'НЕТ/NO'}</td><td>{stamp}</td><td>{'ДА/YES' if r['copy_delivered_to_protestee'] else 'НЕТ/NO'}</td><td>{wtxt}</td><td>{r['facts_found'] or '-'}</td><td>{r['rules_applied'] or r['rule_cited'] or '-'}</td><td>{r['decision'] or '-'}</td></tr>")
+    return f"<!doctype html><html><head><meta charset='utf-8'><title>PC Full RU/EN #{regatta_id}</title></head><body><h2>Дела ПК (полная форма) / Protest Committee Full Log #{regatta_id}</h2><table border='1' cellpadding='4'><tr><th>Дело / Case</th><th>Стороны / Parties</th><th>Окрик / Hail</th><th>Приём / Received</th><th>Копия / Copy</th><th>Свидетели / Witnesses</th><th>Установленные факты / Facts Found</th><th>Применённые правила / Rules Applied</th><th>Решение / Decision</th></tr>{''.join(trs)}</table></body></html>"

@@ -1,0 +1,44 @@
+{
+  "doc_id": "upwind_trim_guide_v1",
+  "source": "kb_northu_north-u-trim-simulator-user-guide.json (Bill Gladstone, North U)",
+  "wind_and_sea_matrix": {
+    "tws_min_kts": 6,
+    "tws_max_kts": 16,
+    "sea_states": {
+      "smooth": { "ru": "Гладкая вода", "en": "Flat / Smooth", "draft": "flatter", "twist": "less_twisted", "course_mode": "feather_up", "twa_delta_deg": -1.5, "advice_ru": "Площе профиль, меньше твиста, идти острее к ветру" },
+      "normal": { "ru": "Нормальная вода", "en": "Normal", "draft": "balanced", "twist": "balanced", "course_mode": "target_vmg", "twa_delta_deg": 0.0, "advice_ru": "Базовая настройка под текущий VMG" },
+      "wavy": { "ru": "Короткая волна / толчея", "en": "Chop / Wavy", "draft": "deeper", "twist": "more_twisted", "course_mode": "foot_off", "twa_delta_deg": 2.5, "advice_ru": "Глубже пузо, больше твиста, идти полнее ради тяги и хода" }
+    }
+  },
+  "puff_response_sequence": {
+    "phase_1_immediate": "Сбросить каретку вниз (traveler down) или чуть потравить гика-шкот/оттяжку для контроля крена и разгона",
+    "phase_2_refine": "После стабилизации хода вернуть каретку вверх (traveler up), привестись (head up), довести шкоты, ахтерштаг и погоны стаксель-шкота"
+  },
+  "control_hierarchy": {
+    "primary": ["mainsheet_traveler", "heel_angle", "heading_twa"],
+    "secondary": ["backstay_or_sprit_vang", "jib_sheet"],
+    "tertiary": ["jib_leads", "cunningham"]
+  },
+  "scale_normalization_rules": {
+    "polarity": "0% = полностью отпущено, 100% = максимальное натяжение",
+    "step_mode": "incremental",
+    "real_water_note": "Идеальная VPP-модель рассчитана на ровный ветер и 100% внимание рулевого; на реальной воде оптимумы шире, а поправка на волну заметнее"
+  },
+  "class_adaptation_rule": {
+    "single_sail_no_backstay": ["оптимист", "optimist", "луч", "ilca 4", "финн", "finn"],
+    "single_sail_replacements": { "jib": "не применяется (один парус)", "backstay": "шпринт / оттяжка гика / каннингем" }
+  },
+  "quiz_questions": [
+    { "q": "Что менять в первую очередь при резком заходе порыва?", "primary_answer": "Каретку вниз (traveler down) для контроля крена и сохранения скорости" },
+    { "q": "Как перестроить парус при переходе с гладкой воды на короткую волну?", "primary_answer": "Сделать профиль глубже, добавить твист и идти полнее (foot off)" }
+  ],
+  "glossary_pairs": [
+    { "en": "Traveler", "ru": "Каретка" },
+    { "en": "Backstay", "ru": "Ахтерштаг" },
+    { "en": "Lead", "ru": "Погон стаксель-шкота" },
+    { "en": "Boom Vang", "ru": "Оттяжка гика" },
+    { "en": "Cunningham", "ru": "Каннингем" },
+    { "en": "Pinch", "ru": "Идти круче" },
+    { "en": "Foot", "ru": "Идти полнее" }
+  ]
+}

@@ -98,6 +98,11 @@ class CrewFatigueTracker:
 
 
 def _load_rig_physics_table() -> dict:
+    try:
+        from sync_kb_class_specs import sync_class_specs_from_kb
+        sync_class_specs_from_kb()
+    except Exception:
+        pass
     sp = RULES_DIR / "class_specs_v5.json"
     if sp.is_file():
         try:
@@ -173,6 +178,8 @@ def resolve_class_physics_and_gaps(boat_class: str = "", crew_weight_kg: float =
     except Exception:
         pass
 
+    if 'match' in low:
+        gaps.extend(check_match_racing_kb_gaps())
     return cls_name, spec, gaps
 
 
@@ -240,3 +247,41 @@ def compute_rig_and_ml_insights(
         },
         "crew_bio": tracker.evaluate(avg_hr, tack_count),
     }
+
+
+def check_match_racing_kb_gaps() -> list:
+    out = []
+    if not (RULES_DIR / "match_racing_guide_v1.json").is_file():
+        out.append("Не найден rules_base/match_racing_guide_v1.json")
+    if RULES_DIR.is_dir() and not list(RULES_DIR.glob("*call*book*.json")):
+        out.append("Дисциплина Match Racing: отсутствует актуальный World Sailing Match Racing Call Book (добавить JSON в rules_base/)")
+    return out
+
+
+
+def check_protest_kb_gaps() -> list:
+    out = []
+    if not (RULES_DIR / "protest_prep_guide_v1.json").is_file():
+        out.append("Не найден rules_base/protest_prep_guide_v1.json")
+    if RULES_DIR.is_dir() and not list(RULES_DIR.glob("*Kniga_sluchaev_WS*.json")):
+        out.append("Отсутствует kb_teory_Kniga_sluchaev_WS_2021-2024.json в rules_base/")
+    return out
+
+
+
+def adjust_twa_for_sea_state(base_twa: float, sea_state: str = "normal") -> float:
+    deltas = {"smooth": -1.5, "normal": 0.0, "wavy": 2.5}
+    return round(float(base_twa) + deltas.get(str(sea_state or "normal").lower(), 0.0), 1)
+
+def check_upwind_trim_kb_gaps() -> list:
+    return [] if (RULES_DIR / "upwind_trim_guide_v1.json").is_file() else ["Не найден rules_base/upwind_trim_guide_v1.json"]
+
+
+def check_downwind_1v1_kb_gaps() -> list:
+    return [] if (RULES_DIR / 'downwind_1v1_guide_v1.json').is_file() else ['Не найден rules_base/downwind_1v1_guide_v1.json']
+
+def check_upwind_1v1_kb_gaps() -> list:
+    return [] if (RULES_DIR / 'upwind_1v1_guide_v1.json').is_file() else ['Не найден rules_base/upwind_1v1_guide_v1.json']
+
+def check_match_playbook_kb_gaps() -> list:
+    return [] if (RULES_DIR / 'match_playbook_4ed_v1.json').is_file() else ['Не найден rules_base/match_playbook_4ed_v1.json']

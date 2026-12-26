@@ -362,3 +362,313 @@ setInterval(function () {
   }
   setInterval(mountCoachTabAnyTag, 350);
 })();
+
+(function () {
+  function mountDownwind1v1Btn() {
+    var anchor = document.getElementById("parus-coach-topbar-btn");
+    if (!anchor || !anchor.parentNode || document.getElementById("parus-dw1v1-btn")) return;
+    var b = document.createElement("button");
+    b.id = "parus-dw1v1-btn";
+    b.type = "button";
+    b.className = "btn btn-xs btn-primary";
+    b.style.marginLeft = "6px";
+    b.textContent = "Фордевинд 1×1 (10 яхт)";
+    b.onclick = async function () {
+      var gap = prompt("Дистанция до соперника на входе в фордевинд (в LOA):", "2.4");
+      if (gap === null) return;
+      var rud = prompt("Пиковый угол руля на повороте (град):", "8");
+      if (rud === null) return;
+      var q = "?coach=Ebobo&gap_loa=" + encodeURIComponent(gap) + "&rudder_peak_deg=" + encodeURIComponent(rud);
+      var d = await fetch("/api/v5/trener_docs/downwind_1v1_interpret" + q).then(function (r) { return r.json(); });
+      alert("Разбор 1×1 (" + (d.athletes_count || 0) + " спортсменов):\n- " + (d.findings || []).join("\n- "));
+    };
+    anchor.parentNode.insertBefore(b, anchor.nextSibling);
+  }
+  setInterval(mountDownwind1v1Btn, 600);
+})();
+
+(function () {
+  function mountDownwind1v1Btn() {
+    var anchor = document.getElementById("parus-coach-topbar-btn");
+    if (!anchor || !anchor.parentNode || document.getElementById("parus-dw1v1-btn")) return;
+    var b = document.createElement("button");
+    b.id = "parus-dw1v1-btn";
+    b.type = "button";
+    b.className = "btn btn-xs btn-primary";
+    b.style.marginLeft = "6px";
+    b.textContent = "Фордевинд 1×1 (10 яхт)";
+    b.onclick = async function () {
+      var gap = prompt("Дистанция до соперника на входе в фордевинд (в LOA):", "2.4");
+      if (gap === null) return;
+      var rud = prompt("Пиковый угол руля на повороте (град):", "8");
+      if (rud === null) return;
+      var q = "?coach=Ebobo&gap_loa=" + encodeURIComponent(gap) + "&rudder_peak_deg=" + encodeURIComponent(rud);
+      var d = await fetch("/api/v5/trener_docs/downwind_1v1_interpret" + q).then(function (r) { return r.json(); });
+      alert("Разбор 1×1 (" + (d.athletes_count || 0) + " спортсменов):\n- " + (d.findings || []).join("\n- "));
+    };
+    anchor.parentNode.insertBefore(b, anchor.nextSibling);
+  }
+  setInterval(mountDownwind1v1Btn, 600);
+})();
+
+(function () {
+  var mode = "up";
+  function mountDuelDrawer() {
+    var oldBtn = document.getElementById("parus-dw1v1-btn");
+    if (oldBtn) oldBtn.remove();
+    var anchor = document.getElementById("parus-coach-topbar-btn");
+    if (!anchor || !anchor.parentNode || document.getElementById("parus-duel-toggle")) return;
+    var toggle = document.createElement("button");
+    toggle.id = "parus-duel-toggle";
+    toggle.type = "button";
+    toggle.className = "btn btn-xs btn-primary";
+    toggle.style.marginLeft = "6px";
+    toggle.textContent = "Дуэль 1×1 ▾";
+    var box = document.createElement("div");
+    box.id = "parus-duel-drawer";
+    box.style.cssText = "display:none;position:fixed;top:52px;right:10px;z-index:9999;width:min(360px,94vw);max-height:78vh;overflow:auto;background:#0b1220;border:1px solid #38bdf8;border-radius:6px;padding:10px;color:#e2e8f0;font-size:12px;box-shadow:0 10px 28px rgba(0,0,0,.6);";
+    box.innerHTML = "<div style='display:flex;gap:6px;margin-bottom:8px;align-items:center;'><button type='button' id='pd-tab-up' class='btn btn-xs btn-primary'>Лавировка 1×1</button><button type='button' id='pd-tab-dw' class='btn btn-xs btn-dark'>Фордевинд 1×1</button><button type='button' id='pd-close' class='btn btn-xs btn-secondary' style='margin-left:auto;'>Скрыть</button></div><div style='display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;'><label>Дист. LOA<input id='pd-gap' type='number' step='0.2' value='2.4' class='dark-input'></label><label>Руль °<input id='pd-rud' type='number' step='1' value='8' class='dark-input'></label><label>Ветер уз<input id='pd-tws' type='number' step='1' value='10' class='dark-input'></label></div><label style='display:block;margin-bottom:4px;'><input id='pd-mid' type='checkbox' checked> Прикрытие / атака к центру</label><label style='display:block;margin-bottom:8px;'><input id='pd-ok' type='checkbox' checked> Чистый ветер / выход с добором</label><button type='button' id='pd-run' class='btn btn-xs btn-success' style='width:100%;margin-bottom:8px;'>Разобрать для 10 яхт Ebobo</button><div id='pd-out' style='line-height:1.4;color:#cbd5e1;'>Выберите курс и нажмите «Разобрать».</div>";
+    document.body.appendChild(box);
+    toggle.onclick = function () { box.style.display = box.style.display === "none" ? "block" : "none"; };
+    anchor.parentNode.insertBefore(toggle, anchor.nextSibling);
+    box.querySelector("#pd-close").onclick = function () { box.style.display = "none"; };
+    box.querySelector("#pd-tab-up").onclick = function () { mode = "up"; this.className = "btn btn-xs btn-primary"; box.querySelector("#pd-tab-dw").className = "btn btn-xs btn-dark"; };
+    box.querySelector("#pd-tab-dw").onclick = function () { mode = "dw"; this.className = "btn btn-xs btn-primary"; box.querySelector("#pd-tab-up").className = "btn btn-xs btn-dark"; };
+    box.querySelector("#pd-run").onclick = async function () {
+      var gap = encodeURIComponent(box.querySelector("#pd-gap").value || "2.4");
+      var rud = encodeURIComponent(box.querySelector("#pd-rud").value || "8");
+      var tws = encodeURIComponent(box.querySelector("#pd-tws").value || "10");
+      var mid = box.querySelector("#pd-mid").checked;
+      var ok = box.querySelector("#pd-ok").checked;
+      var url = mode === "up"
+        ? "/api/v5/trener_docs/upwind_1v1_interpret?coach=Ebobo&gap_loa=" + gap + "&rudder_peak_deg=" + rud + "&tws=" + tws + "&protect_middle=" + mid + "&clean_air_ok=" + ok
+        : "/api/v5/trener_docs/downwind_1v1_interpret?coach=Ebobo&gap_loa=" + gap + "&rudder_peak_deg=" + rud + "&tws=" + tws + "&attack_toward_middle=" + mid + "&hot_exit_trimmed=" + ok;
+      var d = await fetch(url).then(function (r) { return r.json(); });
+      box.querySelector("#pd-out").innerHTML = "<b>Выводы (" + (d.athletes_count || 0) + " яхт):</b><ul><li>" + (d.findings || []).join("</li><li>") + "</li></ul>";
+    };
+  }
+  setInterval(mountDuelDrawer, 600);
+})();
+
+(function () {
+  window.activeCoachProfile = window.activeCoachProfile || { coachId: "Ebobo", vfpsId: "VIRTUAL-EBOBO", isVirtual: true };
+  var activeTool = "up";
+
+  function mountInsideCoachCabinet() {
+    var oldTop = document.getElementById("parus-duel-toggle");
+    if (oldTop) oldTop.remove();
+    var oldDrw = document.getElementById("parus-duel-drawer");
+    if (oldDrw) oldDrw.remove();
+
+    var host = document.getElementById("v5-modal-body") || document.getElementById("coach-cabinet-body");
+    if (!host || document.getElementById("parus-coach-hub")) return;
+    if (!/Кабинет тренера|Ebobo|H5000|Оверштаг|Крен/i.test(host.textContent || "")) return;
+
+    var prof = window.activeCoachProfile;
+    var wrap = document.createElement("div");
+    wrap.id = "parus-coach-hub";
+    wrap.style.cssText = "margin-top:10px;padding:10px;background:#09111f;border:1px solid #38bdf8;border-radius:6px;color:#e2e8f0;font-size:12px;";
+    wrap.innerHTML = "<div style='display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;'><b style='color:#38bdf8;'>Инструменты тренера: " + prof.coachId + "</b><span style='color:#94a3b8;font-size:11px;'>(ID ВФПС: " + prof.vfpsId + (prof.isVirtual ? " · виртуальный стенд 10 яхт" : "") + ")</span></div><div style='display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;'><button type='button' data-t='up' class='btn btn-xs btn-primary pch-tab'>Лавировка 1×1</button><button type='button' data-t='dw' class='btn btn-xs btn-dark pch-tab'>Фордевинд 1×1</button><button type='button' data-t='trim' class='btn btn-xs btn-dark pch-tab'>Настройка и порыв</button><button type='button' data-t='prot' class='btn btn-xs btn-dark pch-tab'>Протест и защита</button></div><div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:6px;margin-bottom:8px;'><label>Дист. LOA<input id='pch-gap' type='number' step='0.2' value='2.4' class='dark-input'></label><label>Руль °<input id='pch-rud' type='number' step='1' value='8' class='dark-input'></label><label>Ветер уз<input id='pch-tws' type='number' step='1' value='10' class='dark-input'></label><label>Вода<select id='pch-sea' class='dark-input'><option value='smooth'>Гладкая</option><option value='normal' selected>Норма</option><option value='wavy'>Волна</option></select></label></div><button type='button' id='pch-run' class='btn btn-xs btn-success' style='margin-bottom:8px;'>Показать разбор и рекомендации</button><div id='pch-out' style='line-height:1.45;color:#cbd5e1;'>Выберите вкладку выше и нажмите кнопку.</div>";
+    host.appendChild(wrap);
+
+    wrap.querySelectorAll(".pch-tab").forEach(function (btn) {
+      btn.onclick = function () {
+        activeTool = btn.getAttribute("data-t");
+        wrap.querySelectorAll(".pch-tab").forEach(function (x) { x.className = "btn btn-xs " + (x === btn ? "btn-primary" : "btn-dark") + " pch-tab"; });
+      };
+    });
+    wrap.querySelector("#pch-run").onclick = async function () {
+      var c = encodeURIComponent(window.activeCoachProfile.coachId || "Ebobo");
+      var gap = encodeURIComponent(wrap.querySelector("#pch-gap").value || "2.4");
+      var rud = encodeURIComponent(wrap.querySelector("#pch-rud").value || "8");
+      var tws = encodeURIComponent(wrap.querySelector("#pch-tws").value || "10");
+      var sea = encodeURIComponent(wrap.querySelector("#pch-sea").value || "normal");
+      var out = wrap.querySelector("#pch-out");
+      if (activeTool === "up" || activeTool === "dw") {
+        var ep = activeTool === "up" ? "upwind_1v1_interpret" : "downwind_1v1_interpret";
+        var d = await fetch("/api/v5/trener_docs/" + ep + "?coach=" + c + "&gap_loa=" + gap + "&rudder_peak_deg=" + rud + "&tws=" + tws).then(function (r) { return r.json(); });
+        out.innerHTML = "<b>Спортсменов в группе: " + (d.athletes_count || 0) + "</b><ul><li>" + (d.findings || []).join("</li><li>") + "</li></ul>";
+      } else if (activeTool === "trim") {
+        var t = await fetch("/api/v5/trener_docs/upwind_trim_card?tws=" + tws + "&sea_state=" + sea).then(function (r) { return r.json(); });
+        out.innerHTML = "<b>Вода:</b> " + ((t.sea_profile && t.sea_profile.advice_ru) || "") + "<br><b>Порыв (шаг 1):</b> " + ((t.puff_response && t.puff_response.phase_1_immediate) || "") + "<br><b>Доводка (шаг 2):</b> " + ((t.puff_response && t.puff_response.phase_2_refine) || "");
+      } else {
+        var p = await fetch("/api/v5/trener_docs/protest_skipper_card?tws=" + tws).then(function (r) { return r.json(); });
+        var tb = p.boat_performance_table || {};
+        out.innerHTML = "<b>Скорость:</b> " + (tb.speed_mps_by_tws || 0) + " м/с · <b>Оверштаг:</b> " + (tb.tack_duration_s || 0) + " с · <b>Штрафной круг:</b> " + (tb.penalty_circle_time_s || 0) + " с (диаметр " + (tb.penalty_circle_diameter_m || 0) + " м)<br><b>Дисциплина ответа:</b> " + (p.answer_discipline || []).join(" → ");
+      }
+    };
+  }
+  setInterval(mountInsideCoachCabinet, 500);
+})();
+
+(function () {
+  window.CoachToolRegistry = window.CoachToolRegistry || [];
+  window.registerCoachTool = function (tool) {
+    if (!tool || !tool.id) return;
+    var i = window.CoachToolRegistry.findIndex(function (x) { return x.id === tool.id; });
+    if (i >= 0) window.CoachToolRegistry[i] = tool;
+    else window.CoachToolRegistry.push(tool);
+  };
+
+  window.registerCoachTool({
+    id: "up", label: "Лавировка 1×1",
+    run: function (p) {
+      return fetch("/api/v5/trener_docs/upwind_1v1_interpret?coach=" + encodeURIComponent(p.coachId) + "&boat_class=" + encodeURIComponent(p.boatClass) + "&gap_loa=" + p.gap + "&rudder_peak_deg=" + p.rud + "&tws=" + p.tws + "&protect_middle=" + p.mid + "&clean_air_ok=" + p.clean).then(function (r) { return r.json(); }).then(function (d) {
+        return "<b>Лавировка 1×1 (" + (d.athletes_count || 0) + " яхт):</b><ul><li>" + (d.findings || []).join("</li><li>") + "</li></ul>";
+      });
+    }
+  });
+  window.registerCoachTool({
+    id: "dw", label: "Фордевинд 1×1",
+    run: function (p) {
+      return fetch("/api/v5/trener_docs/downwind_1v1_interpret?coach=" + encodeURIComponent(p.coachId) + "&boat_class=" + encodeURIComponent(p.boatClass) + "&gap_loa=" + p.gap + "&rudder_peak_deg=" + p.rud + "&tws=" + p.tws + "&attack_toward_middle=" + p.mid + "&hot_exit_trimmed=" + p.clean).then(function (r) { return r.json(); }).then(function (d) {
+        return "<b>Фордевинд 1×1 (" + (d.athletes_count || 0) + " яхт):</b><ul><li>" + (d.findings || []).join("</li><li>") + "</li></ul>";
+      });
+    }
+  });
+  window.registerCoachTool({
+    id: "trim", label: "Настройка и порыв",
+    run: function (p) {
+      return fetch("/api/v5/trener_docs/upwind_trim_card?boat_class=" + encodeURIComponent(p.boatClass) + "&tws=" + p.tws + "&sea_state=" + p.sea).then(function (r) { return r.json(); }).then(function (t) {
+        return "<b>Настройка (" + p.boatClass + ", " + p.sea + "):</b> " + ((t.sea_profile && t.sea_profile.advice_ru) || "") + "<br>Порыв: " + ((t.puff_response && t.puff_response.phase_1_immediate) || "") + " → " + ((t.puff_response && t.puff_response.phase_2_refine) || "");
+      });
+    }
+  });
+  window.registerCoachTool({
+    id: "prot", label: "Протест и защита",
+    run: function (p) {
+      return fetch("/api/v5/trener_docs/protest_skipper_card?boat_class=" + encodeURIComponent(p.boatClass) + "&tws=" + p.tws).then(function (r) { return r.json(); }).then(function (d) {
+        var tb = d.boat_performance_table || {};
+        return "<b>Протест (" + p.boatClass + "):</b> " + (tb.speed_mps_by_tws || 0) + " м/с · оверштаг " + (tb.tack_duration_s || 0) + " с · круг " + (tb.penalty_circle_time_s || 0) + " с (Ø " + (tb.penalty_circle_diameter_m || 0) + " м)<br>Ответ: " + (d.answer_discipline || []).join(" → ");
+      });
+    }
+  });
+  window.registerCoachTool({
+    id: "mr", label: "Матч-рейс (дневник Перри)",
+    run: function () {
+      return fetch("/api/v5/trener_docs/match_race_notebook_template").then(function (r) { return r.json(); }).then(function (d) {
+        var names = (d.sections || []).map(function (s) { return s.ru; });
+        return "<b>Разделы разбора матч-рейса:</b> " + names.join(" · ") + " · Вопросы тренеру и ампайру";
+      });
+    }
+  });
+})();
+
+(function () {
+  var PRESETS = [
+    { name: "Лавировка: ход + дуэль", ids: ["up", "trim"] },
+    { name: "Полный курс + порыв", ids: ["dw", "trim"] },
+    { name: "Спорный эпизод / ПК", ids: ["up", "prot", "mr"] },
+    { name: "Полный разбор гонки", ids: ["up", "dw", "trim", "prot", "mr"] }
+  ];
+  var selected = { up: true, trim: true };
+
+  function upgradeCoachHub() {
+    var hub = document.getElementById("parus-coach-hub");
+    if (!hub || hub.dataset.extReady === "1") return;
+    hub.dataset.extReady = "1";
+    var prof = window.activeCoachProfile || { coachId: "Ebobo", vfpsId: "VIRTUAL-EBOBO" };
+    hub.innerHTML = "<div style='display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;'><b style='color:#38bdf8;'>Конструктор разбора</b><input id='pch-coach' class='dark-input' style='width:110px;' value='" + prof.coachId + "' title='ID тренера'><input id='pch-vfps' class='dark-input' style='width:125px;' value='" + prof.vfpsId + "' title='ID ВФПС'><select id='pch-cls' class='dark-input' style='width:105px;'><option>Оптимист</option><option>Луч</option><option>ILCA 4</option><option>Кадет</option><option>420</option><option>29er</option><option>49er</option><option>Финн</option></select></div><div id='pch-presets' style='display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;'></div><div id='pch-tools' style='display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;font-size:11.5px;'></div><div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:6px;margin-bottom:6px;'><label>Дист. LOA<input id='pch-gap' type='number' step='0.2' value='2.4' class='dark-input'></label><label>Руль °<input id='pch-rud' type='number' step='1' value='8' class='dark-input'></label><label>Ветер уз<input id='pch-tws' type='number' step='1' value='10' class='dark-input'></label><label>Вода<select id='pch-sea' class='dark-input'><option value='smooth'>Гладкая</option><option value='normal' selected>Норма</option><option value='wavy'>Волна</option></select></label></div><div style='display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px;font-size:11.5px;'><label><input id='pch-mid' type='checkbox' checked> Прикрытие / атака к центру</label><label><input id='pch-clean' type='checkbox' checked> Чистый ветер / выход с добором</label></div><button type='button' id='pch-run' class='btn btn-xs btn-success' style='margin-bottom:8px;'>Собрать сводный разбор выбранных инструментов</button><div id='pch-out' style='display:flex;flex-direction:column;gap:6px;line-height:1.45;color:#cbd5e1;'></div>";
+
+    var pBox = hub.querySelector("#pch-presets");
+    var tBox = hub.querySelector("#pch-tools");
+    function paintChecks() {
+      tBox.innerHTML = "";
+      (window.CoachToolRegistry || []).forEach(function (tool) {
+        var lbl = document.createElement("label");
+        var cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = Boolean(selected[tool.id]);
+        cb.onchange = function () { selected[tool.id] = cb.checked; };
+        lbl.appendChild(cb);
+        lbl.appendChild(document.createTextNode(" " + tool.label));
+        tBox.appendChild(lbl);
+      });
+    }
+    PRESETS.forEach(function (pr) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn btn-xs btn-dark";
+      b.textContent = pr.name;
+      b.onclick = function () {
+        selected = {};
+        pr.ids.forEach(function (id) { selected[id] = true; });
+        paintChecks();
+      };
+      pBox.appendChild(b);
+    });
+    paintChecks();
+
+    hub.querySelector("#pch-run").onclick = async function () {
+      var params = {
+        coachId: hub.querySelector("#pch-coach").value.trim() || "Ebobo",
+        vfpsId: hub.querySelector("#pch-vfps").value.trim() || "VIRTUAL-EBOBO",
+        boatClass: hub.querySelector("#pch-cls").value,
+        gap: Number(hub.querySelector("#pch-gap").value || 2.4),
+        rud: Number(hub.querySelector("#pch-rud").value || 8),
+        tws: Number(hub.querySelector("#pch-tws").value || 10),
+        sea: hub.querySelector("#pch-sea").value,
+        mid: hub.querySelector("#pch-mid").checked,
+        clean: hub.querySelector("#pch-clean").checked
+      };
+      window.activeCoachProfile = { coachId: params.coachId, vfpsId: params.vfpsId, isVirtual: params.coachId.toLowerCase() === "ebobo" };
+      var active = (window.CoachToolRegistry || []).filter(function (t) { return selected[t.id]; });
+      var blocks = await Promise.all(active.map(function (t) { return t.run(params); }));
+      hub.querySelector("#pch-out").innerHTML = blocks.map(function (h) { return "<div style='padding:6px 8px;background:#060c18;border:1px solid #1e293b;border-radius:4px;'>" + h + "</div>"; }).join("") || "Отметьте хотя бы один инструмент.";
+    };
+  }
+  setInterval(upgradeCoachHub, 450);
+})();
+
+(function () {
+  if (!window.registerCoachTool) return;
+  window.registerCoachTool({
+    id: "prestart", label: "Предстарт (Перри)",
+    run: function () {
+      return fetch("/api/v5/trener_docs/prestart_card").then(function (r) { return r.json(); }).then(function (d) {
+        return "<b>Предстарт (3 фазы Перри):</b><br>Вход: " + ((d.entry && d.entry.do) || []).join("; ") + " | Нельзя: " + ((d.entry && d.entry.dont) || []).join("; ") + "<br>Dial Up (Yellow): " + ((d.first_meeting && d.first_meeting.dial_up_yellow) || "") + "<br>Середина: " + ((d.middle_phase && d.middle_phase.under_pressure_starboard) || "") + "<br>Финал (Pusher / 5 с Hook): " + ((d.final_approach && d.final_approach.pusher) || "") + "<br>Финал (Leader): " + ((d.final_approach && d.final_approach.leader) || "");
+      });
+    }
+  });
+  window.registerCoachTool({
+    id: "heavypuff", label: "Порыв в сильный ветер",
+    run: function (p) {
+      return fetch("/api/v5/trener_docs/heavy_puff_card?boat_class=" + encodeURIComponent(p.boatClass) + "&tws=" + p.tws).then(function (r) { return r.json(); }).then(function (d) {
+        return "<b>Порыв (" + p.boatClass + ", " + p.tws + " уз · " + (d.is_heavy_air ? "сильный >=15 уз" : "умеренный") + ", сигнал «" + d.countdown_call + "»):</b> " + d.physics + "<br>Механизм класса: " + d.class_mechanism + "<ul><li>" + (d.sequence || []).join("</li><li>") + "</li></ul>";
+      });
+    }
+  });
+})();
+
+(function () {
+  if (!window.registerCoachTool) return;
+  window.registerCoachTool({
+    id: "penalty_c7", label: "Штраф C7 / Play 2",
+    run: function (p) {
+      return fetch("/api/v5/trener_docs/penalty_c7_calc?leg=1&lead_loa=" + p.gap).then(function (r) { return r.json(); }).then(function (d) {
+        return "<b>Штраф C7 (отрыв " + p.gap + " LOA):</b> " + d.verdict + "<br>Снятие: " + d.maneuver + " · Оборона сзади: Play 2 (" + d.play_2_loa + " LOA) · " + d.gate_status;
+      });
+    }
+  });
+  window.registerCoachTool({
+    id: "drills_27", label: "Упражнения (27 дриллов)",
+    run: function (p) {
+      return fetch("/api/v5/trener_docs/drills_catalog").then(function (r) { return r.json(); }).then(function (d) {
+        var sample = (d.items || []).slice(0, 6).map(function (x) { return x.drill; }).join(" · ");
+        return "<b>Каталог дриллов (" + (d.total || 0) + " шт., тренер " + p.coachId + "):</b> " + sample;
+      });
+    }
+  });
+})();
+
+(function () {
+  if (!window.registerCoachTool) return;
+  window.registerCoachTool({
+    id: "rc_dreyer", label: "РУ-яхта (Дрейер)",
+    run: function () {
+      return fetch("/api/v5/trener_docs/rc_rig_card").then(function (r) { return r.json(); }).then(function (d) {
+        return "<b>Настройка РУ-яхты (Дрейер):</b> " + d.sheet_balance + "<br>Складки (диагональ): " + ((d.wrinkles && d.wrinkles.diagonal_mid_to_clew) || "");
+      });
+    }
+  });
+})();

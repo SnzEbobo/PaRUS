@@ -1,0 +1,2275 @@
+{
+  "meta": {
+    "title": "Marine Glossary RU/EN + VHF + Scales",
+    "source": "BritNavDic3_1",
+    "terms_count": 295
+  },
+  "terms": [
+    {
+      "id": "abeam",
+      "en": "Abeam",
+      "ru": "Ha TpaBep3e",
+      "def_ru": "Ha TpaBep3e. /IMHuA B3rAAAa NO” NpAMbIM yrAOM K BopTy AOAKU",
+      "source_page": 3
+    },
+    {
+      "id": "according_to",
+      "en": "According to",
+      "ru": "CormacHo, B COOTBETCTBUN C",
+      "def_ru": "CormacHo, B COOTBETCTBUN C",
+      "source_page": 3
+    },
+    {
+      "id": "aft",
+      "en": "Aft",
+      "ru": "3a Kopmon",
+      "def_ru": "3a Kopmon.",
+      "source_page": 3
+    },
+    {
+      "id": "apparent_wind",
+      "en": "Apparent wind",
+      "ru": "BpimnenbHbii BeTep",
+      "def_ru": "BpimnenbHbii BeTep. BeTep KoTOpbIl OL yLaeTCA Ha 6opTy Bale AOAKU BO",
+      "source_page": 3
+    },
+    {
+      "id": "as_required",
+      "en": "As required",
+      "ru": "B cooTBetcTBun c Tpe6oBaHuAMH, Kak TpebyeTcA",
+      "def_ru": "B cooTBetcTBun c Tpe6oBaHuAMH, Kak TpebyeTcA",
+      "source_page": 3
+    },
+    {
+      "id": "athwartships",
+      "en": "Athwartships",
+      "ru": "Nonepek 7o4ku",
+      "def_ru": "Nonepek 7o4ku",
+      "source_page": 3
+    },
+    {
+      "id": "back",
+      "en": "Back",
+      "ru": "Ha3aq",
+      "def_ru": "Ha3aq. Backwards — ycTaHoBuTb Napyc Ha HABETPeHHY!O CTOPOHY, Tak YTO Ob! OH",
+      "source_page": 3
+    },
+    {
+      "id": "backstay",
+      "en": "Backstay",
+      "ru": "Tpoc mexkAy BepxHen YacTbIO MaHTbI VU 3aAHel YacTU AOAKH",
+      "def_ru": "Tpoc mexkAy BepxHen YacTbIO MaHTbI VU 3aAHel YacTU AOAKH.",
+      "source_page": 3
+    },
+    {
+      "id": "bank",
+      "en": "Bank",
+      "ru": "Mevb, 6aHka",
+      "def_ru": "Mevb, 6aHka",
+      "source_page": 3
+    },
+    {
+      "id": "battens",
+      "en": "Battens",
+      "ru": "[1aHKu v3 MAacTuKa UN MeTa/Aa, BCTABAAeMbIe B KAPMaHbl BHYTPU Napyca YTO Ob!",
+      "def_ru": "[1aHKu v3 MAacTuKa UN MeTa/Aa, BCTABAAeMbIe B KAPMaHbl BHYTPU Napyca YTO Ob!",
+      "source_page": 3
+    },
+    {
+      "id": "beam",
+      "en": "Beam",
+      "ru": "Camaa UMpoKaa YaCTb OAK MexKAY AByMA Ooptamu",
+      "def_ru": "Camaa UMpoKaa YaCTb OAK MexKAY AByMA Ooptamu",
+      "source_page": 3
+    },
+    {
+      "id": "beam_reach",
+      "en": "Beam reach",
+      "ru": "Kypc 704Ku Tandsuna",
+      "def_ru": "Kypc 704Ku Tandsuna. Kypc nonepek HanpaB7eHna BeTpa. Cambiii ObicTpbili Kypc Cc",
+      "source_page": 3
+    },
+    {
+      "id": "bear_away",
+      "en": "Bear away",
+      "ru": "YBauBaTbcaA Nog BeTep",
+      "def_ru": "YBauBaTbcaA Nog BeTep. YBOPayNBaTbCA OT NPENATCTBUA UA APyroN NOAKM No”,",
+      "source_page": 3
+    },
+    {
+      "id": "bearing",
+      "en": "Bearing",
+      "ru": "Nevexr",
+      "def_ru": "Nevexr. AMHuA B3rAAa Ha MPeAMET, U3ZMepeHHaA B rpafycax OTHOCUTEbHO CeBepa.",
+      "source_page": 3
+    },
+    {
+      "id": "block",
+      "en": "Block",
+      "ru": "B10K Yepe3 KOTOPbIN NPOXOAAT BepeBKU",
+      "def_ru": "B10K Yepe3 KOTOPbIN NPOXOAAT BepeBKU",
+      "source_page": 3
+    },
+    {
+      "id": "bolt_rope",
+      "en": "Bolt rope",
+      "ru": "Bepesxka, 4acTO NOKpbITaA TKaHbIO, BLUIUTAA B LUKAaTOpUHy Napyca AVIA yKpeneHna ero",
+      "def_ru": "Bepesxka, 4acTO NOKpbITaA TKaHbIO, BLUIUTAA B LUKAaTOpUHy Napyca AVIA yKpeneHna ero",
+      "source_page": 3
+    },
+    {
+      "id": "boom",
+      "en": "Boom",
+      "ru": "[uK",
+      "def_ru": "[uK. Pea. Topu30HTa/bHaa Tpy6a, npeAHa3sHayeHHaa AVIA Kpenenua napyca.",
+      "source_page": 3
+    },
+    {
+      "id": "boom_vang",
+      "en": "Boom Vang",
+      "ru": "OTTAKKa riKa",
+      "def_ru": "OTTAKKa riKa. OCHAaCTKa AXTbI NOSBO/AIOLAA Pery/MPOBaTb BbICOTY Ka Hay,",
+      "source_page": 3
+    },
+    {
+      "id": "bow",
+      "en": "Bow",
+      "ru": "Hoc AOAKu",
+      "def_ru": "Hoc AOAKu",
+      "source_page": 3
+    },
+    {
+      "id": "broach",
+      "en": "Broach",
+      "ru": "Bpouutr",
+      "def_ru": "Bpouutr. Tak xe Death roll. HeomkuganHbii pe3skuii NOBOPOT AOAKM Nog BO34eNcTBUeM",
+      "source_page": 4
+    },
+    {
+      "id": "bridge_wing",
+      "en": "Bridge wing",
+      "ru": "Kpbi10 MoctuKa",
+      "def_ru": "Kpbi10 MoctuKa",
+      "source_page": 4
+    },
+    {
+      "id": "broad_reach",
+      "en": "Broad reach",
+      "ru": "Kypc 704k Bakuitar",
+      "def_ru": "Kypc 704k Bakuitar. Kypc nonyTHoro BeTpa, Np KOTOPOM AOfKa ABU KETCA MOA,",
+      "source_page": 4
+    },
+    {
+      "id": "by_means_of",
+      "en": "By means of",
+      "ru": "MlocpegcTBom",
+      "def_ru": "MlocpegcTBom",
+      "source_page": 4
+    },
+    {
+      "id": "buoy",
+      "en": "Buoy",
+      "ru": "Byi",
+      "def_ru": "Byi. Nraparouun npeAmert AA HaBUraln UA AA LUBapTOBKHK. Moker ObITb U3ZTOTOB/eH",
+      "source_page": 4
+    },
+    {
+      "id": "by_the_lee",
+      "en": "By the lee",
+      "ru": "Ha yy>Kom ravce",
+      "def_ru": "Ha yy>Kom ravce. NonyTHbIi Kypc AXTbI MPU KOTOPOM BeTep HanpaB/ieH C TOO Ke",
+      "source_page": 4
+    },
+    {
+      "id": "cable",
+      "en": "Cable",
+      "ru": "1) Akopb-yenb 2) KaHaT 3) KAGeNbTOB",
+      "def_ru": "1) Akopb-yenb 2) KaHaT 3) KAGeNbTOB",
+      "source_page": 4
+    },
+    {
+      "id": "cardinal_buoy",
+      "en": "Cardinal buoy",
+      "ru": "KapgvnanbHpin by",
+      "def_ru": "KapgvnanbHpin by",
+      "source_page": 4
+    },
+    {
+      "id": "cardinal_point",
+      "en": "Cardinal point",
+      "ru": "[naBHbii pym6, cTopoHa cBeTa",
+      "def_ru": "[naBHbii pym6, cTopoHa cBeTa",
+      "source_page": 4
+    },
+    {
+      "id": "call_sign",
+      "en": "Call sign",
+      "ru": "Paguono3biBHOoN KopabA",
+      "def_ru": "Paguono3biBHOoN KopabA",
+      "source_page": 4
+    },
+    {
+      "id": "cam_cleat",
+      "en": "Cam cleat",
+      "ru": "YTKa A/1A KPeNnAeHUA LUKOTOB MU aOB Ha Ma/eHbKMx AOA Kax, FA,e HEOOxOAMMO",
+      "def_ru": "YTKa A/1A KPeNnAeHUA LUKOTOB MU aOB Ha Ma/eHbKMx AOA Kax, FA,e HEOOxOAMMO",
+      "source_page": 4
+    },
+    {
+      "id": "capsize",
+      "en": "Capsize",
+      "ru": "NepeBopoT AOAKM, KOrfa KOHYUK MauTbI YXOAUT NO”, BOAY",
+      "def_ru": "NepeBopoT AOAKM, KOrfa KOHYUK MauTbI YXOAUT NO”, BOAY",
+      "source_page": 4
+    },
+    {
+      "id": "catboat",
+      "en": "Catboat",
+      "ru": "KuneBaa A0AKM OCHAaLL|eHHaA TO/bKO Napycom rpot",
+      "def_ru": "KuneBaa A0AKM OCHAaLL|eHHaA TO/bKO Napycom rpot",
+      "source_page": 4
+    },
+    {
+      "id": "centerboard",
+      "en": "Centerboard",
+      "ru": "LUBept",
+      "def_ru": "LUBept. BbiABuKHON 6e3 GanNacTHbIN Kb Ha AOAKE PacnO/OKeHHbIN B LIEHTpe,",
+      "source_page": 4
+    },
+    {
+      "id": "chafe",
+      "en": "Chafe",
+      "ru": "Noteptoctu",
+      "def_ru": "Noteptoctu. O napycHou TKaHM.",
+      "source_page": 4
+    },
+    {
+      "id": "chain",
+      "en": "Chain",
+      "ru": "Llenb",
+      "def_ru": "Llenb",
+      "source_page": 4
+    },
+    {
+      "id": "chain_plate",
+      "en": "Chain plate",
+      "ru": "Touka Kpen“eHua Tanpenos CTOAYerO Take/aka K KOpnycy",
+      "def_ru": "Touka Kpen“eHua Tanpenos CTOAYerO Take/aka K KOpnycy",
+      "source_page": 4
+    },
+    {
+      "id": "charter",
+      "en": "Charter",
+      "ru": "ApeHAOBaTb AXTY",
+      "def_ru": "ApeHAOBaTb AXTY",
+      "source_page": 4
+    },
+    {
+      "id": "chop",
+      "en": "Chop",
+      "ru": "Bapawku",
+      "def_ru": "Bapawku. MpumMeHuteAbHo K BOAHaM. KopoTKue KpyTble BOAHbI",
+      "source_page": 4
+    },
+    {
+      "id": "clutch",
+      "en": "Clutch",
+      "ru": "Cronop Ayia BepeBku",
+      "def_ru": "Cronop Ayia BepeBku.",
+      "source_page": 4
+    },
+    {
+      "id": "cleat",
+      "en": "Cleat",
+      "ru": "YtKa",
+      "def_ru": "YtKa. LUBaptoBaa yTKa. Mpucnocobennve AA PuKCayMu BepeBKU yAepxKuBatowen",
+      "source_page": 5
+    },
+    {
+      "id": "clevis_pin",
+      "en": "Clevis pin",
+      "ru": "Metannuyeckui NoANpy>XUHeHHbI CTep»KeHEK BHYTPU KapaOuHoB AVIA PUKCAaLMN UX",
+      "def_ru": "Metannuyeckui NoANpy>XUHeHHbI CTep»KeHEK BHYTPU KapaOuHoB AVIA PUKCAaLMN UX",
+      "source_page": 5
+    },
+    {
+      "id": "clew",
+      "en": "Clew",
+      "ru": "LUKoTOBbIN yron Napyca",
+      "def_ru": "LUKoTOBbIN yron Napyca. HuxKHU yro” Napyca, HanpaB/eHHbI B CTOPOHy KOpMbI.",
+      "source_page": 5
+    },
+    {
+      "id": "close_hauled",
+      "en": "Close hauled",
+      "ru": "Kypc nofku",
+      "def_ru": "Kypc nofku. ToHOUHbIN GenAeBUHA. MakcumMaAbHO OCTPpbIN yron MexKAY KyPCOM",
+      "source_page": 5
+    },
+    {
+      "id": "ha3bahua",
+      "en": "Ha3BaHuA",
+      "ru": "«sailing upwind», «on the wind», «beating»",
+      "def_ru": "«sailing upwind», «on the wind», «beating»",
+      "source_page": 5
+    },
+    {
+      "id": "close_reach",
+      "en": "Close reach",
+      "ru": "Kypc 704ku",
+      "def_ru": "Kypc 704ku. Bengesuna. Mexay ran@BuHAOM U FOHOUHbIM OeNAeBUHAOM.",
+      "source_page": 5
+    },
+    {
+      "id": "cockpit",
+      "en": "Cockpit",
+      "ru": "Koknut",
+      "def_ru": "Koknut. Mecto Ha nany6e AXTbI, Fe pacnO/O>KeH JKUNAK BO BPeMA ABUKEHHA.",
+      "source_page": 5
+    },
+    {
+      "id": "convoy",
+      "en": "Convoy",
+      "ru": "BoeHHbIii KOHBON, KapaBaH",
+      "def_ru": "BoeHHbIii KOHBON, KapaBaH",
+      "source_page": 5
+    },
+    {
+      "id": "condition",
+      "en": "Condition",
+      "ru": "CoctoaHue",
+      "def_ru": "CoctoaHue",
+      "source_page": 5
+    },
+    {
+      "id": "coveralls",
+      "en": "Coveralls",
+      "ru": "Pabounii KoM6uHe30H",
+      "def_ru": "Pabounii KoM6uHe30H",
+      "source_page": 5
+    },
+    {
+      "id": "course",
+      "en": "Course",
+      "ru": "Kypc cyfHa",
+      "def_ru": "Kypc cyfHa",
+      "source_page": 5
+    },
+    {
+      "id": "compass",
+      "en": "Compass",
+      "ru": "Komnac",
+      "def_ru": "Komnac",
+      "source_page": 5
+    },
+    {
+      "id": "compatibility",
+      "en": "Compatibility",
+      "ru": "CopmectumoctTb",
+      "def_ru": "CopmectumoctTb",
+      "source_page": 5
+    },
+    {
+      "id": "close_coupled_towing",
+      "en": "Close-coupled towing",
+      "ru": "bykcupoBkKa BMOTHYt0",
+      "def_ru": "bykcupoBkKa BMOTHYt0",
+      "source_page": 5
+    },
+    {
+      "id": "cunningham",
+      "en": "Cunningham",
+      "ru": "Ottakka Kanurxema",
+      "def_ru": "Ottakka Kanurxema. Cuctema 6/0KOB UM BEpeBOK, UCNO/b3yeMaa AVIA",
+      "source_page": 5
+    },
+    {
+      "id": "current",
+      "en": "Current",
+      "ru": "TeyeHve",
+      "def_ru": "TeyeHve",
+      "source_page": 5
+    },
+    {
+      "id": "cutter",
+      "en": "Cutter",
+      "ru": "Tun napycHoro BOOpy>KeHUA Np KOTOPOM MauTa CMeLL",
+      "def_ru": "Tun napycHoro BOOpy>KeHUA Np KOTOPOM MauTa CMeLL.eHa HEMHOPO UV HAaXOAMTCA",
+      "source_page": 5
+    },
+    {
+      "id": "crane",
+      "en": "Crane",
+      "ru": "No4beMHbIN Kpan, CTpea KpaHa",
+      "def_ru": "No4beMHbIN Kpan, CTpea KpaHa",
+      "source_page": 5
+    },
+    {
+      "id": "dagger_board",
+      "en": "Dagger board",
+      "ru": "Lspept",
+      "def_ru": "Lspept.Tun 6e36annacTHOro KUAA, KOTOPbIN NOAHUMAaeTCA MU ONyCcKaeTCA",
+      "source_page": 5
+    },
+    {
+      "id": "daymarks",
+      "en": "Daymarks",
+      "ru": "NpeaynpexfAatouyne Mapkepbl, yCTaHOB/IEHHbIe Kak MPaBUO Ha LUeCTaXx B MeCTaXx",
+      "def_ru": "NpeaynpexfAatouyne Mapkepbl, yCTaHOB/IEHHbIe Kak MPaBUO Ha LUeCTaXx B MeCTaXx",
+      "source_page": 5
+    },
+    {
+      "id": "dead_reckoning",
+      "en": "Dead reckoning",
+      "ru": "Cuucaumaa TouKa",
+      "def_ru": "Cuucaumaa TouKa. KoopAunatbl cyfAHa, NOAyYeHHbIe NYTEM HABUral|MOHHOrO",
+      "source_page": 6
+    },
+    {
+      "id": "death_roll",
+      "en": "Death roll",
+      "ru": "NepeBopot unu 6pouuer Ha BeTep",
+      "def_ru": "NepeBopot unu 6pouuer Ha BeTep. OObINHO NPOUCXOANT Np ABUKeHUN Ha",
+      "source_page": 6
+    },
+    {
+      "id": "decrease",
+      "en": "Decrease",
+      "ru": "YMeHblwaTb, YMeHbLUATbCA B pa3sMepax",
+      "def_ru": "YMeHblwaTb, YMeHbLUATbCA B pa3sMepax",
+      "source_page": 6
+    },
+    {
+      "id": "deviate",
+      "en": "Deviate",
+      "ru": "OTKAOHATBCA",
+      "def_ru": "OTKAOHATBCA",
+      "source_page": 6
+    },
+    {
+      "id": "depth",
+      "en": "Depth",
+      "ru": "['ny6unHa",
+      "def_ru": "['ny6unHa",
+      "source_page": 6
+    },
+    {
+      "id": "deck",
+      "en": "Deck",
+      "ru": "Nany6a",
+      "def_ru": "Nany6a. To, YTO HakpbIBaeT CBepxy Kopnyc",
+      "source_page": 6
+    },
+    {
+      "id": "depth_sounder",
+      "en": "Depth sounder",
+      "ru": "lar",
+      "def_ru": "lar. U3meputenb ray6uHbl",
+      "source_page": 6
+    },
+    {
+      "id": "deviation",
+      "en": "Deviation",
+      "ru": "AeBuauna",
+      "def_ru": "AeBuauna. Oun6Ka, BHOCUMaA B NOKa3aHuA MarHUTHOrO KOMNaCa M3-3a BO3AeUCTBUA",
+      "source_page": 6
+    },
+    {
+      "id": "dew_point",
+      "en": "Dew point",
+      "ru": "TouKa pocbi",
+      "def_ru": "TouKa pocbi. Temnepatypa Bo3Ayxa, MPU KOTOpONU cofep»Kalyviica B HEM Nap",
+      "source_page": 6
+    },
+    {
+      "id": "discharging",
+      "en": "Discharging",
+      "ru": "Boirpy3Ka",
+      "def_ru": "Boirpy3Ka",
+      "source_page": 6
+    },
+    {
+      "id": "distress_message",
+      "en": "Distress message",
+      "ru": "Coo6umeHnve o GeAcTBUN",
+      "def_ru": "Coo6umeHnve o GeAcTBUN",
+      "source_page": 6
+    },
+    {
+      "id": "dinghy",
+      "en": "Dinghy",
+      "ru": "Manenbkaa A0fKa, KaK NpaBuio CO LUIBEPTOM",
+      "def_ru": "Manenbkaa A0fKa, KaK NpaBuio CO LUIBEPTOM",
+      "source_page": 6
+    },
+    {
+      "id": "dividers",
+      "en": "Dividers",
+      "ru": "LUtypmaHckKui yMpkyAb",
+      "def_ru": "LUtypmaHckKui yMpkyAb. VHCTpyMeHT AVIA U3MepeHUA paccTOoAHU Ha KapTe.",
+      "source_page": 6
+    },
+    {
+      "id": "discharge",
+      "en": "Discharge",
+      "ru": "BpirpyxaTb; COpacbiBaTb",
+      "def_ru": "BpirpyxaTb; COpacbiBaTb",
+      "source_page": 6
+    },
+    {
+      "id": "downwind",
+      "en": "Downwind",
+      "ru": "Kypc 704ku PopseBuHA",
+      "def_ru": "Kypc 704ku PopseBuHA. ABU>KeHVe KyPCOM B HanpaB/eHUN TOK TOYKN Kyfa AYeT",
+      "source_page": 6
+    },
+    {
+      "id": "draft",
+      "en": "Draft",
+      "ru": "(1) OcagKa",
+      "def_ru": "(1) OcagKa. PaccToAHue Me>KAY NOBEPXHOCTbIO BOA UM Camo rAy6oOKON TONKON Kopnyca.",
+      "source_page": 6
+    },
+    {
+      "id": "ease",
+      "en": "Ease",
+      "ru": "NotpaButb",
+      "def_ru": "NotpaButb. OTnycTuTb",
+      "source_page": 6
+    },
+    {
+      "id": "ebb",
+      "en": "Ebb",
+      "ru": "Ot~vBHoe TeyeHue",
+      "def_ru": "Ot~vBHoe TeyeHue",
+      "source_page": 6
+    },
+    {
+      "id": "environmental_protection",
+      "en": "Environmental protection",
+      "ru": "3aujuta oKpy>Kalollen cpeAbl",
+      "def_ru": "3aujuta oKpy>Kalollen cpeAbl",
+      "source_page": 6
+    },
+    {
+      "id": "emergency_signal",
+      "en": "Emergency signal",
+      "ru": "ABapuiinbii curHaa, CurHaA TpeBoru",
+      "def_ru": "ABapuiinbii curHaa, CurHaA TpeBoru",
+      "source_page": 6
+    },
+    {
+      "id": "extinguisher",
+      "en": "Extinguisher",
+      "ru": "OrHeTyLUUTe/b",
+      "def_ru": "OrHeTyLUUTe/b",
+      "source_page": 7
+    },
+    {
+      "id": "fathom",
+      "en": "Fathom",
+      "ru": "Mopckaa ca>KeHb",
+      "def_ru": "Mopckaa ca>KeHb",
+      "source_page": 7
+    },
+    {
+      "id": "fender",
+      "en": "Fender",
+      "ru": "KpaHeu",
+      "def_ru": "KpaHeu. HafyBHou 6a70H Npefs,OxpaHAHOLMi KOpNyc AOAKUM OT CTOAKHOBeHMA C",
+      "source_page": 7
+    },
+    {
+      "id": "fetch",
+      "en": "Fetch",
+      "ru": "(1) PaccTtoaHue 40 OTKPbITOM BOAbI Ha KOTOPOM BbIpactaloT BOMHbI",
+      "def_ru": "(1) PaccTtoaHue 40 OTKPbITOM BOAbI Ha KOTOPOM BbIpactaloT BOMHbI",
+      "source_page": 7
+    },
+    {
+      "id": "flood",
+      "en": "Flood",
+      "ru": "MpuauBHoe TeyeHnue",
+      "def_ru": "MpuauBHoe TeyeHnue",
+      "source_page": 7
+    },
+    {
+      "id": "fix",
+      "en": "Fix",
+      "ru": "Kpenutb, 3aKpenATb",
+      "def_ru": "Kpenutb, 3aKpenATb",
+      "source_page": 7
+    },
+    {
+      "id": "fire_fighting",
+      "en": "Fire fighting",
+      "ru": "Bopb6a c orHem",
+      "def_ru": "Bopb6a c orHem",
+      "source_page": 7
+    },
+    {
+      "id": "fire_fighting_equipment",
+      "en": "Fire fighting equipment",
+      "ru": "MpotuBono»xapHoe o6bo0pysAoBaHue",
+      "def_ru": "MpotuBono»xapHoe o6bo0pysAoBaHue",
+      "source_page": 7
+    },
+    {
+      "id": "foils",
+      "en": "Foils",
+      "ru": "Kurb, nepo pyaa, napyca",
+      "def_ru": "Kurb, nepo pyaa, napyca.",
+      "source_page": 7
+    },
+    {
+      "id": "foot",
+      "en": "Foot",
+      "ru": "(1) Hu>kHaa KpomKa napyca",
+      "def_ru": "(1) Hu>kHaa KpomKa napyca. (2) Kypc moAHee roHoyHoOro GerAeBuHAa, C We/bIo “ATH",
+      "source_page": 7
+    },
+    {
+      "id": "follow",
+      "en": "Follow",
+      "ru": "Crefosart",
+      "def_ru": "Crefosart. Follow me: Cnesyite 3a Hamu",
+      "source_page": 7
+    },
+    {
+      "id": "forestay",
+      "en": "Forestay",
+      "ru": "LUtar",
+      "def_ru": "LUtar. Tpoc COeANHAIOLUNN HOC AOAKM UM BEpLUVHy MauTbI",
+      "source_page": 7
+    },
+    {
+      "id": "freeboard",
+      "en": "Freeboard",
+      "ru": "Bbicota HafBOAHOro GopTa AOAKU",
+      "def_ru": "Bbicota HafBOAHOro GopTa AOAKU",
+      "source_page": 7
+    },
+    {
+      "id": "furl",
+      "en": "Furl",
+      "ru": "3akpyuuBatb napyc c WeAbio ero yOopKu",
+      "def_ru": "3akpyuuBatb napyc c WeAbio ero yOopKu",
+      "source_page": 7
+    },
+    {
+      "id": "gaff",
+      "en": "Gaff",
+      "ru": "Tapenb",
+      "def_ru": "Tapenb. Mk, pea, pacnooKeHHbIi HaBepxy radeAbHOrO NapycHoro BOOpyKeHUA",
+      "source_page": 7
+    },
+    {
+      "id": "gaff_rig",
+      "en": "Gaff rig",
+      "ru": "FapenbHoe napycHoe Boopy>KeHue",
+      "def_ru": "FapenbHoe napycHoe Boopy>KeHue. TpaAvliMoHHoe napycHoe Boopy>kKeHue,",
+      "source_page": 7
+    },
+    {
+      "id": "galley",
+      "en": "Galley",
+      "ru": "KyxHa Ha 104Ke",
+      "def_ru": "KyxHa Ha 104Ke.",
+      "source_page": 7
+    },
+    {
+      "id": "garbage_management",
+      "en": "Garbage management",
+      "ru": "O6paujennue c mycopom",
+      "def_ru": "O6paujennue c mycopom. YOopka, yK/AafKa, YTHAM3aLA",
+      "source_page": 7
+    },
+    {
+      "id": "gear",
+      "en": "Gear",
+      "ru": "(1) Kopo6ka nepegay, npucnocoGreune, ycTpoiicTBo",
+      "def_ru": "(1) Kopo6ka nepegay, npucnocoGreune, ycTpoiicTBo. (2) Nepegaya Bnepeg urn HazaA,",
+      "source_page": 7
+    },
+    {
+      "id": "genoa",
+      "en": "Genoa",
+      "ru": "[enya",
+      "def_ru": "[enya. AIMHHbIN CTaKCe/b, 3AXOAALYM LUKOTOBbIM Yr/10M 3a MauTy",
+      "source_page": 7
+    },
+    {
+      "id": "gooseneck",
+      "en": "Gooseneck",
+      "ru": "Beptator AA Pukcaun ruka K MayTe",
+      "def_ru": "Beptator AA Pukcaun ruka K MayTe",
+      "source_page": 7
+    },
+    {
+      "id": "goods",
+      "en": "Goods",
+      "ru": "Ipy3bl, TOBapbI",
+      "def_ru": "Ipy3bl, TOBapbI",
+      "source_page": 7
+    },
+    {
+      "id": "gps_global_positioning_system",
+      "en": "GPS (Global Positioning System)",
+      "ru": "CnyTHuKoBaaA HaBuralyMoHHaa cuctema",
+      "def_ru": "CnyTHuKoBaaA HaBuralyMoHHaa cuctema",
+      "source_page": 8
+    },
+    {
+      "id": "grommet",
+      "en": "Grommet",
+      "ru": "/ltoBepc",
+      "def_ru": "/ltoBepc. MacTuKOBOe UM METAAAUYECKOE KOLO, 3ANPeCCOBaHHOe B Napyc AA",
+      "source_page": 8
+    },
+    {
+      "id": "guy",
+      "en": "Guy",
+      "ru": "HaBeTpeHHbIi cnuHakep-WKOT (ynpaB/AtouaA BepeBka), KOTOpaA NpuKpenAeTca Yepe3",
+      "def_ru": "HaBeTpeHHbIi cnuHakep-WKOT (ynpaB/AtouaA BepeBka), KOTOpaA NpuKpenAeTca Yepe3",
+      "source_page": 8
+    },
+    {
+      "id": "halyard",
+      "en": "Halyard",
+      "ru": "®an",
+      "def_ru": "®an. Bepeska, npeAna3sHayeHHaa AVA NO”Abéema Napyca Ha MauTy.",
+      "source_page": 8
+    },
+    {
+      "id": "hanks",
+      "en": "Hanks",
+      "ru": "KapaOunbl, pacno7O»KeHHble Yepe3 NPOMEKYTOK, KOTOPbIMM CTAKCe/1b KPenuUTCA K LUTary",
+      "def_ru": "KapaOunbl, pacno7O»KeHHble Yepe3 NPOMEKYTOK, KOTOPbIMM CTAKCe/1b KPenuUTCA K LUTary.",
+      "source_page": 8
+    },
+    {
+      "id": "handle",
+      "en": "Handle",
+      "ru": "Pyuka Yero-1n60",
+      "def_ru": "Pyuka Yero-1n60. Winch hanlde: /e6egounaa pyyka",
+      "source_page": 8
+    },
+    {
+      "id": "hatch",
+      "en": "Hatch",
+      "ru": "May6ubii 70K",
+      "def_ru": "May6ubii 70K. Escape hatch: ABapuiHbiii AtOK",
+      "source_page": 8
+    },
+    {
+      "id": "head",
+      "en": "Head",
+      "ru": "(1) PanoBblii yron napyca (2) BaHHaa Man TyaneT Ha AoAKe (3) HaaAbHuK",
+      "def_ru": "(1) PanoBblii yron napyca (2) BaHHaa Man TyaneT Ha AoAKe (3) HaaAbHuK",
+      "source_page": 8
+    },
+    {
+      "id": "headphones",
+      "en": "Headphones",
+      "ru": "HaywHuku ronoBHble",
+      "def_ru": "HaywHuku ronoBHble",
+      "source_page": 8
+    },
+    {
+      "id": "head_up",
+      "en": "Head up",
+      "ru": "NpuBoAutca",
+      "def_ru": "NpuBoAutca. YMeHbLUIAaTb YrOA M@*KAY KYPCOM AOAKU VM HanpaB/eHue UCTUHHOrO",
+      "source_page": 8
+    },
+    {
+      "id": "header",
+      "en": "Header",
+      "ru": "U3meHeHne HanpaB/eHnA BeTPpa U13-3a KOTOPOrO /O/Ka BbIHYKA,eHa UZMEHUTb KYPCc",
+      "def_ru": "U3meHeHne HanpaB/eHnA BeTPpa U13-3a KOTOPOrO /O/Ka BbIHYKA,eHa UZMEHUTb KYPCc",
+      "source_page": 8
+    },
+    {
+      "id": "headsail",
+      "en": "Headsail",
+      "ru": "1060 napyc cTOAWMi Bnepegu rpota",
+      "def_ru": "1060 napyc cTOAWMi Bnepegu rpota",
+      "source_page": 8
+    },
+    {
+      "id": "headstay",
+      "en": "Headstay",
+      "ru": "Nepeguui witar",
+      "def_ru": "Nepeguui witar. Tpoc COeANHABLUM HOC AOAKM VU BepXx MauTbI",
+      "source_page": 8
+    },
+    {
+      "id": "heavy_air",
+      "en": "Heavy air",
+      "ru": "CuAbHbIN BeTep",
+      "def_ru": "CuAbHbIN BeTep",
+      "source_page": 8
+    },
+    {
+      "id": "heel",
+      "en": "Heel",
+      "ru": "Kpeu uv onpoKuAbiBaHnve AOAKU Ha OAHY CTOPOHy",
+      "def_ru": "Kpeu uv onpoKuAbiBaHnve AOAKU Ha OAHY CTOPOHy",
+      "source_page": 8
+    },
+    {
+      "id": "helm",
+      "en": "Helm",
+      "ru": "(1) Litypsaa uu pymnenb",
+      "def_ru": "(1) Litypsaa uu pymnenb. (2) CroBo, onpeferatouwee HEOOXOAMMOCTb NOUCcKa GanaHca",
+      "source_page": 8
+    },
+    {
+      "id": "helmsman",
+      "en": "Helmsman",
+      "ru": "Py7esoi",
+      "def_ru": "Py7esoi. Yenosek ynpaBAAIOLMii AOAKON 3a LUTYpBa/OM.",
+      "source_page": 8
+    },
+    {
+      "id": "hike",
+      "en": "Hike",
+      "ru": "OTKpeHuBaTb",
+      "def_ru": "OTKpeHuBaTb. BbIBELUIMBaTbCA 3a OOPT C Le/IbIO YMeHbLUEHUA KpeHa JAOAK.",
+      "source_page": 8
+    },
+    {
+      "id": "hiking_stick",
+      "en": "Hiking stick",
+      "ru": "YanuHuterb pymneaa",
+      "def_ru": "YanuHuterb pymneaa. [IpumMeHAeTCA NP OTKPeEHUBaHU.",
+      "source_page": 8
+    },
+    {
+      "id": "hoist",
+      "en": "Hoist",
+      "ru": "NogHumatb napyc",
+      "def_ru": "NogHumatb napyc",
+      "source_page": 8
+    },
+    {
+      "id": "hold",
+      "en": "Hold",
+      "ru": "Tptom",
+      "def_ru": "Tptom",
+      "source_page": 8
+    },
+    {
+      "id": "hole",
+      "en": "Hole",
+      "ru": "Mpo6ouna",
+      "def_ru": "Mpo6ouna",
+      "source_page": 9
+    },
+    {
+      "id": "horn_cleat",
+      "en": "Horn cleat",
+      "ru": "Cko6xKa B Buse 6yKBbI T, DUKCUpyroLaA OT BbINaAeHUA LUTUT KPenALLM BaHT",
+      "def_ru": "Cko6xKa B Buse 6yKBbI T, DUKCUpyroLaA OT BbINaAeHUA LUTUT KPenALLM BaHT",
+      "source_page": 9
+    },
+    {
+      "id": "hull",
+      "en": "Hull",
+      "ru": "Kopnyc A04ku",
+      "def_ru": "Kopnyc A04ku",
+      "source_page": 9
+    },
+    {
+      "id": "icebreaking_tug",
+      "en": "Icebreaking tug",
+      "ru": "/legoKon-6yKcup",
+      "def_ru": "/legoKon-6yKcup",
+      "source_page": 9
+    },
+    {
+      "id": "increase",
+      "en": "Increase",
+      "ru": "YBeAuuNBaTb",
+      "def_ru": "YBeAuuNBaTb",
+      "source_page": 9
+    },
+    {
+      "id": "indicate",
+      "en": "Indicate",
+      "ru": "Yka3bIBaTb",
+      "def_ru": "Yka3bIBaTb",
+      "source_page": 9
+    },
+    {
+      "id": "in_irons",
+      "en": "In irons",
+      "ru": "OcTaHOBKa AOAKU B NONOKEHUU NPOTHB BeTpa",
+      "def_ru": "OcTaHOBKa AOAKU B NONOKEHUU NPOTHB BeTpa. CTOAHME B ACBEHTUKE.",
+      "source_page": 9
+    },
+    {
+      "id": "jack_lines",
+      "en": "Jack lines",
+      "ru": "LUTopmospie 7eepa",
+      "def_ru": "LUTopmospie 7eepa. BepeBkU AAMKM MM TPOCbI NPOTAHYTHIe BA Ob NavyOb! AA",
+      "source_page": 9
+    },
+    {
+      "id": "jammer",
+      "en": "Jammer",
+      "ru": "CnvHAoK",
+      "def_ru": "CnvHAoK. 3akycbiBalolee YCTPOUCTBO AVIA ObICTPON MuKcaliuu BepeBKH.",
+      "source_page": 9
+    },
+    {
+      "id": "jib",
+      "en": "Jib",
+      "ru": "Ctrakcenb",
+      "def_ru": "Ctrakcenb. MakcumMa/bHO YacTO Ucno/b3yeMbIN NepeAHUn napyc.",
+      "source_page": 9
+    },
+    {
+      "id": "jibe",
+      "en": "Jibe",
+      "ru": "W3meHeHve raca Npu ABY>KeHUM NONYTHbIM Kypcom",
+      "def_ru": "W3meHeHve raca Npu ABY>KeHUM NONYTHbIM Kypcom. MoBopoT PopAeBUH A.",
+      "source_page": 9
+    },
+    {
+      "id": "jury_rigging",
+      "en": "Jury-rigging",
+      "ru": "BpemeHHaa OukcalvA NOBpexAeHHOrO O6oOpyfA0BaHuA",
+      "def_ru": "BpemeHHaa OukcalvA NOBpexAeHHOrO O6oOpyfA0BaHuA.",
+      "source_page": 9
+    },
+    {
+      "id": "kedge",
+      "en": "Kedge",
+      "ru": "Ucno7b30BaHue AKOPA AVIA CHATUA AXTbI C Me/M",
+      "def_ru": "Ucno7b30BaHue AKOPA AVIA CHATUA AXTbI C Me/M.",
+      "source_page": 9
+    },
+    {
+      "id": "keel",
+      "en": "Keel",
+      "ru": "Ku7b",
+      "def_ru": "Ku7b. NOABOAHbIM NAABHUK AXTbI, CHAO KEHHbIN OannacToM, NpegoTBpalarowyni",
+      "source_page": 9
+    },
+    {
+      "id": "keelboat",
+      "en": "Keelboat",
+      "ru": "Kujesaa A0AKa",
+      "def_ru": "Kujesaa A0AKa.",
+      "source_page": 9
+    },
+    {
+      "id": "keep_records",
+      "en": "Keep records",
+      "ru": "Bectu 3anucu B Cyf,0BOM kypHave",
+      "def_ru": "Bectu 3anucu B Cyf,0BOM kypHave. Bectu yuet",
+      "source_page": 9
+    },
+    {
+      "id": "keep_clear",
+      "en": "Keep clear",
+      "ru": "Jep»kuTecb nofanbue",
+      "def_ru": "Jep»kuTecb nofanbue. He Mewaiite. CTOpOHUTcA ( B NapyCcHbIx TOHKax )",
+      "source_page": 9
+    },
+    {
+      "id": "keep_watch_on_my_watch",
+      "en": "Keep watch. On my watch",
+      "ru": "Hectu saxty",
+      "def_ru": "Hectu saxty. Ha mMoel BaxTe",
+      "source_page": 9
+    },
+    {
+      "id": "ketch",
+      "en": "Ketch",
+      "ru": "Key",
+      "def_ru": "Key. CrapvHHoe ABYXMaYTOBOe NapycHoe BOOpy>KeHHe, NPY KOTOPOM 3afHAA MayTa",
+      "source_page": 9
+    },
+    {
+      "id": "knot",
+      "en": "Knot",
+      "ru": "(1) Y3er",
+      "def_ru": "(1) Y3er. Equxnuua u3MepeHuaA CKOPOCTH MAM CKOpOCTU BeTpa Ha Mope. OfHa MAA B Hac.",
+      "source_page": 9
+    },
+    {
+      "id": "lateen",
+      "en": "Lateen",
+      "ru": "JlaTuHCKui PuK B TpeyrO/bHOM NapyCcHOM BOopyKeHUU",
+      "def_ru": "JlaTuHCKui PuK B TpeyrO/bHOM NapyCcHOM BOopyKeHUU",
+      "source_page": 9
+    },
+    {
+      "id": "lateen_rig",
+      "en": "Lateen rig",
+      "ru": "/laTuHcKoe napycHoe Boopy>KeHve",
+      "def_ru": "/laTuHcKoe napycHoe Boopy>KeHve. CTapuHHOe NapycHoe BOOpy>KeHue, Np",
+      "source_page": 10
+    },
+    {
+      "id": "lateen_sail",
+      "en": "Lateen sail",
+      "ru": "JatuHckuii napyc",
+      "def_ru": "JatuHckuii napyc. Napyc TpeyroAbHou dopmpl.",
+      "source_page": 10
+    },
+    {
+      "id": "latitude",
+      "en": "Latitude",
+      "ru": "LUupota",
+      "def_ru": "LUupota. KoopAuuatpl no napazrevaM, U3MeHAIOLUNECA OT 90 rpafycoB ceBepa 0 90",
+      "source_page": 10
+    },
+    {
+      "id": "layline",
+      "en": "Layline",
+      "ru": "Kypc A04Ku KOTOPbIN NO3BO/AET BbINT Ha KYPCOBYtO TOUKY, FOHOUHbIN Oy AtOObIM",
+      "def_ru": "Kypc A04Ku KOTOPbIN NO3BO/AET BbINT Ha KYPCOBYtO TOUKY, FOHOUHbIN Oy AtOObIM",
+      "source_page": 10
+    },
+    {
+      "id": "lead",
+      "en": "Lead",
+      "ru": "Norou rukalwkoTa, NOrOH CTaKCe/b LUKOTa",
+      "def_ru": "Norou rukalwkoTa, NOrOH CTaKCe/b LUKOTa. CucTemMa AVIA HaCcTpONKU TBUCTa Napyca.",
+      "source_page": 10
+    },
+    {
+      "id": "lee_shore",
+      "en": "Lee shore",
+      "ru": "beperosaa AUHMA C NOABETPeEHHOM CTOPOHbI AOAKM Ha KOTOpyWo AyeT BeTep",
+      "def_ru": "beperosaa AUHMA C NOABETPeEHHOM CTOPOHbI AOAKM Ha KOTOpyWo AyeT BeTep.",
+      "source_page": 10
+    },
+    {
+      "id": "leeboard",
+      "en": "Leeboard",
+      "ru": "OnyckatouMiica LUIBeEpT, HO pacnOAOKeHHbI Ha BHELUHEM OopTy AOAKH",
+      "def_ru": "OnyckatouMiica LUIBeEpT, HO pacnOAOKeHHbI Ha BHELUHEM OopTy AOAKH.",
+      "source_page": 10
+    },
+    {
+      "id": "leech",
+      "en": "Leech",
+      "ru": "3a4HAA WKaTOpUHa",
+      "def_ru": "3a4HAA WKaTOpUHa. 3afHAA KPOMKa Napyca.",
+      "source_page": 10
+    },
+    {
+      "id": "leeway",
+      "en": "Leeway",
+      "ru": "Alpen nog BeTep",
+      "def_ru": "Alpen nog BeTep.",
+      "source_page": 10
+    },
+    {
+      "id": "leeward",
+      "en": "Leeward",
+      "ru": "llogBeTpeHHaa cTopora",
+      "def_ru": "llogBeTpeHHaa cTopora. ABuKeHie B NONYTHOM HanpaB/eHun. YXOAMTb OT BeTpa.",
+      "source_page": 10
+    },
+    {
+      "id": "lifeline",
+      "en": "Lifeline",
+      "ru": "AeepHbii Tpoc",
+      "def_ru": "AeepHbii Tpoc. Tpoc, nogAepxuBaembiii CTOMKaMU Ha Nany6ou AA NpesOTBpalyeHuA",
+      "source_page": 10
+    },
+    {
+      "id": "lift",
+      "en": "Lift",
+      "ru": "(1) U3MeHeHve HanpaB/eHna BeTpa, NO3BOAAIOLLee NOAHUMATKCA K KYPCOBONW TOUKe NO",
+      "def_ru": "(1) U3MeHeHve HanpaB/eHna BeTpa, NO3BOAAIOLLee NOAHUMATKCA K KYPCOBONW TOUKe NO",
+      "source_page": 10
+    },
+    {
+      "id": "line",
+      "en": "Line",
+      "ru": "Bepesxa",
+      "def_ru": "Bepesxa.",
+      "source_page": 10
+    },
+    {
+      "id": "lifesaving_appliances",
+      "en": "Lifesaving appliances",
+      "ru": "CnacaTenbHoe O60pyf;oBaHne",
+      "def_ru": "CnacaTenbHoe O60pyf;oBaHne",
+      "source_page": 10
+    },
+    {
+      "id": "life_vest_life_jacket",
+      "en": "Life vest. Life jacket",
+      "ru": "CnacaTe/bHbIi *KUeT",
+      "def_ru": "CnacaTe/bHbIi *KUeT",
+      "source_page": 10
+    },
+    {
+      "id": "life_raft",
+      "en": "Life raft",
+      "ru": "CnacaTenbHbIlh NAOT",
+      "def_ru": "CnacaTenbHbIlh NAOT",
+      "source_page": 10
+    },
+    {
+      "id": "log_book",
+      "en": "Log-book",
+      "ru": "BaxTeHHbili *xypHa/",
+      "def_ru": "BaxTeHHbili *xypHa/",
+      "source_page": 10
+    },
+    {
+      "id": "length_overall_loa",
+      "en": "Length overall (LOA)",
+      "ru": "NonHaa aauHna cygHa",
+      "def_ru": "NonHaa aauHna cygHa.",
+      "source_page": 10
+    },
+    {
+      "id": "load",
+      "en": "Load",
+      "ru": "[py3uTb",
+      "def_ru": "[py3uTb",
+      "source_page": 10
+    },
+    {
+      "id": "loading",
+      "en": "Loading",
+      "ru": "Norpy3ka",
+      "def_ru": "Norpy3ka",
+      "source_page": 10
+    },
+    {
+      "id": "log",
+      "en": "Log",
+      "ru": "(1) 3anucn B Cy4,0BOM >KypHae c onucaHvem Maptupyta U BpemeHn",
+      "def_ru": "(1) 3anucn B Cy4,0BOM >KypHae c onucaHvem Maptupyta U BpemeHn.",
+      "source_page": 10
+    },
+    {
+      "id": "longitude",
+      "en": "Longitude",
+      "ru": "Jovrota",
+      "def_ru": "Jovrota. KoopAvnatbl no MepuANvany OT 180 rpafycoB Ha BOCTOK 440 180 rpafycoB",
+      "source_page": 12
+    },
+    {
+      "id": "lop_line_of_position",
+      "en": "LOP (Line of position)",
+      "ru": "Kypcopaa AuHuA, NPOBefeHHaA Yepe3 TeKyLUee MECTONONOKeHNe CyfAHa",
+      "def_ru": "Kypcopaa AuHuA, NPOBefeHHaA Yepe3 TeKyLUee MECTONONOKeHNe CyfAHa",
+      "source_page": 12
+    },
+    {
+      "id": "lubber_line",
+      "en": "Lubber line",
+      "ru": "AuHua B Komnace noka3biBarouaA py7eBomy LiVdpoBoe 3HaYeHNe Kypca",
+      "def_ru": "AuHua B Komnace noka3biBarouaA py7eBomy LiVdpoBoe 3HaYeHNe Kypca.",
+      "source_page": 12
+    },
+    {
+      "id": "luff",
+      "en": "Luff",
+      "ru": "(1) Nepeanaa wkaTopuna napyca (2) NozockaHue napyca, ecu OH He 4O06paH f0 pa6ouero",
+      "def_ru": "(1) Nepeanaa wkaTopuna napyca (2) NozockaHue napyca, ecu OH He 4O06paH f0 pa6ouero",
+      "source_page": 12
+    },
+    {
+      "id": "may_day_may_day_this_is",
+      "en": "MAY DAY, MAY DAY this is",
+      "ru": "Ko40B0e C10B0 B paguoneperoBopax npeABapAtouee COOBLEHKE",
+      "def_ru": "Ko40B0e C10B0 B paguoneperoBopax npeABapAtouee COOBLEHKE",
+      "source_page": 12
+    },
+    {
+      "id": "may_day_relay_may_day_relay_this_is",
+      "en": "MAY DAY RELAY, MAY DAY RELAY this is",
+      "ru": "Kog40B0e CAOBO B paguoneperoBopax",
+      "def_ru": "Kog40B0e CAOBO B paguoneperoBopax",
+      "source_page": 12
+    },
+    {
+      "id": "mainsail",
+      "en": "Mainsail",
+      "ru": "Napyc rpot",
+      "def_ru": "Napyc rpot",
+      "source_page": 12
+    },
+    {
+      "id": "mainsheet",
+      "en": "Mainsheet",
+      "ru": "[vuKalwikoT",
+      "def_ru": "[vuKalwikoT",
+      "source_page": 12
+    },
+    {
+      "id": "maintain",
+      "en": "Maintain",
+      "ru": "NoggepxuBaTb",
+      "def_ru": "NoggepxuBaTb",
+      "source_page": 12
+    },
+    {
+      "id": "marconi_rig",
+      "en": "Marconi Rig",
+      "ru": "Camaa pacnpoctpaHéHHaa CUCTeMa YCTaHOBKU TaKe/lakKa, CTaBLUaA NONYAAPHON B",
+      "def_ru": "Camaa pacnpoctpaHéHHaa CUCTeMa YCTaHOBKU TaKe/lakKa, CTaBLUaA NONYAAPHON B",
+      "source_page": 12
+    },
+    {
+      "id": "mast",
+      "en": "Mast",
+      "ru": "Mauta",
+      "def_ru": "Mauta. BeptuKa/bHaa CTOMKa, Ha KOTOPOU yCcTaHaB/MBaloTCA Napyca.",
+      "source_page": 12
+    },
+    {
+      "id": "mooring",
+      "en": "Mooring",
+      "ru": "(1) 3akpen7eHHbIii by K KOTOpoMy MOxKeT SbITb 3aLUBapTOBaHa No/Ka",
+      "def_ru": "(1) 3akpen7eHHbIii by K KOTOpoMy MOxKeT SbITb 3aLUBapTOBaHa No/Ka. (2)",
+      "source_page": 12
+    },
+    {
+      "id": "mistake",
+      "en": "Mistake",
+      "ru": "Owu6Ka",
+      "def_ru": "Owu6Ka",
+      "source_page": 12
+    },
+    {
+      "id": "nautical_mile",
+      "en": "Nautical mile",
+      "ru": "Mopckaa muna",
+      "def_ru": "Mopckaa muna. 1852 MeTpa. 1/60 rpafyca B yrnoBoi Mepe NPUMeHUTeNbHO K",
+      "source_page": 12
+    },
+    {
+      "id": "navigable",
+      "en": "Navigable",
+      "ru": "CyfoxofHbin",
+      "def_ru": "CyfoxofHbin",
+      "source_page": 12
+    },
+    {
+      "id": "notch",
+      "en": "Notch",
+      "ru": "Bpipe3, BbiemKa",
+      "def_ru": "Bpipe3, BbiemKa",
+      "source_page": 12
+    },
+    {
+      "id": "no_sail_zone",
+      "en": "No-sail zone",
+      "ru": "MeptsBaa 30nHa",
+      "def_ru": "MeptsBaa 30nHa. Yr/bl KyPCOB, PacnO/OKeHHbIe MEXKAY ABYMA racamu FOHOYHOrO",
+      "source_page": 12
+    },
+    {
+      "id": "oar_oars",
+      "en": "Oar. Oars",
+      "ru": "Becno",
+      "def_ru": "Becno. Becaa AA Ty3nkKa.",
+      "source_page": 13
+    },
+    {
+      "id": "obstruct",
+      "en": "Obstruct",
+      "ru": "MpenatTcTBOBaTb, 3aTPy4HATb, 3aTPOMOK AAT",
+      "def_ru": "MpenatTcTBOBaTb, 3aTPy4HATb, 3aTPOMOK AAT",
+      "source_page": 13
+    },
+    {
+      "id": "observation",
+      "en": "Observation",
+      "ru": "Metog onpege7eHuaA CBOUX KOOPAUHaT Ha KapTe C NOMOLAbIO B3ATMA NeAeCHOB",
+      "def_ru": "Metog onpege7eHuaA CBOUX KOOPAUHaT Ha KapTe C NOMOLAbIO B3ATMA NeAeCHOB.",
+      "source_page": 13
+    },
+    {
+      "id": "off_the_wind",
+      "en": "Off the wind",
+      "ru": "Apu>KeHve nonyTHbIM Kypcom",
+      "def_ru": "Apu>KeHve nonyTHbIM Kypcom. Bakwtar unu dopseBuHA.",
+      "source_page": 13
+    },
+    {
+      "id": "outboard",
+      "en": "Outboard",
+      "ru": "(1) 3a Goptom (2) NogBecHou motop",
+      "def_ru": "(1) 3a Goptom (2) NogBecHou motop",
+      "source_page": 13
+    },
+    {
+      "id": "outhaul",
+      "en": "Outhaul",
+      "ru": "[pota wkot",
+      "def_ru": "[pota wkot. BepesBka AVIA HaTADKEHMA HYDKHEM LUKATOPUHbI FpoTa.",
+      "source_page": 13
+    },
+    {
+      "id": "overlap",
+      "en": "Overlap",
+      "ru": "CBaA3aHbI (CM",
+      "def_ru": "CBaA3aHbI (CM. npaBua napycHbIx FOHOK)",
+      "source_page": 13
+    },
+    {
+      "id": "pan_pan_this_is",
+      "en": "PAN PAN this is",
+      "ru": "Kog40B0e C10BO B pasMoneperoBopax NpeABapAtouyee UHPOPMAaL|MOHHOe",
+      "def_ru": "Kog40B0e C10BO B pasMoneperoBopax NpeABapAtouyee UHPOPMAaL|MOHHOe",
+      "source_page": 13
+    },
+    {
+      "id": "parallel_rulers",
+      "en": "Parallel rulers",
+      "ru": "NaparnenbHaa AvHeiiKa",
+      "def_ru": "NaparnenbHaa AvHeiiKa. HaBural\\MOHHbIi UHCTPyMeHT.",
+      "source_page": 13
+    },
+    {
+      "id": "paperwork",
+      "en": "Paperwork",
+      "ru": "pa6oTa c A40KyMeHTamn, «6ymarkHaA pabota»",
+      "def_ru": "pa6oTa c A40KyMeHTamn, «6ymarkHaA pabota»",
+      "source_page": 13
+    },
+    {
+      "id": "pfd_personal_flotation_device",
+      "en": "PFD (personal flotation device)",
+      "ru": "CnacaTenbHbiit *KueT",
+      "def_ru": "CnacaTenbHbiit *KueT",
+      "source_page": 13
+    },
+    {
+      "id": "ppe_personal_protective_equipment",
+      "en": "PPE Personal Protective Equipment",
+      "ru": "CpefctBa UHAUBUAYyaAbHOU 3aLUTbI",
+      "def_ru": "CpefctBa UHAUBUAYyaAbHOU 3aLUTbI",
+      "source_page": 13
+    },
+    {
+      "id": "piloting",
+      "en": "Piloting",
+      "ru": "HasurayWoHHaa npoKAaska",
+      "def_ru": "HasurayWoHHaa npoKAaska. MpeABapuTeAbHbIi pace’, a Aanee, Np ABU>KeHUM",
+      "source_page": 13
+    },
+    {
+      "id": "pinch",
+      "en": "Pinch",
+      "ru": "Uatu KypcoM HeMHOTrO BbILUe KypCca FOHOYNHbIN 6eNAeBuHA",
+      "def_ru": "Uatu KypcoM HeMHOTrO BbILUe KypCca FOHOYNHbIN 6eNAeBuHA.",
+      "source_page": 13
+    },
+    {
+      "id": "pitman",
+      "en": "Pitman",
+      "ru": "NutmaH",
+      "def_ru": "NutmaH. Matpoc, pabotatouynii Ha «MMaHUHO» M3 CNWH ss",
+      "source_page": 13
+    },
+    {
+      "id": "plane",
+      "en": "Plane",
+      "ru": "CKo/bKeHUe NO NOBEpXHOCTH BO/pI",
+      "def_ru": "CKo/bKeHUe NO NOBEpXHOCTH BO/pI. ” Ny",
+      "source_page": 13
+    },
+    {
+      "id": "proper",
+      "en": "Proper",
+      "ru": "Hafiexauni = hae a",
+      "def_ru": "Hafiexauni = hae a",
+      "source_page": 13
+    },
+    {
+      "id": "proper_condition",
+      "en": "Proper condition",
+      "ru": "Hag7exaujee cocToAHNe pa hl",
+      "def_ru": "Hag7exaujee cocToAHNe pa hl",
+      "source_page": 13
+    },
+    {
+      "id": "proper_course",
+      "en": "Proper course",
+      "ru": "HafexKalni Kypc cya Pex",
+      "def_ru": "HafexKalni Kypc cya Pex. ; | 3; quest. 5",
+      "source_page": 13
+    },
+    {
+      "id": "prohibited_area",
+      "en": "Prohibited area",
+      "ru": "3anpetHaa 30Ha = al a",
+      "def_ru": "3anpetHaa 30Ha = al a",
+      "source_page": 13
+    },
+    {
+      "id": "pollution_prevention",
+      "en": "Pollution prevention",
+      "ru": "Npeg~otBpaujeHnue 3arpA3HeHuA — -",
+      "def_ru": "Npeg~otBpaujeHnue 3arpA3HeHuA — -",
+      "source_page": 13
+    },
+    {
+      "id": "pole_lift",
+      "en": "Pole lift",
+      "ru": "ToneHaHT",
+      "def_ru": "ToneHaHT. Bepeska, no“~Aep»kuBatouyaa MK.",
+      "source_page": 13
+    },
+    {
+      "id": "port",
+      "en": "Port",
+      "ru": "(1) lebii 6opT AOAKU (2) ManeHbKOe OKOLUKO C NeBOM CTOPOHbI OAK, ele Ha3bIBaeMoe",
+      "def_ru": "(1) lebii 6opT AOAKU (2) ManeHbKOe OKOLUKO C NeBOM CTOPOHbI OAK, ele Ha3bIBaeMoe",
+      "source_page": 14
+    },
+    {
+      "id": "port_tack",
+      "en": "Port tack",
+      "ru": "Nesbit ranc",
+      "def_ru": "Nesbit ranc. ABukeHue nog napycamu, Korfa BeTep HanpaB/eH B AeBbIii GopT.",
+      "source_page": 14
+    },
+    {
+      "id": "pump",
+      "en": "Pump",
+      "ru": "Hacoc 4A Ty3UKa",
+      "def_ru": "Hacoc 4A Ty3UKa.",
+      "source_page": 14
+    },
+    {
+      "id": "puff",
+      "en": "Puff",
+      "ru": "YcureHue BeTpa",
+      "def_ru": "YcureHue BeTpa",
+      "source_page": 14
+    },
+    {
+      "id": "purchase_system",
+      "en": "Purchase system",
+      "ru": "Noanucnact",
+      "def_ru": "Noanucnact. Ha6op 6/10KoB UV BepeBok, AatOLNX MeXaHNYyecKOe ycuneHue npu",
+      "source_page": 14
+    },
+    {
+      "id": "quadrant",
+      "en": "Quadrant",
+      "ru": "KpoHWTeH py7eBon CTOMKM K KOTOpoMy 3aKpen/eHb! TPOcb! ynpaB/AIOLNe Nepom",
+      "def_ru": "KpoHWTeH py7eBon CTOMKM K KOTOpoMy 3aKpen/eHb! TPOcb! ynpaB/AIOLNe Nepom",
+      "source_page": 14
+    },
+    {
+      "id": "quick_stop_method",
+      "en": "Quick-Stop method",
+      "ru": "TexHuka nofbéma BbInaBluero 3a HOPT MPU KOTOPOM BbI OCTaHaB/MBaeTe",
+      "def_ru": "TexHuka nofbéma BbInaBluero 3a HOPT MPU KOTOPOM BbI OCTaHaB/MBaeTe",
+      "source_page": 14
+    },
+    {
+      "id": "ratchet_block",
+      "en": "Ratchet block",
+      "ru": "B7oK aHaforMuHblid CnUHAOKY",
+      "def_ru": "B7oK aHaforMuHblid CnUHAOKY. /lerKO BpalljaeTcA, KOrf\\a Bbl TAHETE BEPeBKY, HO",
+      "source_page": 14
+    },
+    {
+      "id": "receive",
+      "en": "Receive",
+      "ru": "NpuHnumatb, nonvyyaTb",
+      "def_ru": "NpuHnumatb, nonvyyaTb",
+      "source_page": 14
+    },
+    {
+      "id": "records",
+      "en": "Records",
+      "ru": "3anucu",
+      "def_ru": "3anucu",
+      "source_page": 14
+    },
+    {
+      "id": "reduce",
+      "en": "Reduce",
+      "ru": "YmMeHbluaTb, CHUKATb CKOPOCTb",
+      "def_ru": "YmMeHbluaTb, CHUKATb CKOPOCTb",
+      "source_page": 14
+    },
+    {
+      "id": "report",
+      "en": "Report",
+      "ru": "OTueT",
+      "def_ru": "OTueT",
+      "source_page": 14
+    },
+    {
+      "id": "reaching",
+      "en": "Reaching",
+      "ru": "AiBu>KeHve Kypcom beigeBuHA",
+      "def_ru": "AiBu>KeHve Kypcom beigeBuHA. Kypc MexKAY FOHOUHbIM OeNAeBUHAOM U",
+      "source_page": 14
+    },
+    {
+      "id": "reef_points",
+      "en": "Reef points",
+      "ru": "/ltoBepcbl WAM TOUKU Ha Napyce, UCnOAb3yemMble AIA YMeHbLUeHUA ero NOWaAN npu",
+      "def_ru": "/ltoBepcbl WAM TOUKU Ha Napyce, UCnOAb3yemMble AIA YMeHbLUeHUA ero NOWaAN npu",
+      "source_page": 14
+    },
+    {
+      "id": "reefing",
+      "en": "Reefing",
+      "ru": "YMeHblueHve pabouenr niowjagu napyca",
+      "def_ru": "YMeHblueHve pabouenr niowjagu napyca.",
+      "source_page": 14
+    },
+    {
+      "id": "regatta",
+      "en": "Regatta",
+      "ru": "Perata",
+      "def_ru": "Perata. HaOop roHoK, B KaK4,0U 13 KOTOPbIX BbIAB/AIOTCA NpU3epbl, a NOOeAUTeb",
+      "source_page": 14
+    },
+    {
+      "id": "restricted",
+      "en": "Restricted",
+      "ru": "OrpaHu4eHHbin",
+      "def_ru": "OrpaHu4eHHbin",
+      "source_page": 14
+    },
+    {
+      "id": "reserved_point",
+      "en": "Reserved point",
+      "ru": "O6OcepBoBaHHaa TOUKa",
+      "def_ru": "O6OcepBoBaHHaa TOUKa. KOOpAMHatTbl Ha KapTe NOAyYeHHble NyTeM NeAeHraLynn",
+      "source_page": 14
+    },
+    {
+      "id": "responsible_for",
+      "en": "Responsible for",
+      "ru": "OtBeTcTBeHHbIl 3a",
+      "def_ru": "OtBeTcTBeHHbIl 3a",
+      "source_page": 14
+    },
+    {
+      "id": "relative_bearing",
+      "en": "Relative bearing",
+      "ru": "Nenenr onpegenrembii Kak yro7 MexKAY HanpaB/eHVveM Ha NpeAMeT UU KyPCOM",
+      "def_ru": "Nenenr onpegenrembii Kak yro7 MexKAY HanpaB/eHVveM Ha NpeAMeT UU KyPCOM",
+      "source_page": 15
+    },
+    {
+      "id": "rib_rubber_inflatable_boat",
+      "en": "RIB. Rubber Inflatable Boat",
+      "ru": "HafyBHaA pe3vHoBaa A0AKa",
+      "def_ru": "HafyBHaA pe3vHoBaa A0AKa. Ty3uK.",
+      "source_page": 15
+    },
+    {
+      "id": "rig",
+      "en": "Rig",
+      "ru": "(1) Croauui Takenaxk u mauTa",
+      "def_ru": "(1) Croauui Takenaxk u mauTa. (2) NogrotaBzuBaTb 4TO-1M60 K UCNO/b30BaHUt0",
+      "source_page": 15
+    },
+    {
+      "id": "righting_moment",
+      "en": "Righting moment",
+      "ru": "Ucnonb30BaHue BeCca SKUNAaKa AIA OTKPEHUBAHMA UI 3AKPEHUBaHUA OAKU",
+      "def_ru": "Ucnonb30BaHue BeCca SKUNAaKa AIA OTKPEHUBAHMA UI 3AKPEHUBaHUA OAKU.",
+      "source_page": 15
+    },
+    {
+      "id": "right_of_way",
+      "en": "Right of way",
+      "ru": "[paso npoe3,a",
+      "def_ru": "[paso npoe3,a. MpaBo Aoporu (cm. npaBuna napycHbIx FOHOR)",
+      "source_page": 15
+    },
+    {
+      "id": "roller_furling_system",
+      "en": "Roller furling system",
+      "ru": "Cuctema 3aKPyTKH AVIA XPaHeHUA NapyCcoB UM B3ATUA Ha HUX PudoB",
+      "def_ru": "Cuctema 3aKPyTKH AVIA XPaHeHUA NapyCcoB UM B3ATUA Ha HUX PudoB",
+      "source_page": 15
+    },
+    {
+      "id": "room",
+      "en": "Room",
+      "ru": "Meco y 3Haka",
+      "def_ru": "Meco y 3Haka. (CM. npaBua napycHbIx FOHOK)",
+      "source_page": 15
+    },
+    {
+      "id": "rope",
+      "en": "Rope",
+      "ru": "KaHat",
+      "def_ru": "KaHat",
+      "source_page": 15
+    },
+    {
+      "id": "rope_clutch",
+      "en": "Rope clutch",
+      "ru": "3akycbipatoujee yCTPOUCTBO AA ObICTPOK MuKcaluu BepeBKU",
+      "def_ru": "3akycbipatoujee yCTPOUCTBO AA ObICTPOK MuKcaluu BepeBKU",
+      "source_page": 15
+    },
+    {
+      "id": "rudder",
+      "en": "Rudder",
+      "ru": "Mepo pyaa",
+      "def_ru": "Mepo pyaa.",
+      "source_page": 15
+    },
+    {
+      "id": "run_out",
+      "en": "Run out",
+      "ru": "TpasButb BepeBky",
+      "def_ru": "TpasButb BepeBky. 3aKOHUN10Cb. Run out of rum — pom 3aKOHYMcA.",
+      "source_page": 15
+    },
+    {
+      "id": "running",
+      "en": "Running",
+      "ru": "ABurKeHue Kypcom Popsesund, Kora BeTep HanpaB/eH B KOpmy",
+      "def_ru": "ABurKeHue Kypcom Popsesund, Kora BeTep HanpaB/eH B KOpmy.",
+      "source_page": 15
+    },
+    {
+      "id": "running_lights",
+      "en": "Running lights",
+      "ru": "HasuraynoHHble orHu",
+      "def_ru": "HasuraynoHHble orHu",
+      "source_page": 15
+    },
+    {
+      "id": "running_rigging",
+      "en": "Running rigging",
+      "ru": "Beryuuii Takenak",
+      "def_ru": "Beryuuii Takenak. Ha6op BepeBoH, 6/0KOB AVIA NOfA Ema, CnycKa UU",
+      "source_page": 15
+    },
+    {
+      "id": "safety_drill",
+      "en": "Safety drill",
+      "ru": "Yie6HaA TpeBora, yueHuA No 6e30nacHocTu Va",
+      "def_ru": "Yie6HaA TpeBora, yueHuA No 6e30nacHocTu Va",
+      "source_page": 15
+    },
+    {
+      "id": "sad_story",
+      "en": "Sad story",
+      "ru": "NeuanbHaa UcTOpuA Or",
+      "def_ru": "NeuanbHaa UcTOpuA Or",
+      "source_page": 15
+    },
+    {
+      "id": "schedule",
+      "en": "Schedule",
+      "ru": "CoctaBaAAaTb rpadpuk/pacnucaHue; NiaHupoBaTb",
+      "def_ru": "CoctaBaAAaTb rpadpuk/pacnucaHue; NiaHupoBaTb . <=",
+      "source_page": 15
+    },
+    {
+      "id": "seamark",
+      "en": "Seamark",
+      "ru": "HasurauoHHbin 3HaK",
+      "def_ru": "HasurauoHHbin 3HaK",
+      "source_page": 15
+    },
+    {
+      "id": "securite_securite_this_is",
+      "en": "SECURITE SECURITE this is",
+      "ru": "Kog0B0e C10B0 B pagoneperoBopax npeABapaArolee COOSLIEHNE",
+      "def_ru": "Kog0B0e C10B0 B pagoneperoBopax npeABapaArolee COOSLIEHNE",
+      "source_page": 15
+    },
+    {
+      "id": "schooner",
+      "en": "Schooner",
+      "ru": "LUxynHa",
+      "def_ru": "LUxynHa. AByx u 6bo7ee MaYTOBOE CYAHO C KOCbIM NapyCHbIM BOOpy>KeHlem. MepeAHAA",
+      "source_page": 15
+    },
+    {
+      "id": "shackle",
+      "en": "Shackle",
+      "ru": "Mouka",
+      "def_ru": "Mouka. Metananuyeckui Kapabu AA NpUcTervBaHVA BepeBHH K Napycy.",
+      "source_page": 15
+    },
+    {
+      "id": "sheave",
+      "en": "Sheave",
+      "ru": "LUkvB",
+      "def_ru": "LUkvB. Bpauwjaroluaaca yactb 6/10Ka.",
+      "source_page": 15
+    },
+    {
+      "id": "sheet",
+      "en": "Sheet",
+      "ru": "LUKoT",
+      "def_ru": "LUKoT. Bepeska 4A ynpaB/euua napycom. IpuBa3aHa K LIKOTOBOMy yray napyca",
+      "source_page": 15
+    },
+    {
+      "id": "shoal",
+      "en": "Shoal",
+      "ru": "Merb",
+      "def_ru": "Merb",
+      "source_page": 16
+    },
+    {
+      "id": "shallow_water",
+      "en": "Shallow water",
+      "ru": "MenKoBofibe",
+      "def_ru": "MenKoBofibe",
+      "source_page": 16
+    },
+    {
+      "id": "shock_cord",
+      "en": "Shock cord",
+      "ru": "3ractu4Han, pacTArMBalollaAcA BepeBKa",
+      "def_ru": "3ractu4Han, pacTArMBalollaAcA BepeBKa",
+      "source_page": 16
+    },
+    {
+      "id": "shrouds",
+      "en": "Shrouds",
+      "ru": "BaHTbil",
+      "def_ru": "BaHTbil. Ha6op AONOAHUTeAbHbIX TPOCOB CnpaBa U CAeBa OT MauTbI, NPeNATCTBYIOLUNX",
+      "source_page": 16
+    },
+    {
+      "id": "slip",
+      "en": "Slip",
+      "ru": "MecTo B MapuHe, FAe MO>KHO NOAHATb AOAKy 3 BOAbI Ha Geper",
+      "def_ru": "MecTo B MapuHe, FAe MO>KHO NOAHATb AOAKy 3 BOAbI Ha Geper. BeTOHHbIN nau, Ha",
+      "source_page": 16
+    },
+    {
+      "id": "sloop",
+      "en": "Sloop",
+      "ru": "NapycHoe BoopykeHue c OAHOK MauTON",
+      "def_ru": "NapycHoe BoopykeHue c OAHOK MauTON. Camoe nonyAAPHOe OAHO MaYTOBOEe CyAHO.",
+      "source_page": 16
+    },
+    {
+      "id": "snap_shackle",
+      "en": "Snap shackle",
+      "ru": "Bpictpo packpbiBaroluyWiica cnelyWaAbHbli KapaGUH KOTOPbIN UCNOAb3yeTCA AVIA",
+      "def_ru": "Bpictpo packpbiBaroluyWiica cnelyWaAbHbli KapaGUH KOTOPbIN UCNOAb3yeTCA AVIA",
+      "source_page": 16
+    },
+    {
+      "id": "spinnaker",
+      "en": "Spinnaker",
+      "ru": "Bonblwiou pa3HOuBeTHbI Napyc U3 TOHKOU NapalitoTHONM TKaHy AVIA A,BUYKeHMA",
+      "def_ru": "Bonblwiou pa3HOuBeTHbI Napyc U3 TOHKOU NapalitoTHONM TKaHy AVIA A,BUYKeHMA",
+      "source_page": 16
+    },
+    {
+      "id": "spreaders",
+      "en": "Spreaders",
+      "ru": "Kpacnuupl",
+      "def_ru": "Kpacnuupl. Cneynanbuble CTOMKU, PacnO/O*KeHHbIe CpaBa U CAeBa OT MauTbIl AA",
+      "source_page": 16
+    },
+    {
+      "id": "spring_lines",
+      "en": "Spring lines",
+      "ru": "LUnpuuru",
+      "def_ru": "LUnpuuru. AononHuTenbHble BeEpeBKM, COPAMHAIOLUNE LIEHTP AOAKU UM Mpc,",
+      "source_page": 16
+    },
+    {
+      "id": "square_rigger",
+      "en": "Square rigger",
+      "ru": "KBagspaTHoe NapycHoe BOOpyKeHNe UCNO/b3YeMOE Ha LUXyHaXx",
+      "def_ru": "KBagspaTHoe NapycHoe BOOpyKeHNe UCNO/b3YeMOE Ha LUXyHaXx",
+      "source_page": 16
+    },
+    {
+      "id": "stability",
+      "en": "Stability",
+      "ru": "OcTov4uBocTb",
+      "def_ru": "OcTov4uBocTb",
+      "source_page": 16
+    },
+    {
+      "id": "standing_rigging",
+      "en": "Standing rigging",
+      "ru": "Crosuui Takenax, BKONaIOLUNi B Ce6A MauTy, HAOOp TPOCoB, BaHT MU LUTAaroB",
+      "def_ru": "Crosuui Takenax, BKONaIOLUNi B Ce6A MauTy, HAOOp TPOCoB, BaHT MU LUTAaroB.",
+      "source_page": 16
+    },
+    {
+      "id": "starboard",
+      "en": "Starboard",
+      "ru": "[pasbii 6opT 704K",
+      "def_ru": "[pasbii 6opT 704K. OKPUK B FOHKaX, O3HAYAIOLIM ABU KEHNe Ha MpaBoM rasce.",
+      "source_page": 16
+    },
+    {
+      "id": "starboard_tack",
+      "en": "Starboard tack",
+      "ru": "ABu>KeHue Nog NapycomM Mpu KOTOPOM BeTep HanpaB/ieH B NpaBblii 6opTt",
+      "def_ru": "ABu>KeHue Nog NapycomM Mpu KOTOPOM BeTep HanpaB/ieH B NpaBblii 6opTt",
+      "source_page": 16
+    },
+    {
+      "id": "stern",
+      "en": "Stern",
+      "ru": "Kopma Ao,@knu",
+      "def_ru": "Kopma Ao,@knu. 3aqHaAA ee YaCcTb.",
+      "source_page": 16
+    },
+    {
+      "id": "stowage",
+      "en": "Stowage",
+      "ru": "Pa3meLleHue, yKafKa",
+      "def_ru": "Pa3meLleHue, yKafKa",
+      "source_page": 16
+    },
+    {
+      "id": "swamp",
+      "en": "Swamp",
+      "ru": "3aauBaTb BOAY B BOAAHbIe Fak AOAKU",
+      "def_ru": "3aauBaTb BOAY B BOAAHbIe Fak AOAKU",
+      "source_page": 16
+    },
+    {
+      "id": "tack",
+      "en": "Tack",
+      "ru": "(1) Nepeauui HKU yroa napyca",
+      "def_ru": "(1) Nepeauui HKU yroa napyca. (2) Fanc noAKn. MpaBpii uau respi (3) U3mMeHeHue",
+      "source_page": 16
+    },
+    {
+      "id": "telltales",
+      "en": "Telltales",
+      "ru": "KongyHunkn",
+      "def_ru": "KongyHunkn. LUiepcTAHble ACHTOUKH, 3aKPen/eHHble Ha Napyce, AVIA ero HACTPOUKU.",
+      "source_page": 16
+    },
+    {
+      "id": "tiller",
+      "en": "Tiller",
+      "ru": "Pymnenb",
+      "def_ru": "Pymnenb.",
+      "source_page": 17
+    },
+    {
+      "id": "tiller_extension",
+      "en": "Tiller extension",
+      "ru": "Yaaunutenb pymnena",
+      "def_ru": "Yaaunutenb pymnena.",
+      "source_page": 17
+    },
+    {
+      "id": "topping_lift",
+      "en": "Topping lift",
+      "ru": "ToneHaHT",
+      "def_ru": "ToneHaHT. Bepeska, COeAMHAIOLAA HOK FUuKa V BEPXHtOl0 TOUKY Ha MauTe.",
+      "source_page": 17
+    },
+    {
+      "id": "topsides",
+      "en": "Topsides",
+      "ru": "BHeHAA CTOpOHa KOpnyca AOAKU Hag, BOAON",
+      "def_ru": "BHeHAA CTOpOHa KOpnyca AOAKU Hag, BOAON.",
+      "source_page": 17
+    },
+    {
+      "id": "transom",
+      "en": "Transom",
+      "ru": "TpaHeu",
+      "def_ru": "TpaHeu. BHELWHAA CTOPOHa KOPMbI",
+      "source_page": 17
+    },
+    {
+      "id": "trapeze",
+      "en": "Trapeze",
+      "ru": "Tpaneyya",
+      "def_ru": "Tpaneyya. Cuctema BepeBOK U O/AOKOB, NO3BO/AIOLIAA BbIBELUUBATbCA AXTCMeHy 3a",
+      "source_page": 17
+    },
+    {
+      "id": "traveler",
+      "en": "Traveler",
+      "ru": "KapetKa",
+      "def_ru": "KapetKa. CucTema no3BO/AIOLaA CABUTaTb TOUKY NPUAOKEHUA BEPeBEN AVIA",
+      "source_page": 17
+    },
+    {
+      "id": "transmit",
+      "en": "Transmit",
+      "ru": "NepefaBatb no paguo",
+      "def_ru": "NepefaBatb no paguo",
+      "source_page": 17
+    },
+    {
+      "id": "transfer",
+      "en": "Transfer",
+      "ru": "NepeBogutb, nepeffaBaTb, NEPeHOCUTb",
+      "def_ru": "NepeBogutb, nepeffaBaTb, NEPeHOCUTb",
+      "source_page": 17
+    },
+    {
+      "id": "trim",
+      "en": "Trim",
+      "ru": "(1) HatarvBatb BepeBky uu napyc",
+      "def_ru": "(1) HatarvBatb BepeBky uu napyc. HactpauBaTb napyca. Tpummep — matpoc",
+      "source_page": 17
+    },
+    {
+      "id": "tow",
+      "en": "Tow",
+      "ru": "6yKcupoBaTb",
+      "def_ru": "6yKcupoBaTb",
+      "source_page": 17
+    },
+    {
+      "id": "trough",
+      "en": "Trough",
+      "ru": "Amka B BO/He",
+      "def_ru": "Amka B BO/He. Hu>KHAA ee 4aCTb",
+      "source_page": 17
+    },
+    {
+      "id": "true_wind",
+      "en": "True wind",
+      "ru": "UctuHHbli BeTep",
+      "def_ru": "UctuHHbli BeTep. BeTep, AYIOLNi HaA, MOBEPXHOCTbIO 3eMN 6e3 yueTa CKOpOCTU",
+      "source_page": 17
+    },
+    {
+      "id": "turnbuckle",
+      "en": "Turnbuckle",
+      "ru": "Tarpen",
+      "def_ru": "Tarpen. Cm. Bukuneauio |",
+      "source_page": 17
+    },
+    {
+      "id": "turtle",
+      "en": "Turtle",
+      "ru": "MepeBopot 70Aku Korga Mata CTaHOBMTCA NOA yr0m 180 rpafAycoB K BOAHONM",
+      "def_ru": "MepeBopot 70Aku Korga Mata CTaHOBMTCA NOA yr0m 180 rpafAycoB K BOAHONM",
+      "source_page": 17
+    },
+    {
+      "id": "variation",
+      "en": "Variation",
+      "ru": "MarHuTHaA BapuvayA MecTa",
+      "def_ru": "MarHuTHaA BapuvayA MecTa. OWWMOKa, BHOCMMaA B MOKa3aHuA KOMMaCa U3-3a",
+      "source_page": 17
+    },
+    {
+      "id": "vessel_to_be_towed",
+      "en": "Vessel to be towed",
+      "ru": "Bykcupyemoe cyAHo, Cy4HO, noAjexKauiee 6yKcupoBKe",
+      "def_ru": "Bykcupyemoe cyAHo, Cy4HO, noAjexKauiee 6yKcupoBKe",
+      "source_page": 17
+    },
+    {
+      "id": "vessel_constrained_by_her_draft",
+      "en": "Vessel constrained by her draft",
+      "ru": "CyAHo, cTecHeHHOoe cBOeN OCaAKON",
+      "def_ru": "CyAHo, cTecHeHHOoe cBOeN OCaAKON",
+      "source_page": 17
+    },
+    {
+      "id": "waypoint",
+      "en": "Waypoint",
+      "ru": "Koopanunatol yer ABU>KeHUA 3af,aHHble Ha KapTe UU mAoTTepe",
+      "def_ru": "Koopanunatol yer ABU>KeHUA 3af,aHHble Ha KapTe UU mAoTTepe",
+      "source_page": 17
+    },
+    {
+      "id": "whitecap",
+      "en": "Whitecap",
+      "ru": "NeHHbIi rpebeHb Ha BepLUNHe BOAHbI",
+      "def_ru": "NeHHbIi rpebeHb Ha BepLUNHe BOAHbI",
+      "source_page": 17
+    },
+    {
+      "id": "winch",
+      "en": "Winch",
+      "ru": "/le6efka",
+      "def_ru": "/le6efka. YcTpoicTBo NO3BOAAIOLI Ee HATATMBaTb BEPeBKU NO, Harpy3KOU.",
+      "source_page": 18
+    },
+    {
+      "id": "ancor_winch_windlass",
+      "en": "Ancor winch, Windlass",
+      "ru": "AkopHaa 7e6epKa",
+      "def_ru": "AkopHaa 7e6epKa",
+      "source_page": 18
+    },
+    {
+      "id": "windglass_fuse",
+      "en": "Windglass fuse",
+      "ru": "[lpefoxpaHutenb AKOpHOK nebeAKU",
+      "def_ru": "[lpefoxpaHutenb AKOpHOK nebeAKU",
+      "source_page": 18
+    },
+    {
+      "id": "width",
+      "en": "Width",
+      "ru": "Wupuna",
+      "def_ru": "Wupuna",
+      "source_page": 18
+    },
+    {
+      "id": "windward",
+      "en": "Windward",
+      "ru": "HaBetpeHHbil",
+      "def_ru": "HaBetpeHHbil. ABUKeHe K BeTpy. MpuBoa~utca. ABY>KeHNe B HanpaB/eHUN BeTpa.",
+      "source_page": 18
+    },
+    {
+      "id": "wing_the_jib",
+      "en": "Wing the jib",
+      "ru": "Npu aBuxkeHuu dopgAeBuHAoM, pacnoAaraTb Napyca Ha pa3HbIx GopTax",
+      "def_ru": "Npu aBuxkeHuu dopgAeBuHAoM, pacnoAaraTb Napyca Ha pa3HbIx GopTax. /\\Bu»KeHue",
+      "source_page": 18
+    },
+    {
+      "id": "wire",
+      "en": "Wire",
+      "ru": "Tpoc",
+      "def_ru": "Tpoc",
+      "source_page": 18
+    },
+    {
+      "id": "wreck",
+      "en": "Wreck",
+      "ru": "3aToHyBluee CyAHO",
+      "def_ru": "3aToHyBluee CyAHO",
+      "source_page": 18
+    },
+    {
+      "id": "wishbone_boom",
+      "en": "Wishbone boom",
+      "ru": "[uk cocToauen v3 AByx YacTen",
+      "def_ru": "[uk cocToauen v3 AByx YacTen. MpumMeHAeTCcA Ha MapyCHbIx 4OCKax U",
+      "source_page": 18
+    },
+    {
+      "id": "yawl",
+      "en": "Yawl",
+      "ru": "Vion",
+      "def_ru": "Vion. CrapuHHoe ABYXMauTOBOe NapycHoe CyAHO, y KOTOpOro BTOpaA mauTa (6u3aHb)",
+      "source_page": 18
+    }
+  ],
+  "vhf_phrases": [
+    {
+      "en": "Roger",
+      "ru": "Принято"
+    },
+    {
+      "en": "Say again",
+      "ru": "Повторите"
+    },
+    {
+      "en": "Read back",
+      "ru": "Повторите принятое сообщение для сверки"
+    },
+    {
+      "en": "Stand by",
+      "ru": "Ожидайте на канале"
+    },
+    {
+      "en": "Over",
+      "ru": "Приём (жду ответа)"
+    },
+    {
+      "en": "Out",
+      "ru": "Конец связи"
+    },
+    {
+      "en": "Seelonce",
+      "ru": "Режим радиомолчания"
+    },
+    {
+      "en": "Seelonce feenee",
+      "ru": "Режим радиомолчания окончен"
+    }
+  ],
+  "phonetic": [
+    "Alfa",
+    "Bravo",
+    "Charlie",
+    "Delta",
+    "Echo",
+    "Foxtrot",
+    "Golf",
+    "Hotel",
+    "India",
+    "Juliett",
+    "Kilo",
+    "Lima",
+    "Mike",
+    "November",
+    "Oscar",
+    "Papa",
+    "Quebec",
+    "Romeo",
+    "Sierra",
+    "Tango",
+    "Uniform",
+    "Victor",
+    "Whiskey",
+    "X-ray",
+    "Yankee",
+    "Zulu"
+  ],
+  "scales": {
+    "beaufort": [
+      {
+        "b": 0,
+        "min_kts": 0,
+        "max_kts": 0.9,
+        "en": "Calm",
+        "ru": "Штиль"
+      },
+      {
+        "b": 1,
+        "min_kts": 1,
+        "max_kts": 3.9,
+        "en": "Light air",
+        "ru": "Тихий"
+      },
+      {
+        "b": 2,
+        "min_kts": 4,
+        "max_kts": 6.9,
+        "en": "Light breeze",
+        "ru": "Лёгкий"
+      },
+      {
+        "b": 3,
+        "min_kts": 7,
+        "max_kts": 10.9,
+        "en": "Gentle breeze",
+        "ru": "Слабый"
+      },
+      {
+        "b": 4,
+        "min_kts": 11,
+        "max_kts": 16.9,
+        "en": "Moderate breeze",
+        "ru": "Умеренный"
+      },
+      {
+        "b": 5,
+        "min_kts": 17,
+        "max_kts": 21.9,
+        "en": "Fresh breeze",
+        "ru": "Свежий"
+      },
+      {
+        "b": 6,
+        "min_kts": 22,
+        "max_kts": 27.9,
+        "en": "Strong breeze",
+        "ru": "Сильный"
+      },
+      {
+        "b": 7,
+        "min_kts": 28,
+        "max_kts": 33.9,
+        "en": "Near gale",
+        "ru": "Крепкий"
+      },
+      {
+        "b": 8,
+        "min_kts": 34,
+        "max_kts": 40.9,
+        "en": "Gale",
+        "ru": "Очень крепкий"
+      },
+      {
+        "b": 9,
+        "min_kts": 41,
+        "max_kts": 47.9,
+        "en": "Strong gale",
+        "ru": "Шторм"
+      },
+      {
+        "b": 10,
+        "min_kts": 48,
+        "max_kts": 55.9,
+        "en": "Storm",
+        "ru": "Сильный шторм"
+      },
+      {
+        "b": 11,
+        "min_kts": 56,
+        "max_kts": 63.9,
+        "en": "Violent storm",
+        "ru": "Жестокий шторм"
+      },
+      {
+        "b": 12,
+        "min_kts": 64,
+        "max_kts": 200,
+        "en": "Hurricane",
+        "ru": "Ураган"
+      }
+    ],
+    "sea_state": [
+      {
+        "s": 0,
+        "swh_m": "0.0",
+        "en": "Calm glassy",
+        "ru": "Зеркально-гладкое"
+      },
+      {
+        "s": 1,
+        "swh_m": "0.0-0.1",
+        "en": "Calm rippled",
+        "ru": "Рябь"
+      },
+      {
+        "s": 2,
+        "swh_m": "0.1-0.5",
+        "en": "Smooth wavelets",
+        "ru": "Слабое волнение"
+      },
+      {
+        "s": 3,
+        "swh_m": "0.5-1.25",
+        "en": "Slight",
+        "ru": "Лёгкое волнение"
+      },
+      {
+        "s": 4,
+        "swh_m": "1.25-2.5",
+        "en": "Moderate",
+        "ru": "Умеренное волнение"
+      },
+      {
+        "s": 5,
+        "swh_m": "2.5-4.0",
+        "en": "Rough",
+        "ru": "Значительное волнение"
+      },
+      {
+        "s": 6,
+        "swh_m": "4.0-6.0",
+        "en": "Very rough",
+        "ru": "Крупное волнение"
+      }
+    ]
+  }
+}

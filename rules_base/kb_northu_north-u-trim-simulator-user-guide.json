@@ -1,0 +1,27 @@
+{
+  "doc_title": "north-u-trim-simulator-user-guide",
+  "category": "northu",
+  "source_pdf": "C:\\PaRUS\\Documents\\northu_com\\north-u-trim-simulator-user-guide.pdf",
+  "converted_at": "2026-12-26 23:54:24",
+  "pages_count": 4,
+  "chars_count": 2900,
+  "needs_ocr": false,
+  "full_pages_content": [
+    {
+      "page": 1,
+      "text": "northu.com\nThe North U Upwind Sail Trim Simulator"
+    },
+    {
+      "page": 2,
+      "text": "northu.com\np. 2 of 4\nThe North U Sail Trim Simulator allows you to adjust sail trim and see performance changes for various wind speeds.  You can adjust:\n• Sail Controls for Mainsail and Jib as well as helm.\n• Wind Speed (and Sea State)\n• Viewing Position\nOn opening \n1. Familiarize yourself with the Trim Simulator Sail Controls:\n• Test the trim controls for Main  (on opening default is mainsail controls)\n• Test the trim controls for Jib\n• Adjust the Helm\n• Note changes in sail shape - both visually and in instrument boxes\n• Note changes in performance - Speed, VMG, Heel, etc\n2. Next, test interface controls\n• Change the wind speed  (from 6 to 16 knots TWS)\n• Change sea state (Normal, Smooth, Wavy)\n• Change views\n• There are 4 default views when on mainsail trim\n• There are 4 default views when on jib trim\n• From there you can manually change views: finger drag/ 2 finger drag.  You can control position (rotation) and zoom \nAfter Initial Familiarization \nTrim Sails \n3. Set the wind speed to 8 or 10 or… whatever you like  and normal seas\nOptimize trim (manually or with Magic Wand)\nOne Key Lesson:   This is not easy: jib, main, helm - sail trim is complex\n4. Increase or decrease wind - and retrim\n• Initial response in a puff: traveler down to control heel (and increase speed)\n• Then refine: traveler up and head up; sheets, backstay?Leads?\n5. Change wind again and again: More, less,  and retrim.\n6. Change Sea State:\nFlat: Flatter, less twisted, feather up. Chop: Deeper, more twisted, foot off.\n(The Magic Wand is not yet good at this.)"
+    },
+    {
+      "page": 3,
+      "text": "northu.com\np. 3 of 4\nQUIZ \nAfter your initial familiarization use the simulator for training:   \nChange conditions and ask:  \nHow can we improve performance?   \nWhat to change first - which are our primary controls with the biggest impact?  Which are Secondary? Tertiary? \nNOTE \nThe Trim Simulator is driven by the North Sails Design Suite and VPPs.  These are interpolated to workable file size and solution speed.   \nWhile very accurate, the simulator fails to capture the inherent instability of actual sailing conditions.  These trim results reflect perfectly \nsteady conditions (and a 100% attentive driver!). \nSimulator Development Notes \nWe are working to improve performance.   Among the issues:   \n• The optimums seem quite narrow, with very little twist.\n• Changes is trim by sea state seem very nuanced.  In the real world they are greater.\n• Backstay is binary (all on or all off).  It is more incremental in real world sailing\n• Some of the trim numbers are counter-intuitive\n• Positive and negative\n• Less is more (higher #= longer backstay, not tighter backstay) \n• Traveler: click port to move starboard\n• More….\nFeedback Please * \nPlease send your comments suggestions and ideas as well as complaints to bill.gladstone@northsails.com  \nThanks, \nBill Gladstone"
+    },
+    {
+      "page": 4,
+      "text": "northu.com\np. 4 of 4"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "doc_id": "downwind_1v1_guide_v1",
+  "source": "kb_northu_One-on-One-DOWNWIND.json (Bill Gladstone, North U)",
+  "core_principle": "Chase to the sides; attack when they come back toward the middle",
+  "distance_windows_loa": {
+    "luff_trap_max_loa": 1.0,
+    "optimal_jibe_attack_min_loa": 2.0,
+    "optimal_jibe_attack_max_loa": 3.0
+  },
+  "tactical_states": [
+    { "code": "SPEED_FIRST", "ru": "Сначала скорость и настройка парусов", "en": "Speed First", "pos": "Pos 1" },
+    { "code": "SOAK_TO_POSITION", "ru": "Спуск полнее в темпе соперника без потери тени", "en": "Soak to Position", "pos": "Pos 2" },
+    { "code": "SIMO_JIBE_WEIGHT", "ru": "Синхронный фордевинд весом, не рулём", "en": "Simo Jibe (Weight, Not Helm)", "pos": "Pos 3" },
+    { "code": "COME_OUT_HOT", "ru": "Выход острее с синхронным добором парусов", "en": "Come Out Hot", "pos": "Pos 4-5" },
+    { "code": "PROTECT_MIDDLE", "ru": "Не атаковать к краю — защищать центр", "en": "Don't Attack / Protect the Middle", "pos": "Pos 7" },
+    { "code": "TO_THE_MOON_TRAP", "ru": "Риск приведения вверх (поворот ближе 1 LOA)", "en": "To the Moon Trap", "pos": "Fig" },
+    { "code": "CROSS_OVER_CONTROL", "ru": "Пересечь и повернуть — контроль правого галса и центра", "en": "Cross Over and Jibe into Control", "pos": "Pos 9-11" }
+  ],
+  "athlete_checks": [
+    "Дистанция до соперника на входе в фордевинд (цель 2–3 LOA, опасно <= 1 LOA)",
+    "Выполнение поворота открениванием/весом без резкого перекладывания руля",
+    "Синхронность приведения и добора парусов на выходе Come Out Hot",
+    "Направление атаки: к центру дистанции (верно) или к краю (открывает коридор)"
+  ]
+}

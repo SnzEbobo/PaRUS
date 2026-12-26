@@ -1,0 +1,31 @@
+{
+  "doc_id": "match_playbook_4ed_v1",
+  "source": "kb_northu_MatchRacingPlaybook.json (Dave Perry, 4ed. 2022, 77 p.)",
+  "prestart_playbook": {
+    "entry_window_sec_after_4min": 3,
+    "entry_half_time_rule": "Поворот на обратный курс через половину оставшегося до 4:00 времени",
+    "dial_up_wind_kts": { "under_7": "Dial-Up and Sail", "7_to_10": "Dial-Up and Stop (~3/4 LOA)", "over_10": "Dial-Up and Gybe", "over_12_yellow": "Fake Dial-Up" },
+    "flat_lining_max_sec": 2,
+    "houdini_hold_sec":,
+    "time_kill_multiplier": 2.0,
+    "four_outcomes": ["Close to Leeward", "Windward with a Gap", "Split Start (<15s)", "Crush!"]
+  },
+  "appendix_c_key_deltas": {
+    "rule_17_applies": false,
+    "mark_zone_loa": 2,
+    "gate_width_loa": 3,
+    "gate_bias_override_deg": 10,
+    "hunt_max_angle_deg": 90
+  },
+  "penalty_engine": {
+    "upwind_legs_1_3": { "maneuver": "Фордевинд до бейдевинда (~270°)", "min_lead_loa": 3.0, "max_lead_loa": 4.0, "min_lead_sec": 9, "max_lead_sec": 12 },
+    "downwind_legs_2_4": { "maneuver": "Оверштаг и уваливание > 90° к истинному ветру (топ спинакера ниже вертлюга до head-to-wind)", "min_lead_loa": 4.0, "max_lead_loa": 5.0, "min_lead_sec": 12, "max_lead_sec": 15, "exit_count": "10 & Tack" },
+    "play_2_defense_loa": 2.0
+  },
+  "drills_catalog": {
+    "solo_prestart": ["Entry Loop (5:00)", "Stop & Sit by Buoy (1:00)", "Exit Work", "Reverse Sailing", "Circling Work (ovals)", "Fishtailing Work", "2:00 Minute Drills"],
+    "solo_legs": ["Tacking Work", "Ducking / Hunting Work", "Upwind Penalty Turn (~270°)", "Windward Mark Rounding", "Gybing Work (Hot/Deep/Fake)", "Slow Work", "Leeward Mark Rounding", "Downwind Penalty Turn (spinnaker drop)"],
+    "pairs_prestart": ["Dial Up Work (1:00)", "Lead/Push (2:00)", "Circling / Houdini (3:00)", "Crossing", "Control / Escape (Cops & Robbers)"],
+    "pairs_legs": ["Lee-Bow Drill (20s)", "Slam Dunk / Tack & Pin (2s)", "Living to Windward", "Windward Mark Approach (8-10 LOA)", "Race Downwind (<=2 LOA)", "Continuous Up/Down No-Spinnaker (1:30)", "Penalty Kill"]
+  }
+}

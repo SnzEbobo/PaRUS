@@ -395,3 +395,31 @@ async def call_next_measurer_ticket(regatta_id: int, payload: Optional[dict] = N
     d = dict(nxt)
     d['status'] = 'CALLED'
     return {'ok': True, 'called': d}
+
+@router.get("/match_race/pairing_sheet/{regatta_id}")
+async def api_match_race_pairing_sheet(regatta_id: int, flight_no: int = 1):
+    from fastapi.responses import HTMLResponse
+    from v5_trener_docs import _cached_json_load
+    g = _cached_json_load("rules_base/match_racing_guide_v1.json", {})
+    kit = g.get("gear_and_repair_kit") or {}
+    mins = int(kit.get("flight_timer_minutes") or 27)
+    conn = get_db()
+    rows = conn.execute("SELECT sail_display, noc_code, helm_name_ru, helm_name_en FROM regatta_entries_v2 WHERE regatta_id=? ORDER BY sail_display", (regatta_id,)).fetchall()
+    conn.close()
+    pairs = []
+    for i in range(0, len(rows) - 1, 2):
+        y, b = rows[i], rows[i + 1]
+        pairs.append(f"<tr><td>{i // 2 + 1}</td><td><b>{y['sail_display']}</b> {y['helm_name_ru']} / {y['helm_name_en'] or y['helm_name_ru']}</td><td><b>{b['sail_display']}</b> {b['helm_name_ru']} / {b['helm_name_en'] or b['helm_name_ru']}</td></tr>")
+    items = ", ".join(kit.get("required_items") or [])
+    rep = ", ".join(kit.get("rotation_repair_kit") or [])
+    html = f"<!doctype html><html><head><meta charset='utf-8'><title>Pairing Sheet #{regatta_id}</title></head><body><h2>Таблица пар / Pairing Sheet — Flight #{flight_no} (Таймер / Timer: {mins}:00)</h2><p><b>Чек-лист / Required gear:</b> {items}<br><b>Ремкомплект / Breakdown kit (помощь боцмана в гонке запрещена / no bosun help during race):</b> {rep}</p><table border='1' cellpadding='5'><tr><th>Матч / Match</th><th>Жёлтый / Yellow (Y-Flag)</th><th>Синий / Blue</th></tr>{''.join(pairs)}</table></body></html>"
+    return HTMLResponse(content=html)
+
+@router.post("/match_race/rotation_swap/{regatta_id}")
+async def api_match_race_rotation_swap(regatta_id: int, payload: dict):
+    conn = get_db()
+    conn.execute("CREATE TABLE IF NOT EXISTS steward_rotation_swaps (id INTEGER PRIMARY KEY AUTOINCREMENT, regatta_id INTEGER, boat_code TEXT, from_team TEXT, to_team TEXT, safety_kit_ok INTEGER, bosun_rule_ack INTEGER, ts REAL)")
+    conn.execute("INSERT INTO steward_rotation_swaps (regatta_id, boat_code, from_team, to_team, safety_kit_ok, bosun_rule_ack, ts) VALUES (?, ?, ?, ?, ?, ?, ?)", (regatta_id, str(payload.get("boat_code") or ""), str(payload.get("from_team") or ""), str(payload.get("to_team") or ""), int(bool(payload.get("safety_kit_ok", True))), 1, time.time()))
+    conn.commit()
+    conn.close()
+    return {"ok": True, "bosun_help_during_race_allowed": False, "notice": "Помощь боцмана во время гонки запрещена — используйте бортовой ремкомплект"}

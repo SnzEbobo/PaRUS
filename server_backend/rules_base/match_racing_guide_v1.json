@@ -1,0 +1,44 @@
+{
+  "doc_id": "match_racing_guide_v1",
+  "source": "kb_northu_MRM-2018-January-6-2020.json (North U / US Sailing, Aug 2018)",
+  "rating_window_months": 4,
+  "grades": {
+    "1": { "min_days": 2, "min_teams": 8, "open_points_top12": 120, "women_points_top12": 80, "diversity_ratio": 0.0, "min_distance_km": 0, "national_championship_waiver": false },
+    "2": { "min_days": 2, "min_teams": 8, "open_points_top12": 50, "women_points_top12": 35, "diversity_ratio": 0.0, "min_distance_km": 0, "national_championship_waiver": false },
+    "3": { "min_days": 2, "min_teams": 8, "open_points_top12": 0, "women_points_top12": 0, "diversity_ratio": 0.30, "min_distance_km": 500, "national_championship_waiver": true },
+    "4": { "min_days": 2, "min_teams": 0, "open_points_top12": 0, "women_points_top12": 0, "diversity_ratio": 0.0, "min_distance_km": 0, "national_championship_waiver": false },
+    "5": { "min_days": 1, "min_teams": 0, "open_points_top12": 0, "women_points_top12": 0, "diversity_ratio": 0.0, "min_distance_km": 0, "national_championship_waiver": false }
+  },
+  "skipper_points_table": [
+    { "min_rank": 1, "max_rank": 10, "points": 20 },
+    { "min_rank": 11, "max_rank": 20, "points": 15 },
+    { "min_rank": 21, "max_rank": 30, "points": 11 },
+    { "min_rank": 31, "max_rank": 40, "points": 8 },
+    { "min_rank": 41, "max_rank": 50, "points": 6 },
+    { "min_rank": 51, "max_rank": 60, "points": 5 },
+    { "min_rank": 61, "max_rank": 70, "points": 4 },
+    { "min_rank": 71, "max_rank": 80, "points": 3 },
+    { "min_rank": 81, "max_rank": 90, "points": 2 },
+    { "min_rank": 91, "max_rank": 100, "points": 1 }
+  ],
+  "crew_weight_limits": {
+    "typical_team_size_min": 3,
+    "typical_team_size_max": 6,
+    "open_per_sailor_kg": 87.5,
+    "women_per_sailor_kg": 68.0,
+    "mandatory_weigh_in": true
+  },
+  "gear_and_repair_kit": {
+    "flight_timer_minutes": 27,
+    "required_items": ["Y-Flag", "Таймер 27:00", "Непромокаемый пакет для Pairing Sheet", "Перчатки экипажа", "Наколенники бакового", "Крем от солнца"],
+    "rotation_repair_kit": ["Изолента (2 мотка)", "Запасные пальцы (clevis pins)", "Шплинты (split rings)", "Запасные колдунчики (telltales)", "Мелкие скобы (shackles)"],
+    "bosun_help_during_race_allowed": false
+  },
+  "coach_notebook_sections": [
+    { "key": "boat_handling", "ru": "Техника управления", "en": "Boat Handling" },
+    { "key": "boat_speed", "ru": "Скорость лодки", "en": "Boat Speed" },
+    { "key": "prestart", "ru": "Предстарт", "en": "Prestart" },
+    { "key": "upwind_downwind", "ru": "Лавировка и полные курсы", "en": "Upwind & Downwind Legs" },
+    { "key": "penalty_killing", "ru": "Зона сброса штрафа", "en": "Penalty Killing Area" }
+  ]
+}

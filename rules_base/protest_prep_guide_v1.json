@@ -1,0 +1,34 @@
+{
+  "doc_id": "protest_prep_guide_v1",
+  "source": "kb_northu_north_u-How_to_Prepare_a_Protest_and_a_Defense-v2.json (Bill Ficker / Mary Savage / Dave Perry)",
+  "performance_metrics_schema": ["speed_mps_by_tws", "tack_duration_s", "gybe_duration_s", "tack_upwind_gain_m", "accel_0_to_full_s", "penalty_circle_time_s", "penalty_circle_diameter_m"],
+  "form_and_diagram_checklist": {
+    "positions_before_incident": ["P1 (-30s)", "P2 (-15s)", "P3 (-5s)", "P4 (incident)"],
+    "required_elements": ["wind_dir_and_speed", "current_dir_and_speed", "bearing_to_mark", "obstructions", "compass_course_and_speed", "numbered_facts_matching_P1_P4"]
+  },
+  "witness_screening_rules": {
+    "criteria": ["clear_line_of_sight", "watched_buildup", "understands_racing"],
+    "affiliations": ["crew", "teammate", "independent"],
+    "pc_member_witness_disclosure_required": true
+  },
+  "hearing_stages_appendix_m": [
+    { "step": 1, "key": "opening_protestor", "ru": "Вступительное слово протестующего", "allow_new_facts": true },
+    { "step": 2, "key": "opening_protestee", "ru": "Вступительное слово ответчика", "allow_new_facts": true },
+    { "step": 3, "key": "clarifying_questions", "ru": "Уточняющие вопросы сторон и ПК", "allow_new_facts": true },
+    { "step": 4, "key": "witnesses", "ru": "Опрос свидетелей (включая члена ПК)", "allow_new_facts": true },
+    { "step": 5, "key": "final_statement", "ru": "Заключительное заявление (без новых фактов)", "allow_new_facts": false },
+    { "step": 6, "key": "facts_found", "ru": "Удаление сторон и установление фактов ПК", "allow_new_facts": false },
+    { "step": 7, "key": "rules_and_decision", "ru": "Применение правил и решение ПК", "allow_new_facts": false }
+  ],
+  "answer_discipline_3_steps": ["1. Выслушать вопрос до конца", "2. Обдумать ответ", "3. Ответить кратко и строго по факту"],
+  "legacy_to_rrs2025_map": [
+    { "legacy_rrs_ref": "60.1", "rrs_2025_note": "ППГ-25 / RRS 2025–2028 Пр. 60.1 (право на протест)" },
+    { "legacy_rrs_ref": "61.1(a)", "rrs_2025_note": "ППГ-25 / RRS 2025–2028 Пр. 60.2 (окрик «Протест» и флаг при первой разумной возможности)" },
+    { "legacy_rrs_ref": "61.2", "rrs_2025_note": "ППГ-25 / RRS 2025–2028 Пр. 60.3 (содержание бланка; неверный номер правила не отменяет протест)" },
+    { "legacy_rrs_ref": "62.1(a)", "rrs_2025_note": "ППГ-25 / RRS 2025–2028 Пр. 61.4 (исправление результата: ошибка ГК или процедурная ошибка ПК, но не само решение ПК)" },
+    { "legacy_rrs_ref": "63.2 / 63.3", "rrs_2025_note": "ППГ-25 / RRS 2025–2028 Пр. 63.1–63.2 (копия протеста до слушания и право присутствия)" },
+    { "legacy_rrs_ref": "63.6", "rrs_2025_note": "ППГ-25 / RRS 2025–2028 Пр. 63.4 (показания свидетелей и заявление члена ПК, видевшего инцидент)" },
+    { "legacy_rrs_ref": "64.1", "rrs_2025_note": "ППГ-25 / RRS 2025–2028 Пр. 64 (наказание по фактически нарушенному правилу)" },
+    { "legacy_rrs_ref": "R2.2(c)", "rrs_2025_note": "ППГ-25 / RRS 2025–2028 Прил. R (чек-лист схемы и фактов для апелляции)" }
+  ]
+}

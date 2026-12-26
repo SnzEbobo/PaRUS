@@ -189,3 +189,66 @@ async def api_patch_foreign_and_audit(regatta_id: int, entry_uid: str, payload: 
     row = conn.execute("SELECT * FROM regatta_entries_v2 WHERE entry_uid=?", (entry_uid,)).fetchone()
     conn.close()
     return {"ok": bool(row), "entry": dict(row) if row else None}
+
+def ensure_match_race_cols() -> None:
+    conn = get_db()
+    for col in ("ws_rank_4m INTEGER DEFAULT 0", "home_distance_km REAL DEFAULT 0", "crew_count INTEGER DEFAULT 3", "weigh_in_total_kg REAL DEFAULT 0", "division TEXT DEFAULT 'OPEN'"):
+        try:
+            conn.execute(f"ALTER TABLE regatta_entries_v2 ADD COLUMN {col}")
+        except Exception:
+            pass
+    conn.commit()
+    conn.close()
+
+@router.patch("/entries/{regatta_id}/{entry_uid}/match_race")
+async def api_patch_match_race_entry(regatta_id: int, entry_uid: str, payload: dict):
+    init_stage12_tables()
+    ensure_foreign_cols()
+    ensure_match_race_cols()
+    from v5_trener_docs import _cached_json_load
+    guide = _cached_json_load("rules_base/match_racing_guide_v1.json", {})
+    lim = guide.get("crew_weight_limits") or {"open_per_sailor_kg": 87.5, "women_per_sailor_kg": 68.0}
+    div = str(payload.get("division") or "OPEN").strip().upper()
+    crew_n = max(1, int(payload.get("crew_count") or 3))
+    wt = float(payload.get("weigh_in_total_kg") or 0.0)
+    max_wt = round(crew_n * float(lim["women_per_sailor_kg"] if div == "WOMEN" else lim["open_per_sailor_kg"]), 2)
+    status = "HOLD_WEIGHT" if (wt > 0 and wt > max_wt) else str(payload.get("status") or "APPROVED").strip().upper()
+    note = f"Перевес экипажа: {wt} кг > лимита {max_wt} кг ({div})" if status == "HOLD_WEIGHT" else ""
+    conn = get_db()
+    conn.execute("UPDATE regatta_entries_v2 SET ws_rank_4m=?, home_distance_km=?, crew_count=?, weigh_in_total_kg=?, division=?, status=?, conflict_note=?, updated_at=? WHERE regatta_id=? AND entry_uid=?", (int(payload.get("ws_rank_4m") or 0), float(payload.get("home_distance_km") or 0.0), crew_n, wt, div, status, note, time.time(), regatta_id, entry_uid))
+    conn.execute("INSERT INTO slesarka_audit_log (actor, action, detail, ts_epoch) VALUES (?, ?, ?, ?)", (str(payload.get("actor") or "secretary"), "MATCH_RACE_WEIGH_IN", f"{entry_uid}: {wt}/{max_wt}kg -> {status}", time.time()))
+    conn.commit()
+    row = conn.execute("SELECT * FROM regatta_entries_v2 WHERE entry_uid=?", (entry_uid,)).fetchone()
+    conn.close()
+    return {"ok": bool(row), "max_weight_kg": max_wt, "entry": dict(row) if row else None}
+
+@router.get("/match_race/validate_grade/{regatta_id}")
+async def api_validate_match_race_grade(regatta_id: int, target_grade: int = Query(3), division: str = Query("OPEN"), host_noc: str = Query("RUS"), is_national_championship: bool = Query(False)):
+    init_stage12_tables()
+    ensure_match_race_cols()
+    from v5_trener_docs import _cached_json_load
+    guide = _cached_json_load("rules_base/match_racing_guide_v1.json", {})
+    g_cfg = (guide.get("grades") or {}).get(str(target_grade)) or {}
+    pts_tbl = guide.get("skipper_points_table") or []
+    def rank_pts(rk: int) -> int:
+        for band in pts_tbl:
+            if rk > 0 and int(band["min_rank"]) <= rk <= int(band["max_rank"]):
+                return int(band["points"])
+        return 0
+    conn = get_db()
+    rows = conn.execute("SELECT entry_uid, noc_code, ws_rank_4m, home_distance_km, status FROM regatta_entries_v2 WHERE regatta_id=?", (regatta_id,)).fetchall()
+    conn.close()
+    top12 = sorted([rank_pts(int(r["ws_rank_4m"] or 0)) for r in rows], reverse=True)[:12]
+    total_pts = sum(top12)
+    need_pts = int(g_cfg.get("women_points_top12" if division.upper() == "WOMEN" else "open_points_top12") or 0)
+    diverse = sum(1 for r in rows if str(r["noc_code"] or "").upper() != host_noc.upper() or float(r["home_distance_km"] or 0.0) > float(g_cfg.get("min_distance_km") or 500))
+    ratio = round(diverse / len(rows), 3) if rows else 0.0
+    waived = bool(is_national_championship and g_cfg.get("national_championship_waiver"))
+    issues = []
+    if len(rows) < int(g_cfg.get("min_teams") or 0):
+        issues.append(f"Команд {len(rows)} < минимума {g_cfg.get('min_teams')}")
+    if total_pts < need_pts:
+        issues.append(f"Сумма очков топ-12 шкиперов {total_pts} < порога {need_pts}")
+    if float(g_cfg.get("diversity_ratio") or 0.0) > 0 and not waived and ratio < float(g_cfg["diversity_ratio"]):
+        issues.append(f"Доля иностранных / >500 км команд {ratio:.0%} < 30%")
+    return {"ok": True, "grade": target_grade, "compliant": len(issues) == 0, "teams": len(rows), "top12_points": total_pts, "required_points": need_pts, "diversity_ratio": ratio, "waived_national": waived, "issues": issues}
