@@ -1,0 +1,9 @@
+{
+  "url": "http://127.0.0.1:8002/api/race/state",
+  "ok": 100,
+  "fail": 0,
+  "rps": 11.5,
+  "avg_ms": 826.2,
+  "p95_ms": 967.7,
+  "git_head": "eebdd44 Fix corrupted primaryHost line in node_failover.dart"
+}

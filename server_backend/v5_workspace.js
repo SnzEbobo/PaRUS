@@ -262,8 +262,7 @@ async function openV5SlesarkaModal(tabId) {
 
     const m = document.getElementById("v5-modal-overlay");
 
-    const hdr = document.getElementById("v5-modal-tabs");
-
+    const hdr = document.getElementById("v5-modal-hdr") || document.getElementById("v5-modal-tabs");
     const tabs = document.getElementById("v5-modal-tabs");
 
     const body = document.getElementById("v5-modal-body");
@@ -452,8 +451,7 @@ function openV5OfficeModal(zone) {
 
     const m = document.getElementById("v5-modal-overlay");
 
-    const hdr = document.getElementById("v5-modal-tabs");
-
+    const hdr = document.getElementById("v5-modal-hdr") || document.getElementById("v5-modal-tabs");
     const tabs = document.getElementById("v5-modal-tabs");
 
     m.classList.remove("hidden");
@@ -503,7 +501,7 @@ async function renderV5JudgeZone() {
 
     if (v5AuthSession.verified && v5AuthSession.role === "coach") {
 
-        body.innerHTML = "<div class='panel-section' style='max-width:460px;margin:40px auto;text-align:center;'><h3>⛔ Доступ ограничен регламентом ВФПС</h3><p class='hint-lbl' style='margin:10px 0;'>Вы вошли под PIN-кодом <b>Тренера</b> (" + (v5AuthSession.user ? v5AuthSession.user.full_name : "") + "). Раздел «Судейка» доступен только судейской коллегии.</p><button class='btn btn-primary' onclick=\"openV5OfficeModal('coach')\">Перейти в «Тренерскую»</button> <button class='btn btn-secondary' onclick='v5AuthSession.verified=true;renderV5JudgeZone()'>Ввести PIN судьи</button></div>";
+        body.innerHTML = "<div class='panel-section' style='max-width:460px;margin:40px auto;text-align:center;'><h3>⛔ Доступ ограничен регламентом ВФПС</h3><p class='hint-lbl' style='margin:10px 0;'>Вы вошли под PIN-кодом <b>Тренера</b> (" + (v5AuthSession.user ? v5AuthSession.user.full_name : "") + "). Раздел «Судейка» доступен только судейской коллегии.</p><button class='btn btn-primary' onclick=\"openV5OfficeModal('coach')\">Перейти в «Тренерскую»</button> <button class='btn btn-secondary' onclick='(function(){const pin=prompt('??Введите PIN-код члена судейской бригады:');if(!pin)return;apiJson('/api/v5/auth/verify_pin',{method:'POST',body:JSON.stringify({pin:pin.trim()})}).then(r=>{if(r&&r.ok){v5AuthSession.verified=true;v5AuthSession.role=r.role||'judge';renderV5JudgeZone();}else{alert((r&&r.detail)||'PIN');}}).catch(e=>alert('— PIN: '+e.message));})()'>Ввести PIN судьи</button></div>";
 
         return;
 
@@ -971,103 +969,12 @@ async function renderSpecialistJudgeTab(box, roleKey) {
 
         const hdrTxt = roleKey === "start_judge" ? "🚩 Пульт Стартового судна ГК" : "🏁 Пульт Финишного судна ГК";
 
-        box.innerHTML = "<div class='panel-section'><h3>" + hdrTxt + "</h3><div class='btn-row' style='margin-bottom:10px;'><button class='btn btn-success btn-sm' onclick=\"sendRaceCmd('START_TIMER',{seconds:300})\">Старт 5 мин (Пр. 26)</button><button class='btn btn-primary btn-sm' onclick=\"sendRaceCmd('START_TIMER',{seconds:180})\">Старт 3 мин</button><button class='btn btn-danger btn-sm' onclick=\"sendRaceCmd('GENERAL_RECALL')\">Общий отзыв (1-й зам.)</button></div><div class='rrs-box'>Для ввода стартовых и финишных протоколов перейдите во вкладку «📋 Секретарь → 3. Гонки и 4 Протокола».</div></div>";
+        box.innerHTML = "<div class='panel-section'><h3>" + hdrTxt + "</h3><div class='btn-row' style='margin-bottom:10px;'><button class='btn btn-success btn-sm' onclick=\"sendRaceCmd('START_TIMER',{seconds:300})\">Старт 5 мин (Пр. 26)</button><button class='btn btn-primary btn-sm' onclick=\"sendRaceCmd('START_TIMER',{seconds:180})\">Старт 3 мин</button><button class='btn btn-danger btn-sm' onclick=\"(window.logAndSendSignal?logAndSendSignal('1-? —','2 — ? — —','GENERAL_RECALL'):sendRaceCmd('GENERAL_RECALL'))\">Общий отзыв (1-й зам.)</button></div><div class='rrs-box'>Для ввода стартовых и финишных протоколов перейдите во вкладку «📋 Секретарь → 3. Гонки и 4 Протокола».</div></div>";
 
     }
 
 }
 
-
-
-async function renderSpecialistJudgeTab(box, roleKey) {
-
-    if (roleKey === "protest") {
-
-        const pData = await apiJson("/api/regattas/" + activeRegattaId + "/protests");
-
-        const pList = (pData.protests || new Array()).map(p => "<div style='padding:5px;border-bottom:1px solid #1e293b;font-size:12px;'><b>" + p.protestor_sail + "</b> vs <b>" + p.protestee_sail + "</b> · " + p.rule_cited + " → <span style='color:#fde047;'>" + p.decision + "</span></div>").join("");
-
-        box.innerHTML = "<div class='panel-section'><h3>⚖️ Протестовый комитет (ПК) · Регата #" + activeRegattaId + "</h3>" +
-
-            "<div class='row-inline' style='margin-bottom:8px;flex-wrap:wrap;'>" +
-
-            "<input id='pk-inc' class='dark-input' style='width:110px;' placeholder='Истец (RUS 101)'>" +
-
-            "<input id='pk-resp' class='dark-input' style='width:110px;' placeholder='Ответчик'>" +
-
-            "<select id='pk-rule' class='dark-input' style='width:170px;'><option>Пр. 10 (Встреч. галсы)</option><option>Пр. 11 (Один галс)</option><option>Пр. 13 (Оверштаг)</option><option>Пр. 14 (Контакт)</option><option>Пр. 18 (Зона 3 * LOA)</option><option>Пр. 31 (Касание знака)</option><option>Пр. 42 (Движение)</option></select>" +
-
-            "<select id='pk-dec' class='dark-input' style='width:150px;'><option>Удовлетворён (DSQ)</option><option>Отклонён</option><option>Исправлен (RDG)</option></select>" +
-
-            "<button class='btn btn-danger btn-sm' id='pk-save-btn'>+ Записать решение ПК</button></div>" +
-
-            "<div class='rrs-box' style='margin-bottom:8px;font-size:11px;'><b>Справочник случаев ИСАФ:</b> Пр. 18 не действует на стартовых знаках. При контакте без ущерба яхта с правом дороги не наказывается (Пр. 43.1c).</div>" + pList + "</div>";
-
-        document.getElementById("pk-save-btn").onclick = async function () {
-
-            await apiJson("/api/regattas/" + activeRegattaId + "/protests", { method: "POST", body: JSON.stringify({ protestor_sail: document.getElementById("pk-inc").value, protestee_sail: document.getElementById("pk-resp").value, rule_cited: document.getElementById("pk-rule").value, decision: document.getElementById("pk-dec").value }) });
-
-            renderSpecialistJudgeTab(box, "protest");
-
-        };
-
-    } else if (roleKey === "measurer") {
-
-        const mData = await apiJson("/api/regattas/" + activeRegattaId + "/measurements");
-
-        const mList = (mData.measurements || new Array()).map(m => "<div style='padding:5px;border-bottom:1px solid #1e293b;font-size:12px;'><b>" + m.sail_number + "</b> (" + m.boat_class + ") · Штамп: " + (m.measurer_stamp || "-") + " · Одежда: " + m.clothing_weight_kg + " кг · <span style='color:#4ade80;'>" + m.status + "</span></div>").join("");
-
-        box.innerHTML = "<div class='panel-section'><h3>📏 Мерительный комитет ВФПС · Контрольный обмер</h3>" +
-
-            "<div class='rrs-box' style='margin-bottom:8px;font-size:11px;'><b>Нормативы классов ВФПС:</b> Оптимист (мин. вес корпуса 35 кг, одежда до 8 кг) · Луч (60 кг, парус 7.06 м²) · 420 (80 кг, парус 10.2 м²) · SB20 (635 кг).</div>" +
-
-            "<div class='row-inline' style='margin-bottom:8px;flex-wrap:wrap;'>" +
-
-            "<input id='ms-sail' class='dark-input' style='width:110px;' placeholder='Парус'>" +
-
-            "<select id='ms-cls' class='dark-input' style='width:120px;'><option>Оптимист</option><option>Луч</option><option>Кадет</option><option>420</option><option>SB20</option></select>" +
-
-            "<input id='ms-stmp' class='dark-input' style='width:130px;' placeholder='№ Штампа / Серт.'>" +
-
-            "<input id='ms-wt' class='dark-input' style='width:110px;' placeholder='Вес одежды кг'>" +
-
-            "<button class='btn btn-success btn-sm' id='ms-add-btn'>+ Акт обмера (ОК)</button></div>" + mList + "</div>";
-
-        document.getElementById("ms-add-btn").onclick = async function () {
-
-            await apiJson("/api/regattas/" + activeRegattaId + "/measurements", { method: "POST", body: JSON.stringify({ sail_number: document.getElementById("ms-sail").value, boat_class: document.getElementById("ms-cls").value, measurer_stamp: document.getElementById("ms-stmp").value, clothing_weight_kg: Number(document.getElementById("ms-wt").value || 0), status: "PASSED" }) });
-
-            renderSpecialistJudgeTab(box, "measurer");
-
-        };
-
-    } else if (roleKey === "organizer") {
-
-        const nData = await apiJson("/api/v5/notices/" + activeRegattaId);
-
-        const nList = (nData.notices || new Array()).map(n => "<div class='rrs-box' style='margin-bottom:6px;'><b>" + n.created_at + " · " + n.title + ":</b> " + n.body_text + "</div>").join("");
-
-        box.innerHTML = "<div class='panel-section'><h3>🏗️ Организатор · Доска официальных объявлений</h3>" +
-
-            "<div class='row-inline' style='margin-bottom:8px;'><input id='nt-title' class='dark-input' style='width:220px;' placeholder='Заголовок (Изменение ГИ №1)'><input id='nt-body' class='dark-input' placeholder='Текст объявления для участников'><button class='btn btn-primary btn-sm' id='nt-add-btn'>Опубликовать</button></div>" + nList + "</div>";
-
-        document.getElementById("nt-add-btn").onclick = async function () {
-
-            await apiJson("/api/v5/notices/" + activeRegattaId, { method: "POST", body: JSON.stringify({ title: document.getElementById("nt-title").value, body_text: document.getElementById("nt-body").value }) });
-
-            renderSpecialistJudgeTab(box, "organizer");
-
-        };
-
-    } else {
-
-        const hdrTxt = roleKey === "start_judge" ? "🚩 Пульт Стартового судна ГК" : "🏁 Пульт Финишного судна ГК";
-
-        box.innerHTML = "<div class='panel-section'><h3>" + hdrTxt + "</h3><div class='btn-row' style='margin-bottom:10px;'><button class='btn btn-success btn-sm' onclick=\"sendRaceCmd('START_TIMER',{seconds:300})\">Старт 5 мин (Пр. 26)</button><button class='btn btn-primary btn-sm' onclick=\"sendRaceCmd('START_TIMER',{seconds:180})\">Старт 3 мин</button><button class='btn btn-danger btn-sm' onclick=\"sendRaceCmd('GENERAL_RECALL')\">Общий отзыв (1-й зам.)</button></div><div class='rrs-box'>Для ввода стартовых и финишных протоколов перейдите во вкладку «📋 Секретарь → 3. Гонки и 4 Протокола».</div></div>";
-
-    }
-
-}
 
 
 
@@ -1135,7 +1042,7 @@ async function renderV5CoachZone() {
 
     body.innerHTML = "<div style='display:grid;grid-template-columns:1.35fr 1fr;gap:14px;'>" +
 
-        "<div class='panel-section'><div class='section-header'><h3>📊 Дебрифинг и Аналитика (Sail Tactician Engine)</h3><button class='btn btn-danger btn-xs' onclick='v5AuthSession.verified=true;renderV5CoachZone()'>Выйти из PIN</button></div>" +
+        "<div class='panel-section'><div class='section-header'><h3>📊 Дебрифинг и Аналитика (Sail Tactician Engine)</h3><button class='btn btn-danger btn-xs' onclick='v5AuthSession.verified=false;v5AuthSession.role='';renderV5CoachZone()'>Выйти из PIN</button></div>" +
 
         "<div class='row-inline' style='margin-bottom:8px;'><select id='cz-src' class='dark-input'>" + srcOpts + "</select><button class='btn btn-success btn-sm' id='cz-run-btn'>Разобрать трек</button></div>" +
 

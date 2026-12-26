@@ -1,4 +1,4 @@
-﻿import os, json, time, asyncio, urllib.request, websockets
+import os, json, time, asyncio, urllib.request, websockets
 
 ROOT = r"C:\PaRUS_Clean"
 MOB = os.path.join(ROOT, "mobile_flutter")

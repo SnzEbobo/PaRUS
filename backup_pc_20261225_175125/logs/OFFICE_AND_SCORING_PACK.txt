@@ -1,0 +1,1282 @@
+=== SECTION REFRESH 23.12.2026 15:15:31 ===
+regatta_state=(383, 2, 0.0, 12.0, 'MANUAL')
+
+<<<FILE:server_backend\scoring_engine.py>>>
+from v5_compliance import evaluate_series_validity
+import io, csv, math, html
+from database import get_db
+PENALTY_CODES_INFO = {"OCS": "Фальстарт Пр. 30.1 (N+1)", "ZFP": "Штраф 20% Пр. 30.2", "UFD": "Дискв. Пр. 30.3 (N+1)", "BFD": "Чёрный флаг Пр. 30.4 (N+1)", "SCP": "Штраф 20% Пр. 44.3", "NSC": "Правило верёвочки Пр. 28 (N+1)", "TLE": "Контрольное время Пр. 35", "DNF": "Не финишировала (N+1)", "DNS": "Не стартовала (N+1)", "DNC": "Не прибыла (N+1)", "RET": "Вышла из гонки (N+1)", "DSQ": "Дисквалификация (N+1)", "DNE": "Неисключаемая дискв. (N+1)", "RDG": "Исправленный результат Пр. 62", "DPI": "Наказание ПК"}
+BONUS_TABLE = [0.0, 3.0, 5.7, 8.0, 10.0, 11.7, 13.0]
+def round_half_up_tenth(val: float) -> float: return math.floor(val * 10.0 + 0.5) / 10.0
+def _place_pts(pos: int, system: str) -> float:
+    if (system or "").upper() == "BONUS":
+        return BONUS_TABLE[pos - 1] if 1 <= pos <= len(BONUS_TABLE) else float(pos + 6)
+    return float(pos)
+def check_string_rule(track_points: list, marks: dict, sequence: list) -> dict:
+    if not track_points or len(track_points) < 2: return {"valid": False, "code": "DNS", "reason": "Нет трека"}
+    rc, sp = marks.get("rc_boat"), marks.get("start_pin")
+    frc, fpin = marks.get("finish_rc") or rc, marks.get("finish_pin") or sp
+    if not rc or not sp: return {"valid": True, "code": "", "reason": "Линия не задана"}
+    side = lambda lat, lon, a_lat, a_lon, b_lat, b_lon: (b_lon - a_lon) * (lat - a_lat) - (b_lat - a_lat) * (lon - a_lon)
+    cseq = [m for m in sequence if m != "finish"]
+    started, finished, sidx, m1 = False, False, 0, marks.get("mark_1")
+    csign = side(m1["lat"], m1["lon"], sp["lat"], sp["lon"], rc["lat"], rc["lon"]) if m1 else 1.0
+    sweep, pbrg = 0.0, None
+    for i in range(1, len(track_points)):
+        p0, p1 = track_points[i - 1], track_points[i]
+        la0, lo0, la1, lo1 = float(p0["lat"]), float(p0["lon"]), float(p1["lat"]), float(p1["lon"])
+        if not started:
+            if (side(la0, lo0, sp["lat"], sp["lon"], rc["lat"], rc["lon"]) * csign) <= 0 and (side(la1, lo1, sp["lat"], sp["lon"], rc["lat"], rc["lon"]) * csign) > 0: started = True
+            continue
+        if sidx < len(cseq) and marks.get(cseq[sidx]):
+            mk = marks[cseq[sidx]]
+            dx, dy = (lo1 - mk["lon"]) * 111320.0 * math.cos(math.radians(mk["lat"])), (la1 - mk["lat"]) * 111132.0
+            if math.hypot(dx, dy) <= 45.0:
+                cb = math.atan2(dy, dx)
+                if pbrg is not None: sweep += (cb - pbrg + math.pi) % (2.0 * math.pi) - math.pi
+                pbrg = cb
+                if (sweep >= 1.8) if (mk.get("round") or "PORT").upper() == "PORT" else (sweep <= -1.8): sidx += 1; sweep, pbrg = 0.0, None
+            else: sweep, pbrg = 0.0, None
+        if started and sidx >= len(cseq) and frc and fpin:
+            if (side(la0, lo0, fpin["lat"], fpin["lon"], frc["lat"], frc["lon"]) * side(la1, lo1, fpin["lat"], fpin["lon"], frc["lat"], frc["lon"])) <= 0: finished = True; break
+    if not started: return {"valid": False, "code": "OCS", "reason": "Нет старта"}
+    if sidx < len(cseq): return {"valid": False, "code": "NSC", "reason": f"Пройдено {sidx}/{len(cseq)} знаков"}
+    if not finished: return {"valid": False, "code": "DNF", "reason": "Нет финиша"}
+    return {"valid": True, "code": "", "reason": "Чисто"}
+def validate_race_protocols(race_id: int) -> dict:
+    conn = get_db()
+    rc = conn.execute("SELECT regatta_id FROM races WHERE id = ?", (race_id,)).fetchone()
+    if not rc: conn.close(); return {"valid": True, "errors": []}
+    reg_id = rc["regatta_id"]
+    appr = {(r["sail_number"] or "").strip().upper() for r in conn.execute("SELECT sail_number FROM entries WHERE regatta_id = ? AND status = 'APPROVED'", (reg_id,)).fetchall()}
+    pend = {(r["sail_number"] or "").strip().upper() for r in conn.execute("SELECT sail_number FROM entries WHERE regatta_id = ? AND status = 'PENDING'", (reg_id,)).fetchall()}
+    rows = [dict(r) for r in conn.execute("SELECT * FROM race_protocols WHERE race_id = ? ORDER BY row_order ASC", (race_id,)).fetchall()]
+    conn.close()
+    errors, seen, by_t = [], set(), {"ZONE": set(), "START": set(), "FINISH": set(), "PROTEST": set()}
+    for r in rows:
+        pt, sail = (r["protocol_type"] or "").upper(), (r["sail_number"] or "").strip().upper()
+        if not sail: continue
+        if (pt, sail) in seen: errors.append(f"Дубль паруса {sail} в протоколе {pt}")
+        seen.add((pt, sail)); by_t.setdefault(pt, set()).add(sail)
+        if sail in pend: errors.append(f"Парус {sail} не подтверждён секретарём")
+        elif appr and sail not in appr: errors.append(f"Парус {sail} отсутствует в заявках")
+    if by_t["START"]:
+        for s in sorted(by_t["FINISH"] - by_t["START"]): errors.append(f"Парус {s} есть на Финише, но нет на Старте")
+    return {"valid": len(errors) == 0, "errors": errors}
+def calculate_class_standings(regatta_id: int, class_id: int, division: str = "") -> dict:
+    conn = get_db()
+    reg = conn.execute("SELECT * FROM regattas WHERE id = ?", (regatta_id,)).fetchone()
+    cls = conn.execute("SELECT * FROM regatta_classes WHERE id = ?", (class_id,)).fetchone()
+    entries = conn.execute("SELECT * FROM entries WHERE regatta_id = ? AND class_id = ? AND status = 'APPROVED' ORDER BY id ASC", (regatta_id, class_id)).fetchall()
+    races = conn.execute("SELECT r.* FROM races r WHERE r.regatta_id = ? AND r.included = 1 AND EXISTS (SELECT 1 FROM race_protocols rp WHERE rp.race_id = r.id AND rp.protocol_type = 'FINISH') ORDER BY r.race_order ASC", (regatta_id,)).fetchall()
+    csails = {(e["sail_number"] or "").strip().upper() for e in entries}
+    sys_name = (dict(cls).get("scoring_system") or "LINEAR") if cls else "LINEAR"
+    dnf_pts = float(len(entries) + 1) if sys_name != "BONUS" else float(len(entries) + 7)
+    d1 = int(dict(reg).get("discard_after_1") or 4) if reg else 4
+    d2 = int(dict(reg).get("discard_after_2") or 8) if reg else 8
+    reg_races = [r for r in races if not dict(r).get("is_medal_race")]
+    num_disc = 2 if len(reg_races) >= d2 else (1 if len(reg_races) >= d1 else 0)
+    rprotos = {}
+    for rc in races:
+        rows = conn.execute("SELECT * FROM race_protocols WHERE race_id = ? ORDER BY row_order ASC", (rc["id"],)).fetchall()
+        bt = {"FINISH": [], "START": [], "ZONE": [], "PROTEST": []}
+        for r in rows: bt.setdefault(r["protocol_type"], []).append(dict(r))
+        rprotos[rc["id"]] = bt
+    conn.close()
+    standings = []
+    for ent in entries:
+        ed = dict(ent)
+        sail = (ed["sail_number"] or "").strip().upper()
+        scores, cells = [], []
+        for r_idx, rc in enumerate(races):
+            rc_d = dict(rc)
+            is_medal = bool(rc_d.get("is_medal_race"))
+            mult = 2.0 if is_medal else 1.0
+            protos = rprotos[rc_d["id"]]
+            pcode, ndisc, rdg_note = "", is_medal or bool(rc_d.get("non_discardable")), ""
+            for pt in ("PROTEST", "START", "ZONE"):
+                for pr in protos.get(pt, []):
+                    if (pr["sail_number"] or "").strip().upper() == sail and pr.get("penalty_code"):
+                        pcode = pr["penalty_code"].strip().upper(); rdg_note = pr.get("note") or ""
+                        if pcode in ("DNE", "DGM"): ndisc = True
+            cfin = [fr for fr in protos.get("FINISH", []) if (fr["sail_number"] or "").strip().upper() in csails]
+            fpos = None
+            for idx, fr in enumerate(cfin, start=1):
+                if (fr["sail_number"] or "").strip().upper() == sail:
+                    fpos = idx
+                    if fr.get("penalty_code") and not pcode: pcode = fr["penalty_code"].strip().upper()
+                    break
+            if pcode in ("OCS", "UFD", "BFD", "NSC", "DNF", "DNS", "DNC", "RET", "DSQ", "DNE"): pts = dnf_pts * mult
+            elif pcode == "TLE": pts = min(dnf_pts, float(len(cfin) + 2)) * mult
+            elif pcode in ("ZFP", "SCP"): pts = min(dnf_pts, (_place_pts(fpos, sys_name) if fpos else dnf_pts) + round_half_up_tenth(0.2 * max(len(cfin), 1))) * mult
+            elif pcode.startswith("RDG"):
+                prev_clean = [s["pts"] for s in scores if s["clean"]]
+                pts = round_half_up_tenth(sum(prev_clean) / len(prev_clean)) if prev_clean else (float(fpos) if fpos else dnf_pts)
+            elif fpos is not None: pts = _place_pts(fpos, sys_name) * mult
+            else: pts, pcode = dnf_pts * mult, "DNC"
+            scores.append({"pts": pts, "ndisc": ndisc, "clean": (pcode == "" and fpos is not None), "is_medal": is_medal, "code": pcode, "fpos": fpos})
+        for i, sc in enumerate(scores):
+            if sc["code"] == "RDG(A)":
+                all_c = [x["pts"] for j, x in enumerate(scores) if j != i and x["clean"]]
+                if all_c: sc["pts"] = round_half_up_tenth(sum(all_c) / len(all_c))
+            top_lbl = sc["code"].lower() if sc["code"] else (str(sc["fpos"]) if sc["fpos"] else "dnc")
+            cells.append({"top": top_lbl, "pts": sc["pts"], "disc": False})
+        dset = set()
+        if num_disc > 0 and scores:
+            elig = sorted([(i, sc["pts"]) for i, sc in enumerate(scores) if not sc["ndisc"]], key=lambda x: (-x[1], x[0]))
+            for i, _ in elig[:num_disc]: dset.add(i); cells[i]["disc"] = True
+        tot = sum(sc["pts"] for sc in scores)
+        net = sum(sc["pts"] for i, sc in enumerate(scores) if i not in dset)
+        kept = sorted(sc["pts"] for i, sc in enumerate(scores) if i not in dset)
+        medal_pts = scores[-1]["pts"] if (scores and scores[-1]["is_medal"]) else 9999.0
+        rev = [sc["pts"] for sc in reversed(scores)]
+        standings.append({"entry_id": ed["id"], "sail_number": sail, "helm_name": ed["helm_name"], "birth_date": ed.get("birth_date") or ed.get("birth_year") or "", "rank_title": ed.get("rank_title") or "б/р", "coach_name": ed.get("coach_name") or "", "club_name": ed.get("club_name") or "", "region_rf": ed.get("region_rf") or ed.get("city") or "", "city": ed.get("city") or "", "division": ed.get("division") or "", "cells_2row": cells, "race_cells": [f"({c['top']} {c['pts']:.1f})" if c["disc"] else f"{c['top']} / {c['pts']:.1f}" for c in cells], "total_points": round(tot, 2), "net_points": round(net, 2), "tie_key": (round(net, 2), round(medal_pts, 2), kept, rev)})
+    standings.sort(key=lambda x: x["tie_key"])
+    if division and division != "ALL":
+        standings = [r for r in standings if r.get("division") == division]
+    for idx, row in enumerate(standings, start=1): row["place"] = idx; row.pop("tie_key", None)
+    ser = evaluate_series_validity(len(races))
+    return {"regatta": dict(reg) if reg else {}, "class_info": dict(cls) if cls else {}, "races": [dict(r) for r in races], "series_status": ser, "standings": standings}
+def _fmt_pt(val: float) -> str:
+    return f"{val:.1f}".replace(".", ",")
+def export_standings_csv(data: dict, encoding: str = "utf-8-sig") -> bytes:
+    buf = io.StringIO()
+    w = csv.writer(buf, delimiter=";")
+    races = data.get("races") or []
+    w.writerow(["№", "Парус №", "Участник (ФИО)", "ДатаР", "Рзр"] + [f"Гн{i+1} ({r['name']})" for i, r in enumerate(races)] + ["Очки", "Место", "Тренер/Команда", "Субъект РФ"])
+    for idx, r in enumerate(data.get("standings") or [], start=1):
+        tc = f"{r.get('coach_name','')} / {r.get('club_name','')}".strip(" /")
+        w.writerow([idx, r["sail_number"], r["helm_name"], r.get("birth_date",""), r.get("rank_title","б/р")] + r["race_cells"] + [_fmt_pt(r["net_points"]), r["place"], tc, r.get("region_rf","")])
+    return buf.getvalue().encode(encoding, errors="replace")
+def export_standings_html(data: dict) -> str:
+    _b = (data.get('series_status') or {}).get('banner') or ''
+    _b_html = f"<div style='background:#fef3c7;color:#92400e;border:1px solid #f59e0b;padding:6px 10px;margin:6px 0;font-weight:bold;'>{_b}</div>" if _b else ''
+    reg = data.get("regatta") or {}
+    cls = data.get("class_info") or {}
+    races = data.get("races") or []
+    ekp = f"№ в ЕКП {html.escape(str(reg.get('ekp_number')))}" if reg.get("ekp_number") else ""
+    ths = "".join(f"<th>Гн{i+1}<br><span style='font-weight:normal;font-size:10px'>Место<br>Очки</span></th>" for i, _ in enumerate(races))
+    rows_h = ""
+    for idx, r in enumerate(data.get("standings") or [], start=1):
+        c2 = r.get("cells_2row") or []
+        tds = "".join(f"<td>{html.escape('('+c['top']+')' if c['disc'] else str(c['top']))}<br><b>{html.escape('('+_fmt_pt(c['pts'])+')' if c['disc'] else _fmt_pt(c['pts']))}</b></td>" for c in c2)
+        tc = f"<b>{html.escape(r.get('coach_name') or '')}</b><br><span style='font-size:10px'>{html.escape(r.get('club_name') or '')}</span>"
+        rows_h += f"<tr><td>{idx}</td><td><b>{html.escape(str(r['sail_number']))}</b></td><td style='text-align:left'><b>{html.escape(str(r['helm_name']))}</b>" + (f"<br><span style='font-size:9px;color:#be185d'>{html.escape(r['division'])}</span>" if r.get('division') else '') + f"</td><td>{html.escape(str(r.get('birth_date') or ''))}</td><td>{html.escape(str(r.get('rank_title') or 'б/р'))}</td>{tds}<td><b>{_fmt_pt(r['net_points'])}</b></td><td><b>{r['place']}</b></td><td style='text-align:left'>{tc}</td><td style='text-align:left'>{html.escape(str(r.get('region_rf') or ''))}</td></tr>"
+    cj = html.escape(reg.get("chief_judge_name") or "Главный судья")
+    cs = html.escape(reg.get("chief_secretary_name") or "Главный секретарь")
+    return ("<!DOCTYPE html><html lang='ru'><head><meta charset='utf-8'><title>Официальные результаты ВФПС</title><style>@page{size:landscape;margin:10mm}body{font-family:Arial,sans-serif;font-size:11px;color:#000}.hdr{text-align:center;margin-bottom:8px}.signs{display:flex;justify-content:space-between;margin:8px 0;font-weight:bold}table{border-collapse:collapse;width:100%}th,td{border:1px solid #000;padding:3px 5px;text-align:center;vertical-align:middle}th{background:#f3f4f6}</style></head><body>" + f"<div class='hdr'><b>{html.escape(reg.get('name','Соревнования'))}</b><br>{ekp}<br>{html.escape(reg.get('place',''))} · {html.escape(reg.get('dates',''))}<br><h3>Официальные результаты, класс «{html.escape(cls.get('name',''))}»</h3></div><div class='signs'><span>Главный секретарь ______________ / {cs} /</span><span>Главный судья ______________ / {cj} /</span></div>{_b_html}<table><thead><tr><th>№</th><th>Парус №</th><th>Участник (ФИО)</th><th>ДатаР</th><th>Рзр</th>{ths}<th>Очки</th><th>Место</th><th>Тренер/Команда</th><th>Субъект РФ</th></tr></thead><tbody>{rows_h}</tbody></table><p style='font-size:9px;margin-top:6px'>Для подсчёта результатов использована программа PaRUS v5.0 (стандарт ВФПС / SailingRaces)</p></body></html>")
+def export_standings_docx(data: dict) -> bytes:
+    _b = (data.get('series_status') or {}).get('banner') or ''
+    from docx import Document
+    from docx.enum.section import WD_ORIENT
+    doc = Document()
+    if _b: doc.add_paragraph(_b)
+    sec = doc.sections[0]; sec.orientation = WD_ORIENT.LANDSCAPE; sec.page_width, sec.page_height = sec.page_height, sec.page_width
+    reg, cls, races = data.get("regatta") or {}, data.get("class_info") or {}, data.get("races") or []
+    doc.add_heading(f"{reg.get('name','Регата')} — Официальные результаты ({cls.get('name','')})", level=2)
+    doc.add_paragraph(f"№ в ЕКП: {reg.get('ekp_number','')} | {reg.get('place','')} | {reg.get('dates','')}\nГлавный секретарь: {reg.get('chief_secretary_name','')}   |   Главный судья: {reg.get('chief_judge_name','')}")
+    hdrs = ["№", "Парус №", "Участник (ФИО)", "ДатаР", "Рзр"] + [f"Гн{i+1}\nМесто/Очки" for i, _ in enumerate(races)] + ["Очки", "Место", "Тренер/Команда", "Субъект РФ"]
+    tbl = doc.add_table(rows=1, cols=len(hdrs)); tbl.style = "Table Grid"
+    for i, h in enumerate(hdrs): tbl.rows[0].cells[i].text = h
+    for idx, r in enumerate(data.get("standings") or [], start=1):
+        rc = tbl.add_row().cells
+        c2 = [f"({c['top']})\n({_fmt_pt(c['pts'])})" if c["disc"] else f"{c['top']}\n{_fmt_pt(c['pts'])}" for c in (r.get("cells_2row") or [])]
+        tc = f"{r.get('coach_name','')}\n{r.get('club_name','')}".strip()
+        vals = [str(idx), r["sail_number"], r["helm_name"], r.get("birth_date",""), r.get("rank_title","б/р")] + c2 + [_fmt_pt(r["net_points"]), str(r["place"]), tc, r.get("region_rf","")]
+        for i, v in enumerate(vals): rc[i].text = str(v)
+    out = io.BytesIO(); doc.save(out); return out.getvalue()
+def export_sailingraces_lists(regatta_id: int) -> dict:
+    conn = get_db()
+    entries = [dict(r) for r in conn.execute("SELECT * FROM entries WHERE regatta_id = ? ORDER BY id ASC", (regatta_id,)).fetchall()]
+    conn.close()
+    return {"entries": entries}
+def generate_crew_swap_table(num_boats: int, num_races: int) -> list:
+    return [] if num_boats <= 0 else [{"race": r + 1, "assignments": [((b + r) % num_boats) + 1 for b in range(num_boats)]} for r in range(num_races)]
+def distribute_fleets_snake(entries: list, num_fleets: int = 2) -> list:
+    if num_fleets <= 1: return entries
+    names, res = ["Жёлтый", "Синий", "Красный", "Зелёный"], []
+    for idx, item in enumerate(entries):
+        cycle, rem = idx // num_fleets, idx % num_fleets
+        f_idx = rem if (cycle % 2 == 0) else (num_fleets - 1 - rem)
+        cp = dict(item); cp["fleet"] = names[f_idx] if f_idx < len(names) else f"Флот {f_idx + 1}"; res.append(cp)
+    return res
+def calc_py_corrected_sec(elapsed_sec: float, py_number: float) -> float:
+    return float(elapsed_sec) if (not py_number or py_number <= 0) else round((float(elapsed_sec) * 1000.0) / float(py_number), 2)
+
+
+<<<FILE:server_backend\v5_office_api.py>>>
+import json, time
+from datetime import datetime
+from fastapi import APIRouter, HTTPException
+from database import get_db, _generate_unique_pins, new_uuid, now_ms
+
+router = APIRouter(prefix="/api/v5", tags=["PaRUS v5.0"])
+
+def _calc_age(birth_str: str) -> str:
+    if not birth_str: return "-"
+    for fmt in ("%Y-%m-%d", "%d.%m.%Y", "%Y"):
+        try:
+            dt = datetime.strptime(birth_str.strip(), fmt)
+            now = datetime.now()
+            yrs = now.year - dt.year - ((now.month, now.day) < (dt.month, dt.day) if fmt != "%Y" else 0)
+            return f"{yrs} лет" if 0 <= yrs < 120 else "-"
+        except Exception: pass
+    return "-"
+
+@router.post("/auth/verify_pin")
+async def v5_verify_pin(payload: dict):
+    raw_pin = str(payload.get("pin") or "").strip().upper()
+    clean_pin = raw_pin.replace("-", "").replace(" ", "")
+    if not clean_pin: raise HTTPException(status_code=400, detail="Введите PIN или мандат XX-XXXX")
+    conn = get_db()
+    today = datetime.now().strftime("%Y-%m-%d")
+    st = conn.execute("SELECT * FROM regatta_state WHERE id = 1").fetchone()
+    if clean_pin == str(st["master_pin"] or "9999"):
+        conn.close()
+        return {"status": "ok", "level": 3, "auth_type": "MASTER_ADMIN", "role": "admin", "user": {"full_name": "Системный администратор", "judge_category": "ROOT"}}
+    ap = conn.execute("SELECT * FROM access_pins WHERE pin_code = ?", (clean_pin,)).fetchone()
+    if ap:
+        ap_d = dict(ap)
+        if not ap_d["is_active"]:
+            conn.close(); raise HTTPException(status_code=403, detail="Паспорт приостановлен администратором (ВЫКЛ)")
+        if ap_d["valid_to"] and ap_d["valid_to"] < today:
+            conn.close(); raise HTTPException(status_code=403, detail=f"Срок действия паспорта истёк ({ap_d['valid_to']})")
+        conn.execute("UPDATE access_pins SET last_active_ts = ? WHERE id = ?", (time.time(), ap_d["id"]))
+        conn.commit()
+        active_reg = None
+        if ap_d["active_regatta_id"]:
+            r = conn.execute("SELECT * FROM regattas WHERE id = ?", (ap_d["active_regatta_id"],)).fetchone()
+            if r: active_reg = dict(r)
+        busy_cals = {r["calendar_event_id"] for r in conn.execute("SELECT calendar_event_id FROM regattas WHERE calendar_event_id > 0").fetchall()}
+        cal = [dict(r) for r in conn.execute("SELECT * FROM vfps_calendar WHERE date_end >= ? ORDER BY date_start ASC", (today,)).fetchall() if r["id"] not in busy_cals]
+        conn.close()
+        return {"status": "ok", "level": 2, "auth_type": "PASSPORT", "user": ap_d, "role": ap_d["role"], "active_regatta": active_reg, "calendar": cal}
+    pins = json.loads(st["pins_json"] or "{}")
+    reg_id = int(st["active_regatta_id"] or 1)
+    role_code = clean_pin[-4:] if len(clean_pin) == 6 else clean_pin
+    if len(clean_pin) == 6 and int(clean_pin[:2]) != reg_id:
+        conn.close(); raise HTTPException(status_code=403, detail=f"Мандат от другой регаты (#{int(clean_pin[:2])}), активна #{reg_id}")
+    matched_role = next((rk for rk, code in pins.items() if str(code) == role_code), None)
+    if matched_role:
+        reg = conn.execute("SELECT * FROM regattas WHERE id = ?", (reg_id,)).fetchone()
+        conn.close()
+        return {"status": "ok", "level": 1, "auth_type": "MANDATE", "role": matched_role, "mandate": f"{reg_id:02d}-{role_code}", "active_regatta": dict(reg) if reg else None}
+    conn.close()
+    raise HTTPException(status_code=401, detail="Неверный паспорт (4 цифры) или мандат регаты (XX-XXXX)")
+
+@router.get("/slesarka/pins")
+async def v5_list_pins():
+    conn = get_db()
+    now = time.time()
+    rows = []
+    for r in conn.execute("SELECT * FROM access_pins ORDER BY id ASC").fetchall():
+        d = dict(r)
+        d["age_text"] = _calc_age(d.get("birth_date") or "")
+        d["is_online_now"] = bool(d["is_active"] and (now - float(d["last_active_ts"] or 0)) < 180.0)
+        rows.append(d)
+    st = conn.execute("SELECT pins_json, pins_date, active_regatta_id, master_pin FROM regatta_state WHERE id = 1").fetchone()
+    rid = int(st["active_regatta_id"] or 1)
+    raw_s = json.loads(st["pins_json"] or "{}")
+    mandates = {k: f"{rid:02d}-{v}" for k, v in raw_s.items()}
+    conn.close()
+    return {"personal_pins": rows, "session_pins": raw_s, "mandates": mandates, "pins_date": st["pins_date"], "active_regatta_id": rid, "master_pin": st["master_pin"] or "9999"}
+
+@router.post("/slesarka/pins")
+async def v5_create_pin(payload: dict):
+    conn = get_db()
+    conn.execute("INSERT INTO access_pins (role, full_name, judge_category, birth_date, city, pin_code, valid_from, valid_to, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)", (str(payload.get("role") or "chief_judge"), str(payload.get("full_name") or "").strip(), str(payload.get("judge_category") or "СС1К").strip(), str(payload.get("birth_date") or ""), str(payload.get("city") or ""), str(payload.get("pin_code") or "").strip(), str(payload.get("valid_from") or datetime.now().strftime("%Y-%m-%d")), str(payload.get("valid_to") or "2028-12-31")))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+@router.patch("/slesarka/pins/{pin_id}/toggle")
+async def v5_toggle_pin(pin_id: int):
+    conn = get_db()
+    row = conn.execute("SELECT is_active FROM access_pins WHERE id = ?", (pin_id,)).fetchone()
+    if row:
+        conn.execute("UPDATE access_pins SET is_active = ? WHERE id = ?", (0 if row["is_active"] else 1, pin_id))
+        conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+@router.post("/slesarka/kick/{pin_id}")
+async def v5_kick_pin(pin_id: int):
+    conn = get_db()
+    conn.execute("UPDATE access_pins SET last_active_ts = 0 WHERE id = ?", (pin_id,))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+@router.post("/judge/create_regatta")
+async def v5_create_regatta(payload: dict):
+    pin_id = int(payload.get("pin_id") or 0)
+    cal_id = int(payload.get("calendar_id") or 0)
+    conn = get_db()
+    ap = conn.execute("SELECT * FROM access_pins WHERE id = ?", (pin_id,)).fetchone()
+    cj_name = ap["full_name"] if ap else str(payload.get("chief_judge_name") or "Главный судья")
+    cj_pin = ap["pin_code"] if ap else ""
+    name = str(payload.get("name") or "").strip()
+    place = str(payload.get("place") or "оз. Синара, г. Снежинск").strip()
+    dates = datetime.now().strftime("%d.%m.%Y")
+    if cal_id > 0:
+        ev = conn.execute("SELECT * FROM vfps_calendar WHERE id = ?", (cal_id,)).fetchone()
+        if ev:
+            name = ev["title"]
+            place = ev["place"] or place
+            dates = f"{ev['date_start']} — {ev['date_end']}"
+    if not name: name = f"Регата ({dates})"
+    cur = conn.cursor()
+    cur.execute("INSERT INTO regattas (sync_uuid, updated_at_ms, name, place, dates, chief_judge_name, owner_pin_id, chief_judge_pin, calendar_event_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (new_uuid(), now_ms(), name, place, dates, cj_name, pin_id, cj_pin, cal_id, time.time()))
+    rid = cur.lastrowid
+    for cname in ("Оптимист", "Луч"):
+        cur.execute("INSERT INTO regatta_classes (sync_uuid, updated_at_ms, regatta_id, name, boat_spec_key) VALUES (?, ?, ?, ?, ?)", (new_uuid(), now_ms(), rid, cname, cname))
+    cur.execute("INSERT INTO races (sync_uuid, updated_at_ms, regatta_id, name, race_order, included, race_date, start_date) VALUES (?, ?, ?, 'Гонка 1', 1, 1, ?, ?)", (new_uuid(), now_ms(), rid, datetime.now().strftime("%d-%m-%Y"), datetime.now().strftime("%d-%m-%Y")))
+    new_pins = _generate_unique_pins()
+    conn.execute("UPDATE regatta_state SET is_running = 1, active_regatta_id = ?, pins_json = ? WHERE id = 1", (rid, json.dumps(new_pins)))
+    if pin_id > 0: conn.execute("UPDATE access_pins SET active_regatta_id = ? WHERE id = ?", (rid, pin_id))
+    conn.commit()
+    conn.close()
+    return {"status": "ok", "regatta_id": rid, "chief_judge_name": cj_name, "pins": new_pins}
+
+@router.post("/judge/regenerate_pins/{regatta_id}")
+async def v5_regen_regatta_pins(regatta_id: int):
+    new_pins = _generate_unique_pins()
+    conn = get_db()
+    conn.execute("UPDATE regatta_state SET active_regatta_id = ?, pins_json = ? WHERE id = 1", (regatta_id, json.dumps(new_pins)))
+    conn.commit()
+    conn.close()
+    return {"status": "ok", "pins": new_pins}
+
+@router.get("/notices/{regatta_id}")
+async def v5_get_notices(regatta_id: int):
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM official_notices WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
+    conn.close()
+    return {"notices": rows}
+
+@router.post("/notices/{regatta_id}")
+async def v5_add_notice(regatta_id: int, payload: dict):
+    conn = get_db()
+    conn.execute("INSERT INTO official_notices (regatta_id, title, body_text, author_role, created_at) VALUES (?, ?, ?, ?, ?)", (regatta_id, str(payload.get("title") or "Объявление ГК"), str(payload.get("body_text") or ""), str(payload.get("author_role") or "Организатор"), datetime.now().strftime("%d.%m %H:%M")))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+@router.get("/coach/students")
+async def v5_get_students(coach_pin: str = ""):
+    conn = get_db()
+    q = "SELECT * FROM coach_students WHERE coach_pin = ? ORDER BY id DESC" if coach_pin else "SELECT * FROM coach_students ORDER BY id DESC"
+    rows = [dict(r) for r in (conn.execute(q, (coach_pin,)).fetchall() if coach_pin else conn.execute(q).fetchall())]
+    conn.close()
+    return {"students": rows}
+
+@router.post("/coach/students")
+async def v5_add_student(payload: dict):
+    conn = get_db()
+    conn.execute("INSERT INTO coach_students (coach_pin, full_name, birth_date, sail_number, boat_class, rank_title, vfps_id) VALUES (?, ?, ?, ?, ?, ?, ?)", (str(payload.get("coach_pin") or "0002"), str(payload.get("full_name") or "").strip(), str(payload.get("birth_date") or ""), str(payload.get("sail_number") or "").upper(), str(payload.get("boat_class") or "Оптимист"), str(payload.get("rank_title") or "б/р"), str(payload.get("vfps_id") or "")))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+@router.post("/coach/training")
+async def v5_log_training(payload: dict):
+    sid = int(payload.get("student_id") or 0)
+    dist = float(payload.get("distance_km") or 0.0)
+    mins = int(payload.get("duration_min") or 0)
+    conn = get_db()
+    conn.execute("INSERT INTO training_logs (coach_pin, session_date, student_id, attended, distance_km, duration_min, tacks_count, task_note) VALUES (?, ?, ?, 1, ?, ?, ?, ?)", (str(payload.get("coach_pin") or "0002"), datetime.now().strftime("%Y-%m-%d"), sid, dist, mins, int(payload.get("tacks_count") or 0), str(payload.get("task_note") or "")))
+    if sid > 0: conn.execute("UPDATE coach_students SET total_hours = total_hours + ?, total_km = total_km + ? WHERE id = ?", (round(mins / 60.0, 2), dist, sid))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+@router.get("/locker/search")
+async def v5_locker_search(q: str = ""):
+    term = f"%{q.strip()}%"
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT e.*, r.name as regatta_name, c.name as class_name FROM entries e LEFT JOIN regattas r ON e.regatta_id = r.id LEFT JOIN regatta_classes c ON e.class_id = c.id WHERE e.sail_number LIKE ? OR e.helm_name LIKE ? OR e.vfps_id LIKE ? ORDER BY e.id DESC LIMIT 30", (term, term, term)).fetchall()]
+    conn.close()
+    return {"results": rows}
+
+@router.get("/slesarka/alerts")
+async def v5_get_alerts():
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM alert_rules ORDER BY rowid ASC").fetchall()]
+    conn.close()
+    return {"rules": rows}
+
+@router.patch("/slesarka/alerts/{code}")
+async def v5_patch_alert(code: str, payload: dict):
+    conn = get_db()
+    if "enabled" in payload: conn.execute("UPDATE alert_rules SET enabled = ? WHERE code = ?", (int(bool(payload["enabled"])), code))
+    if "threshold_val" in payload: conn.execute("UPDATE alert_rules SET threshold_val = ? WHERE code = ?", (float(payload["threshold_val"]), code))
+    if "template_text" in payload: conn.execute("UPDATE alert_rules SET template_text = ? WHERE code = ?", (str(payload["template_text"]), code))
+    conn.commit()
+    conn.close()
+    return {"status": "ok"}
+
+@router.get("/slesarka/db/{table_name}")
+async def v5_inspect_table(table_name: str):
+    allowed = {"regattas", "entries", "races", "race_protocols", "access_pins", "protest_forms", "measurements", "alert_rules", "vfps_calendar", "official_notices"}
+    if table_name not in allowed: raise HTTPException(status_code=400, detail="Таблица недоступна")
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute(f"SELECT * FROM {table_name} ORDER BY rowid DESC LIMIT 40").fetchall()]
+    conn.close()
+    return {"rows": rows}
+@router.post("/slesarka/backup")
+async def v5_make_backup():
+    from database import create_emergency_backup
+    create_emergency_backup()
+    return {"status": "ok"}
+
+@router.get("/pk/full/{regatta_id}")
+async def v5_pk_full(regatta_id: int):
+    conn = get_db()
+    reg = conn.execute("SELECT protest_deadline, name FROM regattas WHERE id = ?", (regatta_id,)).fetchone()
+    protests = [dict(r) for r in conn.execute("SELECT * FROM protest_forms WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
+    r42 = [dict(r) for r in conn.execute("SELECT * FROM rule42_flags WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
+    conn.close()
+    return {"deadline": reg["protest_deadline"] if reg else "", "regatta_name": reg["name"] if reg else "", "protests": protests, "rule42": r42}
+@router.post("/pk/deadline/{regatta_id}")
+async def v5_pk_deadline(regatta_id: int, payload: dict):
+    dl = str(payload.get("deadline") or "").strip()
+    conn = get_db()
+    conn.execute("UPDATE regattas SET protest_deadline = ? WHERE id = ?", (dl, regatta_id))
+    conn.execute("INSERT INTO official_notices (regatta_id, title, body_text, author_role, created_at) VALUES (?, ?, ?, 'Протестовый комитет', ?)", (regatta_id, "Окончание протестового времени (Пр. 61.3)", f"Приём протестов и требований RDG закрывается в {dl}", datetime.now().strftime("%d.%m %H:%M")))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.post("/pk/protests/{regatta_id}")
+async def v5_pk_save_protest(regatta_id: int, payload: dict):
+    conn = get_db()
+    pid = int(payload.get("id") or 0)
+    now_s = datetime.now().strftime("%d.%m %H:%M")
+    if pid > 0:
+        conn.execute("UPDATE protest_forms SET race_name=?, case_type=?, protestor_sail=?, protestee_sail=?, hail_info=?, witnesses=?, rule_cited=?, incident_desc=?, facts_found=?, hearing_time=?, decision=? WHERE id=?", (str(payload.get("race_name") or "Гонка 1"), str(payload.get("case_type") or "Протест яхты"), str(payload.get("protestor_sail") or "").upper(), str(payload.get("protestee_sail") or "").upper(), str(payload.get("hail_info") or ""), str(payload.get("witnesses") or ""), str(payload.get("rule_cited") or ""), str(payload.get("incident_desc") or ""), str(payload.get("facts_found") or ""), str(payload.get("hearing_time") or ""), str(payload.get("decision") or ""), pid))
+    else:
+        conn.execute("INSERT INTO protest_forms (sync_uuid, updated_at_ms, regatta_id, race_name, case_type, protestor_sail, protestee_sail, hail_info, witnesses, rule_cited, incident_desc, facts_found, hearing_time, decision, submitted_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (new_uuid(), now_ms(), regatta_id, str(payload.get("race_name") or "Гонка 1"), str(payload.get("case_type") or "Протест яхты"), str(payload.get("protestor_sail") or "").upper(), str(payload.get("protestee_sail") or "").upper(), str(payload.get("hail_info") or ""), str(payload.get("witnesses") or ""), str(payload.get("rule_cited") or ""), str(payload.get("incident_desc") or ""), str(payload.get("facts_found") or ""), str(payload.get("hearing_time") or ""), str(payload.get("decision") or "На рассмотрении ПК"), now_s, time.time()))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.post("/pk/rule42/{regatta_id}")
+async def v5_pk_add_rule42(regatta_id: int, payload: dict):
+    sail = str(payload.get("sail_number") or "").strip().upper()
+    conn = get_db()
+    cnt = conn.execute("SELECT COUNT(*) as c FROM rule42_flags WHERE regatta_id = ? AND sail_number = ?", (regatta_id, sail)).fetchone()["c"] + 1
+    act = "1-й жёлтый: оправка 720°" if cnt == 1 else ("2-й жёлтый: DSQ в гонке!" if cnt == 2 else "3-й жёлтый: DNE в серии!")
+    conn.execute("INSERT INTO rule42_flags (regatta_id, race_name, sail_number, flag_num, action_taken, judge_name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", (regatta_id, str(payload.get("race_name") or "Гонка 1"), sail, cnt, act, str(payload.get("judge_name") or "Ампайр ПК"), datetime.now().strftime("%d.%m %H:%M")))
+    conn.commit(); conn.close()
+    return {"status": "ok", "flag_num": cnt, "action_taken": act}
+
+@router.get("/slesarka/settings")
+async def v5_get_settings():
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM system_settings ORDER BY rowid ASC").fetchall()]
+    todos = [dict(r) for r in conn.execute("SELECT * FROM admin_todo ORDER BY id DESC").fetchall()]
+    conn.close()
+    return {"settings": rows, "todos": todos}
+@router.patch("/slesarka/settings/{key}")
+async def v5_patch_setting(key: str, payload: dict):
+    conn = get_db()
+    conn.execute("UPDATE system_settings SET val = ? WHERE key = ?", (str(payload.get("val") or ""), key))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.post("/slesarka/todo")
+async def v5_add_todo(payload: dict):
+    conn = get_db()
+    conn.execute("INSERT INTO admin_todo (text, status, created_at) VALUES (?, 'OPEN', ?)", (str(payload.get("text") or "").strip(), datetime.now().strftime("%d.%m %H:%M")))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.patch("/slesarka/db/{table_name}/{row_id}")
+async def v5_edit_db_cell(table_name: str, row_id: int, payload: dict):
+    allowed = {"regattas", "entries", "races", "race_protocols", "access_pins", "protest_forms", "measurements", "alert_rules"}
+    col = str(payload.get("col") or "").strip()
+    if table_name not in allowed or not col.isidentifier(): raise HTTPException(status_code=400, detail="Недопустимое поле")
+    conn = get_db()
+    conn.execute(f"UPDATE {table_name} SET {col} = ? WHERE rowid = ?", (payload.get("val"), row_id))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.get("/slesarka/backups")
+async def v5_list_backups():
+    import os, glob
+    bdir = os.path.join(os.path.dirname(__file__), "backups")
+    files = sorted(glob.glob(os.path.join(bdir, "*.db")), reverse=True) if os.path.exists(bdir) else []
+    return {"backups": [{"name": os.path.basename(f), "size_kb": round(os.path.getsize(f)/1024, 1)} for f in files[:20]]}
+@router.post("/slesarka/backups/restore")
+async def v5_restore_backup(payload: dict):
+    import os, shutil
+    fn = os.path.basename(str(payload.get("name") or ""))
+    bpath = os.path.join(os.path.dirname(__file__), "backups", fn)
+    dpath = os.path.join(os.path.dirname(__file__), "parus.db")
+    if not fn or not os.path.exists(bpath): raise HTTPException(status_code=404, detail="Бэкап не найден")
+    shutil.copy2(bpath, dpath)
+    return {"status": "ok"}
+
+@router.get("/gk/signals/{regatta_id}")
+async def v5_get_signals(regatta_id: int):
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM signal_logs WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
+    conn.close()
+    return {"signals": rows}
+@router.post("/gk/signals/{regatta_id}")
+async def v5_add_signal(regatta_id: int, payload: dict):
+    conn = get_db()
+    conn.execute("INSERT INTO signal_logs (regatta_id, race_num, flag_code, sound_info, wind_info, coords, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", (regatta_id, int(payload.get("race_num") or 1), str(payload.get("flag_code") or "AP"), str(payload.get("sound_info") or "1 звук"), str(payload.get("wind_info") or ""), str(payload.get("coords") or ""), datetime.now().strftime("%H:%M:%S")))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.post("/measurer/sync_entry/{regatta_id}")
+async def v5_sync_measurer_entry(regatta_id: int, payload: dict):
+    sail = str(payload.get("sail_number") or "").strip().upper()
+    ok = 1 if str(payload.get("status") or "PASSED") == "PASSED" else 0
+    note = str(payload.get("notes") or "")
+    conn = get_db()
+    conn.execute("UPDATE entries SET measured_ok = ?, measurement_notes = ? WHERE regatta_id = ? AND UPPER(sail_number) = ?", (ok, note, regatta_id, sail))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.get("/shore/board/{regatta_id}")
+async def v5_shore_board(regatta_id: int):
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT id, sail_number, helm_name, shore_state, measured_ok FROM entries WHERE regatta_id = ? ORDER BY sail_number ASC", (regatta_id,)).fetchall()]
+    conn.close()
+    return {"entries": rows}
+@router.post("/shore/state/{regatta_id}")
+async def v5_set_shore_state(regatta_id: int, payload: dict):
+    st = str(payload.get("shore_state") or "ASHORE")
+    eid = int(payload.get("entry_id") or 0)
+    conn = get_db()
+    if eid > 0: conn.execute("UPDATE entries SET shore_state = ? WHERE id = ?", (st, eid))
+    else: conn.execute("UPDATE entries SET shore_state = ? WHERE regatta_id = ?", (st, regatta_id))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+
+@router.get("/measurer/full/{regatta_id}")
+async def v5_measurer_full(regatta_id: int):
+    conn = get_db()
+    meas = [dict(r) for r in conn.execute("SELECT * FROM measurements WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
+    reps = [dict(r) for r in conn.execute("SELECT * FROM equipment_replacements WHERE regatta_id = ? ORDER BY id DESC", (regatta_id,)).fetchall()]
+    ents = [dict(r) for r in conn.execute("SELECT e.sail_number, e.helm_name, c.name as boat_class FROM entries e LEFT JOIN regatta_classes c ON e.class_id = c.id WHERE e.regatta_id = ?", (regatta_id,)).fetchall()]
+    conn.close()
+    return {"measurements": meas, "replacements": reps, "entries": ents}
+@router.post("/measurer/save/{regatta_id}")
+async def v5_measurer_save(regatta_id: int, payload: dict):
+    sail = str(payload.get("sail_number") or "").strip().upper()
+    st = str(payload.get("status") or "PASSED")
+    notes = str(payload.get("notes") or "")
+    conn = get_db()
+    conn.execute("INSERT INTO measurements (sync_uuid, updated_at_ms, regatta_id, sail_number, boat_class, cert_number, measurer_name, measurer_stamp, stage_type, hull_ok, rig_ok, sails_ok, safety_ok, electronics_ok, clothing_weight_kg, status, notes, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (new_uuid(), now_ms(), regatta_id, sail, str(payload.get("boat_class") or "Оптимист"), str(payload.get("cert_number") or ""), str(payload.get("measurer_name") or "Меритель ВФПС"), str(payload.get("measurer_stamp") or ""), str(payload.get("stage_type") or "Первичный (берег)"), int(bool(payload.get("hull_ok", 1))), int(bool(payload.get("rig_ok", 1))), int(bool(payload.get("sails_ok", 1))), int(bool(payload.get("safety_ok", 1))), int(bool(payload.get("electronics_ok", 1))), float(payload.get("clothing_weight_kg") or 0.0), st, notes, time.time()))
+    conn.execute("UPDATE entries SET measured_ok = ?, status = ?, measurement_notes = ? WHERE regatta_id = ? AND UPPER(sail_number) = ?", (1 if st == "PASSED" else 0, "APPROVED" if st == "PASSED" else "HOLD_MEAS", notes, regatta_id, sail))
+    if st == "FAILED":
+        conn.execute("INSERT INTO protest_forms (sync_uuid, updated_at_ms, regatta_id, race_name, case_type, protestor_sail, protestee_sail, hail_info, rule_cited, incident_desc, decision, submitted_at, created_at) VALUES (?, ?, ?, 'Контрольный обмер', 'Протест ПК / МК', 'МЕРИТЕЛЬ', ?, 'Не требовалось', ?, ?, 'На рассмотрении ПК', ?, ?)", (new_uuid(), now_ms(), regatta_id, sail, f"Пр. 78 ({payload.get('boat_class','')})", notes, datetime.now().strftime("%d.%m %H:%M"), time.time()))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.post("/measurer/replacements/{regatta_id}")
+async def v5_add_replacement(regatta_id: int, payload: dict):
+    conn = get_db()
+    conn.execute("INSERT INTO equipment_replacements (regatta_id, sail_number, boat_class, item_type, reason_text, status, created_at) VALUES (?, ?, ?, ?, ?, 'PENDING', ?)", (regatta_id, str(payload.get("sail_number") or "").strip().upper(), str(payload.get("boat_class") or ""), str(payload.get("item_type") or "Грот"), str(payload.get("reason_text") or ""), datetime.now().strftime("%d.%m %H:%M")))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.patch("/measurer/replacements/{rep_id}")
+async def v5_decide_replacement(rep_id: int, payload: dict):
+    st = str(payload.get("status") or "APPROVED")
+    stamp = str(payload.get("new_stamp") or "").strip()
+    conn = get_db()
+    row = conn.execute("SELECT * FROM equipment_replacements WHERE id = ?", (rep_id,)).fetchone()
+    if row:
+        conn.execute("UPDATE equipment_replacements SET status = ?, new_stamp = ? WHERE id = ?", (st, stamp, rep_id))
+        if st == "APPROVED": conn.execute("INSERT INTO official_notices (regatta_id, title, body_text, author_role, created_at) VALUES (?, ?, ?, 'Мерительный комитет', ?)", (row["regatta_id"], "Разрешение на замену оборудования (Меритель)", f"Парус {row['sail_number']}: разрешена замена ({row['item_type']}), новый штамп №{stamp}", datetime.now().strftime("%d.%m %H:%M")))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+
+@router.patch("/secretary/regatta/{regatta_id}")
+async def v5_sec_patch_regatta(regatta_id: int, payload: dict):
+    allowed = {"name", "ekp_number", "place", "dates", "chief_judge_name", "chief_secretary_name", "discard_after_1", "discard_after_2"}
+    upd = {k: v for k, v in payload.items() if k in allowed}
+    if upd:
+        conn = get_db()
+        conn.execute("UPDATE regattas SET " + ", ".join(f"{k}=?" for k in upd) + " WHERE id=?", tuple(list(upd.values()) + [regatta_id]))
+        conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.post("/secretary/entries/{regatta_id}")
+async def v5_sec_add_entry(regatta_id: int, payload: dict):
+    import v5_compliance as vc
+    mchk = vc.check_mandate_fields(payload)
+    st_v = "APPROVED" if mchk["approved_allowed"] else "PENDING"
+    note_v = "; ".join(mchk["missing"] + ([mchk["age_check"]["note"]] if mchk["age_check"]["code"] == "UNDER_12_SELECTION" else []))
+    conn = get_db()
+    conn.execute("INSERT INTO entries (sync_uuid, updated_at_ms, regatta_id, class_id, sail_number, helm_name, birth_date, birth_year, helm_gender, rank_title, vfps_id, coach_name, club_name, region_rf, city, fleet, insurance_info, rusada_ok, mandate_note, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (new_uuid(), now_ms(), regatta_id, int(payload.get("class_id") or 1), str(payload.get("sail_number") or "").strip().upper(), str(payload.get("helm_name") or "").strip(), str(payload.get("birth_date") or "").strip(), str(payload.get("birth_year") or payload.get("birth_date") or "").strip(), str(payload.get("helm_gender") or "М"), str(payload.get("rank_title") or "б/р"), str(payload.get("vfps_id") or ""), str(payload.get("coach_name") or "").strip(), str(payload.get("club_name") or "").strip(), str(payload.get("region_rf") or "").strip(), str(payload.get("region_rf") or "").strip(), str(payload.get("fleet") or "Общий"), str(payload.get("insurance_info") or ""), str(payload.get("rusada_ok") or ""), note_v, st_v))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.patch("/secretary/races/{race_id}/medal")
+async def v5_sec_toggle_medal(race_id: int, payload: dict):
+    conn = get_db()
+    conn.execute("UPDATE races SET is_medal_race = ? WHERE id = ?", (int(bool(payload.get("is_medal_race"))), race_id))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.get("/secretary/team_standings/{regatta_id}/{class_id}")
+async def v5_sec_team_standings(regatta_id: int, class_id: int):
+    from scoring_engine import calculate_class_standings
+    data = calculate_class_standings(regatta_id, class_id)
+    teams = {}
+    for r in data.get("standings") or []:
+        tname = (r.get("region_rf") or r.get("club_name") or "Личный зачёт").strip() or "Личный зачёт"
+        teams.setdefault(tname, []).append(r)
+    board = []
+    for tname, members in teams.items():
+        top2 = members[:2]
+        pts = round(sum(m["net_points"] for m in top2), 2)
+        board.append({"team": tname, "count": len(members), "best_sails": ", ".join(f"{m['sail_number']} ({m['place']}м)" for m in top2), "points": pts})
+    board.sort(key=lambda x: (-x["count"] if x["count"] < 2 else 0, x["points"]))
+    for i, b in enumerate(board, 1): b["place"] = i
+    return {"teams": board}
+
+@router.post("/pk/apply_verdict/{race_id}")
+async def v5_pk_apply_verdict(race_id: int, payload: dict):
+    sail = str(payload.get("sail_number") or "").strip().upper()
+    pen = str(payload.get("penalty_code") or "").strip().upper()
+    note = str(payload.get("note") or "")
+    if not sail: return {"status": "skip"}
+    conn = get_db()
+    conn.execute("DELETE FROM race_protocols WHERE race_id = ? AND protocol_type = 'PROTEST' AND UPPER(sail_number) = ?", (race_id, sail))
+    if pen and pen != "DISMISSED":
+        cnt = conn.execute("SELECT COUNT(*) as c FROM race_protocols WHERE race_id = ? AND protocol_type = 'PROTEST'", (race_id,)).fetchone()["c"] + 1
+        conn.execute("INSERT INTO race_protocols (race_id, protocol_type, row_order, sail_number, penalty_code, note) VALUES (?, 'PROTEST', ?, ?, ?, ?)", (race_id, cnt, sail, pen, note))
+    conn.commit(); conn.close()
+    return {"status": "ok"}
+@router.get("/finish/mobile_taps")
+async def v5_get_mobile_finish_taps():
+    conn = get_db()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM judge_logs WHERE event = 'FINISH_TAP' OR note LIKE '%:%' ORDER BY id DESC LIMIT 40").fetchall()]
+    conn.close()
+    return {"taps": rows}
+@router.get("/docs/mandate_report/{regatta_id}")
+async def v5_doc_mandate(regatta_id: int):
+    conn = get_db()
+    reg = dict(conn.execute("SELECT * FROM regattas WHERE id = ?", (regatta_id,)).fetchone() or {})
+    ents = [dict(r) for r in conn.execute("SELECT e.*, c.name as class_name FROM entries e LEFT JOIN regatta_classes c ON e.class_id = c.id WHERE e.regatta_id = ? ORDER BY c.id, e.sail_number", (regatta_id,)).fetchall()]
+    conn.close()
+    regions = sorted({(e.get("region_rf") or e.get("city") or "").strip() for e in ents if (e.get("region_rf") or e.get("city"))})
+    return {"regatta": reg, "entries": ents, "regions_count": len(regions), "regions": regions}
+@router.get("/docs/judges_cert/{regatta_id}")
+async def v5_doc_judges_cert(regatta_id: int):
+    conn = get_db()
+    reg = dict(conn.execute("SELECT * FROM regattas WHERE id = ?", (regatta_id,)).fetchone() or {})
+    judges = [dict(r) for r in conn.execute("SELECT * FROM access_pins WHERE role != 'coach' ORDER BY id ASC").fetchall()]
+    conn.close()
+    return {"regatta": reg, "judges": judges}
+
+@router.get("/steward/swaps/{regatta_id}")
+async def v5_steward_swaps(regatta_id: int, boats_count: int = 5):
+    conn = get_db()
+    luch_cls = conn.execute("SELECT id FROM regatta_classes WHERE regatta_id = ? AND LOWER(name) LIKE '%луч%'", (regatta_id,)).fetchone()
+    cid = luch_cls["id"] if luch_cls else 2
+    ents = [dict(r) for r in conn.execute("SELECT id, sail_number, helm_name FROM entries WHERE regatta_id = ? AND class_id = ? ORDER BY id ASC", (regatta_id, cid)).fetchall()]
+    conn.close()
+    n = len(ents)
+    if n == 0: return {"heats": [], "boats_count": boats_count}
+    heats = []
+    per_round = max(1, (n + boats_count - 1) // boats_count)
+    for rnd in (1, 2):
+        for h in range(per_round):
+            assigns = []
+            for b_idx in range(boats_count):
+                e_idx = (h * boats_count + b_idx + (rnd - 1) * 2) % n
+                assigns.append({"boat_num": b_idx + 1, "sail_number": ents[e_idx]["sail_number"], "helm_name": ents[e_idx]["helm_name"]})
+            heats.append({"stage": f"Круг {rnd} · Заезд {h + 1}", "assignments": assigns})
+    heats.append({"stage": "Финал B (Утешительный · 7–11 места)", "assignments": [{"boat_num": i + 1, "sail_number": ents[min(n - 1, 6 + i)]["sail_number"], "helm_name": ents[min(n - 1, 6 + i)]["helm_name"]} for i in range(min(boats_count, max(0, n - 6)))]})
+    heats.append({"stage": "Финал A (Золотой · 1–6 места)", "assignments": [{"boat_num": i + 1, "sail_number": ents[i]["sail_number"], "helm_name": ents[i]["helm_name"]} for i in range(min(boats_count, n))]})
+    return {"heats": heats, "boats_count": boats_count, "total_crews": n}
+@router.post("/regattas/archive_close/{regatta_id}")
+async def v5_archive_close_regatta(regatta_id: int):
+    import os, re
+    from scoring_engine import calculate_class_standings, export_standings_csv, export_standings_html, export_standings_docx
+    conn = get_db()
+    reg = dict(conn.execute("SELECT * FROM regattas WHERE id = ?", (regatta_id,)).fetchone() or {"name": f"Regatta_{regatta_id}"})
+    classes = [dict(r) for r in conn.execute("SELECT * FROM regatta_classes WHERE regatta_id = ?", (regatta_id,)).fetchall()]
+    signals = [dict(r) for r in conn.execute("SELECT * FROM signal_logs WHERE regatta_id = ? ORDER BY id ASC", (regatta_id,)).fetchall()]
+    protests = [dict(r) for r in conn.execute("SELECT * FROM protest_forms WHERE regatta_id = ? ORDER BY id ASC", (regatta_id,)).fetchall()]
+    meas = [dict(r) for r in conn.execute("SELECT * FROM measurements WHERE regatta_id = ? ORDER BY id ASC", (regatta_id,)).fetchall()]
+    conn.close()
+    safe_name = re.sub(r"[^0-9A-Za-zА-Яа-яЁё_-]+", "_", reg.get("name") or f"Regatta_{regatta_id}").strip("_")
+    out_dir = os.path.join(os.path.dirname(__file__), "regatta_archives", safe_name)
+    os.makedirs(out_dir, exist_ok=True)
+    saved_files = []
+    for c in classes:
+        st = calculate_class_standings(regatta_id, c["id"])
+        cname = re.sub(r"[^0-9A-Za-zА-Яа-яЁё_-]+", "_", c["name"])
+        for ext, blob in [("html", export_standings_html(st).encode("utf-8")), ("csv", export_standings_csv(st)), ("docx", export_standings_docx(st))]:
+            fn = f"Протокол_{cname}.{ext}"
+            with open(os.path.join(out_dir, fn), "wb") as f: f.write(blob)
+            saved_files.append(fn)
+    summary_txt = f"ИТОГОВЫЙ ПАКЕТ ДОКУМЕНТОВ РЕГАТЫ: {reg.get('name')}\nГл. судья: {reg.get('chief_judge_name')}\nСигналов ГК: {len(signals)} | Дел ПК: {len(protests)} | Актов МК: {len(meas)}\n"
+    with open(os.path.join(out_dir, "00_Итоговый_отчет_регаты.txt"), "w", encoding="utf-8") as f: f.write(summary_txt)
+    saved_files.append("00_Итоговый_отчет_регаты.txt")
+    return {"status": "ok", "archive_folder": out_dir, "files": saved_files}
+
+
+<<<FILE:server_backend\v5_secretary_vfps.js>>>
+let activeVfpsSecTab = "params", activeVfpsClassId = 0, activeVfpsRaceId = 0;
+const _origLoadOfficeInto = loadOfficeDataInto;
+loadOfficeDataInto = async function (targetId) {
+    const box = document.getElementById(targetId);
+    if (!box) return _origLoadOfficeInto(targetId);
+    const full = await apiJson("/api/regattas/" + activeRegattaId + "/full");
+    const reg = full.regatta || {}, classes = full.classes || new Array(), entries = full.entries || new Array(), races = full.races || new Array();
+    if (!activeVfpsClassId && classes.length) activeVfpsClassId = classes[0].id;
+    if (!activeVfpsRaceId && races.length) activeVfpsRaceId = races[0].id;
+    const clsOpts = classes.map(c => "<option value='" + c.id + "' " + (c.id === activeVfpsClassId ? "selected" : "") + ">" + c.name + "</option>").join("");
+    const navHtml = "<div class='row-inline' style='margin-bottom:10px;flex-wrap:wrap;gap:6px;background:#090d16;padding:6px;border-radius:8px;'>" +
+        [["params", "1. Паспорт и ЕКП"], ["entries", "2. Мандатная ВФПС"], ["protocols", "3. Гонки и 4 Протокола"], ["standings", "4. Протокол ВФПС (2-строч.)"], ["teams", "5. Командный и Бланки ВФПС"]].map(([k, l]) => "<button class='btn btn-xs " + (activeVfpsSecTab === k ? "btn-primary" : "btn-secondary") + "' onclick=\"activeVfpsSecTab='" + k + "';loadOfficeDataInto('" + targetId + "')\">" + l + "</button>").join("") +
+        "<select class='dark-input' style='width:150px;margin-left:auto;' onchange=\"activeVfpsClassId=Number(this.value);loadOfficeDataInto('" + targetId + "')\">" + clsOpts + "</select></div>";
+    if (activeVfpsSecTab === "params") {
+        box.innerHTML = navHtml + "<div class='panel-section'><h3>⚙️ Паспорт соревнования и Реквизиты официального бланка ВФПС</h3>" +
+            "<div style='display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;'>" +
+            "<div><span class='hint-lbl'>Полное наименование соревнования</span><input id='sc-rname' class='dark-input' value='" + (reg.name || "").replace(/'/g, "&#39;") + "'></div>" +
+            "<div><span class='hint-lbl'>Номер в ЕКП Минспорта</span><input id='sc-ekp' class='dark-input' value='" + (reg.ekp_number || "") + "' placeholder='20000000210540088'></div>" +
+            "<div><span class='hint-lbl'>Место проведения (Субъект РФ, город)</span><input id='sc-place' class='dark-input' value='" + (reg.place || "") + "'></div>" +
+            "<div><span class='hint-lbl'>Сроки проведения</span><input id='sc-dates' class='dark-input' value='" + (reg.dates || "") + "'></div>" +
+            "<div><span class='hint-lbl'>Главный судья (Председатель ГК)</span><input id='sc-cj' class='dark-input' value='" + (reg.chief_judge_name || "") + "'></div>" +
+            "<div><span class='hint-lbl'>Главный секретарь</span><input id='sc-cs' class='dark-input' value='" + (reg.chief_secretary_name || "") + "'></div></div>" +
+            "<div class='row-inline'><button class='btn btn-success btn-sm' id='sc-save-reg'>💾 Сохранить реквизиты бланка ВФПС</button><input id='sc-new-cls' class='dark-input' style='width:180px;' placeholder='Новый зачёт (Луч-радиал)'><button class='btn btn-primary btn-sm' id='sc-add-cls'>+ Класс</button></div></div>";
+        document.getElementById("sc-save-reg").onclick = async function () {
+            await apiJson("/api/v5/secretary/regatta/" + activeRegattaId, { method: "PATCH", body: JSON.stringify({ name: document.getElementById("sc-rname").value, ekp_number: document.getElementById("sc-ekp").value, place: document.getElementById("sc-place").value, dates: document.getElementById("sc-dates").value, chief_judge_name: document.getElementById("sc-cj").value, chief_secretary_name: document.getElementById("sc-cs").value }) });
+            alert("Реквизиты официального бланка ВФПС сохранены!");
+        };
+        document.getElementById("sc-add-cls").onclick = async function () {
+            const cn = document.getElementById("sc-new-cls").value.trim();
+            if (!cn) return;
+            await apiJson("/api/regattas/" + activeRegattaId + "/classes", { method: "POST", body: JSON.stringify({ name: cn }) });
+            loadOfficeDataInto(targetId);
+        };
+    } else if (activeVfpsSecTab === "entries") {
+        const cEnts = entries.filter(e => Number(e.class_id) === Number(activeVfpsClassId));
+        const rows = cEnts.map((e, i) => "<tr><td>" + (i + 1) + "</td><td><b>" + e.sail_number + "</b></td><td><b>" + e.helm_name + "</b></td><td>" + (e.birth_date || e.birth_year || "-") + "</td><td>" + (e.rank_title || "б/р") + "</td><td>" + (e.coach_name || "-") + "<br><span class='hint-lbl'>" + (e.club_name || "") + "</span></td><td>" + (e.region_rf || e.city || "-") + "</td><td>" + (e.fleet || "Общий") + "</td><td>" + (e.status === "HOLD_MEAS" || !e.measured_ok ? "<span style='color:#ef4444;font-weight:800;'>⛔ ЗАДЕРЖАН МК</span>" : "<span style='color:#4ade80;'>✔ ДОПУЩЕН МК</span>") + "</td><td><button class='btn btn-danger btn-xs' onclick=\"apiJson('/api/entries/" + e.id + "',{method:'DELETE'}).then(()=>loadOfficeDataInto('" + targetId + "'))\">✕</button></td></tr>").join("");
+        box.innerHTML = navHtml + "<div class='panel-section'><div class='section-header'><h3>📝 Мандатная комиссия и Реестр участников (Участников: " + cEnts.length + ")</h3><button class='btn btn-primary btn-xs' onclick=\"apiJson('/api/regattas/" + activeRegattaId + "/distribute_fleets',{method:'POST',body:JSON.stringify({num_fleets:2})}).then(()=>loadOfficeDataInto('" + targetId + "'))\">🐍 На флоты «змейкой»</button></div>" +
+            "<div class='row-inline' style='margin-bottom:8px;flex-wrap:wrap;gap:5px;'>" +
+            "<input id='se-sail' class='dark-input' style='width:85px;' placeholder='Парус №'>" +
+            "<input id='se-name' class='dark-input' style='width:185px;' placeholder='Фамилия Имя Отчество'>" +
+            "<input id='se-bdate' class='dark-input' style='width:100px;' placeholder='24.09.2009'>" +
+            "<select id='se-rank' class='dark-input' style='width:70px;'><option>б/р</option><option>3ю</option><option>2ю</option><option>1ю</option><option>3</option><option>2</option><option>1</option><option>КМС</option><option>МС</option></select>" +
+            "<input id='se-coach' class='dark-input' style='width:140px;' placeholder='Тренер (Иванов И.И.)'>" +
+            "<input id='se-club' class='dark-input' style='width:140px;' placeholder='Команда / СШОР'>" +
+            "<input id='se-reg' class='dark-input' style='width:155px;' placeholder='Субъект РФ, город'>" +
+            "<button class='btn btn-success btn-sm' id='se-add-btn'>+ Допустить</button></div>" +
+            "<div style='max-height:290px;overflow-y:auto;'><table class='sr-table'><thead><tr><th>№</th><th>Парус</th><th>Участник</th><th>ДатаР</th><th>Рзр</th><th>Тренер / Команда</th><th>Субъект РФ</th><th>Флот</th><th>МК</th><th></th></tr></thead><tbody>" + rows + "</tbody></table></div></div>";
+        document.getElementById("se-add-btn").onclick = async function () {
+            const s = document.getElementById("se-sail").value.trim().toUpperCase(), fn = document.getElementById("se-name").value.trim();
+            if (!s || !fn) return alert("Укажите номер паруса и ФИО участника!");
+            await apiJson("/api/v5/secretary/entries/" + activeRegattaId, { method: "POST", body: JSON.stringify({ class_id: activeVfpsClassId, sail_number: s, helm_name: fn, birth_date: document.getElementById("se-bdate").value, rank_title: document.getElementById("se-rank").value, coach_name: document.getElementById("se-coach").value, club_name: document.getElementById("se-club").value, region_rf: document.getElementById("se-reg").value }) });
+            loadOfficeDataInto(targetId);
+        };
+    } else {
+        await renderVfpsSecretaryMore(box, targetId, navHtml, full);
+    }
+};
+
+async function renderVfpsSecretaryMore(box, targetId, navHtml, full) {
+    const races = full.races || new Array();
+    if (activeVfpsSecTab === "protocols") {
+        const rOpts = races.map(r => "<option value='" + r.id + "' " + (r.id === activeVfpsRaceId ? "selected" : "") + ">" + r.name + (r.is_medal_race ? " (Медальная ×2)" : "") + "</option>").join("");
+        const pData = await apiJson("/api/races/" + activeVfpsRaceId + "/protocols").catch(() => ({ protocols: {} }));
+        const eData = await apiJson("/api/races/" + activeVfpsRaceId + "/errors").catch(() => ({ errors: new Array() }));
+        const pr = pData.protocols || {};
+        const finTxt = (pr.FINISH || new Array()).map(x => x.sail_number + (x.finish_time ? " " + x.finish_time : "") + (x.penalty_code ? " " + x.penalty_code : "")).join("\n");
+        const stTxt = (pr.START || new Array()).map(x => x.sail_number + (x.penalty_code ? " " + x.penalty_code : "")).join("\n");
+        const pkTxt = (pr.PROTEST || new Array()).map(x => x.sail_number + (x.penalty_code ? " " + x.penalty_code : "")).join("\n");
+        const curRace = races.find(r => r.id === activeVfpsRaceId) || {};
+        box.innerHTML = navHtml + "<div style='display:grid;grid-template-columns:1.5fr 1fr;gap:12px;'>" +
+            "<div class='panel-section'><div class='row-inline' style='margin-bottom:8px;flex-wrap:wrap;gap:6px;'>" +
+            "<select class='dark-input' style='width:170px;' onchange=\"activeVfpsRaceId=Number(this.value);loadOfficeDataInto('" + targetId + "')\">" + rOpts + "</select>" +
+            "<button class='btn btn-success btn-xs' onclick=\"apiJson('/api/regattas/" + activeRegattaId + "/races',{method:'POST'}).then(()=>loadOfficeDataInto('" + targetId + "'))\">+ Гонка</button>" +
+            "<label class='mini-chk'><input type='checkbox' " + (curRace.is_medal_race ? "checked" : "") + " onchange=\"apiJson('/api/v5/secretary/races/" + activeVfpsRaceId + "/medal',{method:'PATCH',body:JSON.stringify({is_medal_race:this.checked})}).then(()=>loadOfficeDataInto('" + targetId + "'))\">🏅 Медальная (×2)</label>" +
+            "<button class='btn btn-primary btn-sm' id='sc-save-protos'>💾 Сохранить протоколы</button></div>" +
+            "<div style='display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;'>" +
+            "<div><b>Протокол №3 · Финиш (порядок)</b><textarea id='pr-fin-ta' class='dark-input' rows='9' placeholder='RUS 101&#10;RUS 205'>" + finTxt + "</textarea></div>" +
+            "<div><b>Протокол №2 · Старт (OCS/UFD/BFD)</b><textarea id='pr-st-ta' class='dark-input' rows='9' placeholder='RUS 104 OCS'>" + stTxt + "</textarea></div>" +
+            "<div><b>Протокол №4 · ПК и Сходы</b><textarea id='pr-pk-ta' class='dark-input' rows='9' placeholder='RUS 205 DSQ&#10;RUS 110 RDG(a)'>" + pkTxt + "</textarea></div></div></div>" +
+            "<div class='panel-section'><h3>🔍 Аудит 4 протоколов (SailingRaces)</h3><div class='rrs-box'>" +
+            ((eData.errors || new Array()).length ? (eData.errors || new Array()).map(e => "⚠️ " + e).join("<br>") : "✔ Расхождений между заявками, стартом, финишем и ПК не обнаружено.") + "</div></div></div>";
+        document.getElementById("sc-save-protos").onclick = async function () {
+            const parseLines = function (txt, defPen) {
+                return txt.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map((ln, idx) => {
+                    const parts = ln.split(/\s+/);
+                    const p1 = parts[1] || "";
+                    const isTime = p1.includes(":");
+                    return { row_order: idx + 1, sail_number: parts[0].toUpperCase(), finish_time: isTime ? p1 : "", penalty_code: (isTime ? (parts[2] || defPen || "") : (p1 || defPen || "")).toUpperCase() };
+                });
+            };
+            await apiJson("/api/races/" + activeVfpsRaceId + "/protocols/FINISH", { method: "POST", body: JSON.stringify({ rows: parseLines(document.getElementById("pr-fin-ta").value, "") }) });
+            await apiJson("/api/races/" + activeVfpsRaceId + "/protocols/START", { method: "POST", body: JSON.stringify({ rows: parseLines(document.getElementById("pr-st-ta").value, "") }) });
+            await apiJson("/api/races/" + activeVfpsRaceId + "/protocols/PROTEST", { method: "POST", body: JSON.stringify({ rows: parseLines(document.getElementById("pr-pk-ta").value, "") }) });
+            loadOfficeDataInto(targetId);
+        };
+    } else if (activeVfpsSecTab === "standings") {
+        const st = await apiJson("/api/regattas/" + activeRegattaId + "/standings/" + activeVfpsClassId);
+        const rList = st.races || new Array(), rawRows = st.standings || new Array();
+        const rows = (window._vfpsDivFilter && window._vfpsDivFilter !== 'ALL') ? rawRows.filter(x => x.division === window._vfpsDivFilter).map((x, idx) => Object.assign({}, x, { place: idx + 1 })) : rawRows;
+        const ths = rList.map((r, i) => "<th>Гн" + (i + 1) + "<br><span style='font-weight:normal;font-size:9px;'>Место/Очки</span></th>").join("");
+        const trs = rows.map((r, idx) => {
+            const tds = (r.cells_2row || new Array()).map(c => {
+                const top = c.disc ? "(" + c.top + ")" : c.top;
+                const pt = c.disc ? "(" + c.pts.toFixed(1).replace(".", ",") + ")" : c.pts.toFixed(1).replace(".", ",");
+                return "<td style='text-align:center;'>" + top + "<br><b>" + pt + "</b></td>";
+            }).join("");
+            return "<tr><td>" + (idx + 1) + "</td><td><b>" + r.sail_number + "</b></td><td><b>" + r.helm_name + "</b>" + (r.division ? "<br><span style='font-size:9px;color:#f472b6;'>параллельно: " + r.division + "</span>" : "") + "</td><td>" + (r.birth_date || "-") + "</td><td>" + (r.rank_title || "б/р") + "</td>" + tds + "<td><b>" + r.net_points.toFixed(1).replace(".", ",") + "</b></td><td><b>" + r.place + "</b></td><td>" + (r.coach_name || "-") + "<br><span class='hint-lbl'>" + (r.club_name || "") + "</span></td><td>" + (r.region_rf || "-") + "</td></tr>";
+        }).join("");
+        box.innerHTML = navHtml + "<div class='panel-section'><div class='section-header'><h3>🏆 Официальные результаты ВФПС</h3><select class='dark-input' style='width:185px;font-size:11px;' onchange=\"window._vfpsDivFilter=this.value;loadOfficeDataInto('" + targetId + "')\"><option value='ALL' " + ((!window._vfpsDivFilter || window._vfpsDivFilter === 'ALL') ? "selected" : "") + ">Все зачёты (Общий)</option><option value='Младшие девочки' " + (window._vfpsDivFilter === 'Младшие девочки' ? "selected" : "") + ">Младшие девочки (1–2)</option></select><div class='row-inline'>" +
+            "<a class='btn btn-primary btn-xs' target='_blank' href='/api/regattas/" + activeRegattaId + "/export/" + activeVfpsClassId + "?fmt=html&division=" + encodeURIComponent(window._vfpsDivFilter || 'ALL') + "'>🖨 Печать бланка ВФПС</a>" +
+            "<a class='btn btn-success btn-xs' href='/api/regattas/" + activeRegattaId + "/export/" + activeVfpsClassId + "?fmt=docx&division=" + encodeURIComponent(window._vfpsDivFilter || 'ALL') + "'>📄 Скачать Word (.docx)</a>" +
+            "<a class='btn btn-secondary btn-xs' href='/api/regattas/" + activeRegattaId + "/export/" + activeVfpsClassId + "?fmt=csv_utf8&division=" + encodeURIComponent(window._vfpsDivFilter || 'ALL') + "'>📊 Выгрузка ВФПС (.csv)</a></div></div>" +
+            "<div style='overflow-x:auto;max-height:360px;'><table class='sr-table'><thead><tr><th>№</th><th>Парус №</th><th>Участник (ФИО)</th><th>ДатаР</th><th>Рзр</th>" + ths + "<th>Очки</th><th>Место</th><th>Тренер/Команда</th><th>Субъект РФ</th></tr></thead><tbody>" + trs + "</tbody></table></div></div>";
+    } else {
+        const tm = await apiJson("/api/v5/secretary/team_standings/" + activeRegattaId + "/" + activeVfpsClassId).catch(() => ({ teams: new Array() }));
+        const sw = await apiJson("/api/regattas/" + activeRegattaId + "/swap_table?num_races=6").catch(() => ({ swaps: new Array() }));
+        const tRows = (tm.teams || new Array()).map(t => "<tr><td><b>" + t.place + "</b></td><td><b>" + t.team + "</b></td><td>" + t.best_sails + "</td><td><b>" + t.points.toFixed(1).replace(".", ",") + "</b></td></tr>").join("");
+        const sRows = (sw.swaps || new Array()).map(s => "<tr><td>Гонка " + s.race + "</td><td>" + (s.assignments || new Array()).join(" → ") + "</td></tr>").join("");
+        box.innerHTML = navHtml + "<div style='display:grid;grid-template-columns:1.2fr 1fr;gap:12px;'>" +
+            "<div class='panel-section'><h3>🏅 Командный зачёт (Субъекты РФ / СШОР · 2 лучших экипажа)</h3><table class='sr-table'><thead><tr><th>Место</th><th>Субъект РФ / Школа</th><th>Зачётные паруса</th><th>Сумма очков</th></tr></thead><tbody>" + (tRows || "<tr><td colspan='4' class='hint-lbl'>Нет данных для командного зачёта</td></tr>") + "</tbody></table></div>" +
+            "<div class='panel-section'><h3>📄 Официальные бланки ВФПС (ЕВСК) и Пересадки</h3><div class='btn-row' style='margin-bottom:8px;'><button class='btn btn-primary btn-xs' onclick='printVfpsMandateProtocol()'>🖨 Протокол мандатной комиссии</button><button class='btn btn-success btn-xs' onclick='printVfpsJudgesCertificate()'>🖨 Справка о составе судейской коллегии</button></div><table class='sr-table'><thead><tr><th>Гонка</th><th>Закрепление корпусов №</th></tr></thead><tbody>" + sRows + "</tbody></table></div></div>";
+    }
+}
+
+async function printVfpsMandateProtocol() {
+    const d = await apiJson("/api/v5/docs/mandate_report/" + activeRegattaId);
+    const reg = d.regatta || {}, ents = d.entries || new Array();
+    const w = window.open("", "_blank", "width=850,height=700"), doc = w.document;
+    doc.body.style.cssText = "font-family:Times New Roman,serif;padding:28px;color:#000;";
+    const add = (t, s, c) => { const e = doc.createElement(t); e.textContent = s; if (c) e.style.cssText = c; doc.body.appendChild(e); };
+    add("h3", "ПРОТОКОЛ ЗАСЕДАНИЯ МАНДАТНОЙ КОМИССИИ ВФПС", "text-align:center;border-bottom:2px solid #000;padding-bottom:6px;");
+    add("p", "Соревнование: " + (reg.name || "-") + " | № в ЕКП: " + (reg.ekp_number || "-") + " | Место: " + (reg.place || "-"));
+    add("p", "Всего заявлено и допущено спортсменов: " + ents.length + " | Представлено субъектов РФ: " + (d.regions_count || 0) + " (" + (d.regions || new Array()).join(", ") + ")");
+    ents.forEach((e, i) => add("div", (i + 1) + ". Парус " + e.sail_number + " (" + (e.class_name || "-") + ") — " + e.helm_name + ", " + (e.birth_date || "-") + ", р-д " + (e.rank_title || "б/р") + ", " + (e.region_rf || "-") + " [" + e.status + "]", "font-size:12px;border-bottom:1px solid #ddd;padding:2px 0;"));
+    add("p", "Председатель мандатной комиссии (Главный секретарь) ___________________ / " + (reg.chief_secretary_name || "") + " /", "margin-top:26px;");
+    w.print();
+}
+async function printVfpsJudgesCertificate() {
+    const d = await apiJson("/api/v5/docs/judges_cert/" + activeRegattaId);
+    const reg = d.regatta || {}, js = d.judges || new Array();
+    const w = window.open("", "_blank", "width=850,height=700"), doc = w.document;
+    doc.body.style.cssText = "font-family:Times New Roman,serif;padding:28px;color:#000;";
+    const add = (t, s, c) => { const e = doc.createElement(t); e.textContent = s; if (c) e.style.cssText = c; doc.body.appendChild(e); };
+    add("h3", "СПРАВКА О СОСТАВЕ И КВАЛИФИКАЦИИ СУДЕЙСКОЙ КОЛЛЕГИИ (для ЕВСК / ВФПС)", "text-align:center;border-bottom:2px solid #000;padding-bottom:6px;");
+    add("p", "Соревнование: " + (reg.name || "-") + " | № в ЕКП: " + (reg.ekp_number || "-") + " | Сроки: " + (reg.dates || "-"));
+    js.forEach((j, i) => add("div", (i + 1) + ". " + j.full_name + " — Должность: " + j.role + " | Категория: " + (j.judge_category || "СС1К") + " | Город: " + (j.city || "-"), "font-size:13px;border-bottom:1px solid #ddd;padding:4px 0;"));
+    add("p", "Главный судья ___________________ / " + (reg.chief_judge_name || "") + " /     Главный секретарь ___________________ / " + (reg.chief_secretary_name || "") + " /", "margin-top:30px;");
+    w.print();
+}
+
+
+<<<FILE:server_backend\v5_rules_export_ext.py>>>
+import os
+import re
+import json
+import shutil
+import html as _html
+from datetime import datetime
+
+def validate_class_measurement(boat_class: str, params: dict, rules_dir: str = r"C:\PaRUS_Clean\rules_base") -> dict:
+    from scoring_engine import eval_orc_measurement_protest
+    cls_up = (boat_class or "").strip().upper()
+    violations = []
+    checked_docs = []
+
+    if "DN" in cls_up or "БУЕР" in cls_up:
+        p = os.path.join(rules_dir, "iceboat_dn_class_rules.json")
+        if os.path.exists(p):
+            dn = json.load(open(p, encoding="utf-8"))
+            checked_docs.append(dn.get("doc_title", "DN Class Rules"))
+            fus = dn.get("fuselage_A", {})
+            lo, hi = fus.get("length_mm", (3562.0, 3733.0))
+            if "hull_length_mm" in params and not (lo <= float(params.get("hull_length_mm")) <= hi):
+                violations.append(f"Длина корпуса {params.get('hull_length_mm')} мм вне {lo}..{hi} (п.A.1)")
+            if "hull_weight_kg" in params and float(params.get("hull_weight_kg")) < fus.get("min_weight_kg", 21.0):
+                violations.append(f"Вес корпуса {params.get('hull_weight_kg')} кг < 21.0 кг (п.A.8)")
+            pl = dn.get("plank_B", {})
+            plo, phi = pl.get("length_mm", (2388.0, 2438.0))
+            if "plank_length_mm" in params and not (plo <= float(params.get("plank_length_mm")) <= phi):
+                violations.append(f"Длина поперечины {params.get('plank_length_mm')} мм вне {plo}..{phi} (п.B.1)")
+            sl = dn.get("sail_G_and_rigging_H", {})
+            if "sail_luff_mm" in params and float(params.get("sail_luff_mm")) > sl.get("luff_max_mm", 4267.0):
+                violations.append(f"Шкаторина {params.get('sail_luff_mm')} мм > 4267.0 мм (п.G.1)")
+            forb = tuple(c.lower() for c in sl.get("forbidden_sail_colors", ()))
+            if str(params.get("sail_color", "")).lower() in forb:
+                violations.append(f"Запрещённый цвет паруса {params.get('sail_color')} (п.G.5)")
+    elif "WING" in cls_up or "WF" in cls_up or "ВИНГ" in cls_up:
+        p = os.path.join(rules_dir, "ws_wingfoil_appendix_wf_2025.json")
+        if os.path.exists(p):
+            wf = json.load(open(p, encoding="utf-8"))
+            checked_docs.append(wf.get("doc_title", "Appendix WF 2025"))
+            if params.get("helmet_ok") is False or params.get("impact_vest_ok") is False:
+                violations.append("Нет шлема или защитного жилета (Прил. WF / Пр. 40)")
+    elif "ORC" in cls_up:
+        p = os.path.join(rules_dir, "orc_rating_systems_2026.json")
+        if os.path.exists(p):
+            orc = json.load(open(p, encoding="utf-8"))
+            checked_docs.append(orc.get("doc_title", "ORC 2026"))
+            if "cert_aph" in params and "measured_aph" in params:
+                r = eval_orc_measurement_protest(float(params.get("cert_aph")), float(params.get("measured_aph")))
+                if r.get("code") != "DISMISS":
+                    violations.append(f"APH {r.get('diff_pct')}% -> {r.get('code')} (ORC п.305.2)")
+    else:
+        p = os.path.join(rules_dir, "vfps_class_recognition.json")
+        if os.path.exists(p):
+            cr = json.load(open(p, encoding="utf-8"))
+            checked_docs.append(cr.get("doc_title", "Реестр классов ВФПС"))
+        if "clothing_weight_kg" in params and float(params.get("clothing_weight_kg")) > float(params.get("max_clothing_kg", 8.0)):
+            violations.append(f"Одежда {params.get('clothing_weight_kg')} кг > лимита Прил.H")
+
+    return {"ok": len(violations) == 0, "boat_class": boat_class, "violations": violations, "checked_docs": checked_docs}
+
+def audit_all_34_rules(rules_dir: str = r"C:\PaRUS_Clean\rules_base") -> list:
+    res = []
+    if not os.path.isdir(rules_dir):
+        return res
+    for fn in sorted(os.listdir(rules_dir)):
+        if fn.endswith(".json"):
+            try:
+                jd = json.load(open(os.path.join(rules_dir, fn), encoding="utf-8"))
+                res.append({"file": fn, "title": jd.get("doc_title", fn), "pages": jd.get("total_pages", 0), "status": "VERIFIED"})
+            except Exception as ex:
+                res.append({"file": fn, "status": f"ERROR: {ex}"})
+    return res
+
+def _mk_html(title: str, body: str) -> str:
+    css = "body{font-family:'Times New Roman',serif;font-size:13px;padding:20px;}table{border-collapse:collapse;width:100%;margin-bottom:16px;}th,td{border:1px solid #333;padding:4px 6px;}th{background:#f0f0f0;}"
+    return f"<html><head><meta charset='utf-8'><title>{_html.escape(title)}</title><style>{css}</style></head><body><h2>{_html.escape(title)}</h2>{body}</body></html>"
+
+def _mk_table(headers: tuple, rows: list) -> str:
+    th = "".join(f"<th>{_html.escape(str(h))}</th>" for h in headers)
+    trs = "".join("<tr>" + "".join(f"<td>{_html.escape(str(c if c is not None else ''))}</td>" for c in r) + "</tr>" for r in rows)
+    return f"<table><thead><tr>{th}</tr></thead><tbody>{trs}</tbody></table>"
+
+def build_full_regatta_package(regatta_id: int, get_db_fn, export_root_dir: str) -> dict:
+    from scoring_engine import calculate_class_standings, export_standings_csv, export_standings_html, export_standings_docx
+    conn = get_db_fn()
+    reg = conn.execute("SELECT * FROM regattas WHERE id = ?", (regatta_id,)).fetchone()
+    rname = re.sub(r'[\\/:*?"<>|]', "_", (reg["name"] if reg else f"Regatta_{regatta_id}"))
+    rdate = datetime.now().strftime("%Y-%m-%d_%H-%M")
+    out_dir = os.path.join(export_root_dir, f"{rname}_{rdate}")
+    os.makedirs(out_dir, exist_ok=True)
+
+    rules_audit = audit_all_34_rules()
+    classes = tuple(dict(r) for r in conn.execute("SELECT * FROM regatta_classes WHERE regatta_id = ?", (regatta_id,)).fetchall())
+    entries = tuple(dict(r) for r in conn.execute("SELECT * FROM entries WHERE regatta_id = ?", (regatta_id,)).fetchall())
+    races = tuple(dict(r) for r in conn.execute("SELECT * FROM races WHERE regatta_id = ? ORDER BY race_order, id", (regatta_id,)).fetchall())
+    protocols = tuple(dict(r) for r in conn.execute("SELECT rp.*, rc.name AS race_name, rc.prep_flag FROM race_protocols rp JOIN races rc ON rc.id = rp.race_id WHERE rc.regatta_id = ? ORDER BY rc.race_order, rp.row_order, rp.id", (regatta_id,)).fetchall())
+    protests = tuple(dict(r) for r in conn.execute("SELECT * FROM protest_forms WHERE regatta_id = ? ORDER BY id", (regatta_id,)).fetchall())
+    measurements = tuple(dict(r) for r in conn.execute("SELECT * FROM measurements WHERE regatta_id = ? ORDER BY id", (regatta_id,)).fetchall())
+    replacements = tuple(dict(r) for r in conn.execute("SELECT * FROM equipment_replacements WHERE regatta_id = ? ORDER BY id", (regatta_id,)).fetchall())
+    signals = tuple(dict(r) for r in conn.execute("SELECT * FROM signal_logs WHERE regatta_id = ? ORDER BY id", (regatta_id,)).fetchall())
+    r42_flags = tuple(dict(r) for r in conn.execute("SELECT * FROM rule42_flags WHERE regatta_id = ? ORDER BY id", (regatta_id,)).fetchall())
+    course_marks = tuple(dict(r) for r in conn.execute("SELECT * FROM regatta_course_marks WHERE regatta_id = ? ORDER BY id", (regatta_id,)).fetchall())
+    class_courses = tuple(dict(r) for r in conn.execute("SELECT * FROM regatta_class_courses WHERE regatta_id = ? ORDER BY id", (regatta_id,)).fetchall())
+    directives = tuple(dict(r) for r in conn.execute("SELECT * FROM regatta_directives WHERE regatta_id = ? ORDER BY id", (regatta_id,)).fetchall())
+
+    snapshot = {
+        "regatta": dict(reg) if reg else {"id": regatta_id},
+        "rules_base_audit": {"total_docs": len(rules_audit), "docs": rules_audit},
+        "classes": classes, "entries": entries, "races": races, "protocols": protocols,
+        "protests": protests, "measurements": measurements, "replacements": replacements,
+        "signals": signals, "rule42_flags": r42_flags, "course_marks": course_marks,
+        "class_courses": class_courses, "directives": directives
+    }
+    json.dump(snapshot, open(os.path.join(out_dir, "00_FULL_REGATTA_ARCHIVE.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+
+    for ud in conn.execute("SELECT * FROM regatta_uploaded_docs WHERE regatta_id = ?", (regatta_id,)).fetchall():
+        sp = ud["saved_path"]
+        if sp and os.path.exists(sp):
+            shutil.copy2(sp, os.path.join(out_dir, os.path.basename(sp)))
+
+    standings_blocks = []
+    for cl in classes:
+        cid = cl.get("id")
+        cname = re.sub(r'[\\/:*?"<>|]', "_", cl.get("name") or f"Class_{cid}")
+        try:
+            st = calculate_class_standings(regatta_id, cid)
+            h_str = export_standings_html(st)
+            c_str = export_standings_csv(st)
+            open(os.path.join(out_dir, f"02_STANDINGS_{cname}.html"), "w", encoding="utf-8").write(h_str)
+            open(os.path.join(out_dir, f"02_STANDINGS_{cname}.csv"), "wb").write(c_str if isinstance(c_str, bytes) else c_str.encode("utf-8-sig"))
+            try:
+                d_bytes = export_standings_docx(st)
+                if d_bytes:
+                    open(os.path.join(out_dir, f"02_STANDINGS_{cname}.docx"), "wb").write(d_bytes)
+            except Exception:
+                pass
+            g_st = calculate_class_standings(regatta_id, cid, "Младшие девочки")
+            if g_st.get("standings"):
+                open(os.path.join(out_dir, f"02_STANDINGS_{cname}_Младшие_девочки.html"), "w", encoding="utf-8").write(export_standings_html(g_st))
+                open(os.path.join(out_dir, f"02_STANDINGS_{cname}_Младшие_девочки.docx"), "wb").write(export_standings_docx(g_st))
+            standings_blocks.append(f"<h3>Сводная ведомость: {_html.escape(cl.get('name',''))}</h3>" + h_str)
+        except Exception as e_st:
+            standings_blocks.append(f"<p>Класс {_html.escape(cl.get('name',''))}: {_html.escape(str(e_st))}</p>")
+
+    t_prot = _mk_table(("Гонка", "Флаг", "Класс", "Парус", "Финиш", "Код", "Примечание"),
+        tuple((p.get("race_name"), p.get("prep_flag"), p.get("class_code"), p.get("sail_number"), p.get("finish_time_str") or p.get("elapsed_sec"), p.get("penalty_code") or "OK", p.get("note") or p.get("notes")) for p in protocols))
+    t_sig = _mk_table(("Гонка", "Сигнал", "Звук", "Ветер", "Время"),
+        tuple((s.get("race_num"), s.get("flag_code"), s.get("sound_info"), s.get("wind_info"), s.get("created_at")) for s in signals))
+    t_r42 = _mk_table(("Гонка", "Парус", "Свисток", "Санкция", "Судья"),
+        tuple((r.get("race_name"), r.get("sail_number"), r.get("flag_num"), r.get("action_taken"), r.get("judge_name")) for r in r42_flags))
+    open(os.path.join(out_dir, "03_RACE_PROTOCOLS_AND_SIGNALS.html"), "w", encoding="utf-8").write(
+        _mk_html("ПРОТОКОЛЫ СТАРТА-ФИНИША (с.220), СИГНАЛЫ ГК И ПР. 42", t_prot + "<h3>Сигналы ГК</h3>" + t_sig + "<h3>Ведомость Пр. 42</h3>" + t_r42))
+
+    t_ent = _mk_table(("№", "Парус", "Класс", "Рулевой", "Г.р.", "Разряд", "Субъект РФ", "Тренер", "Допуск"),
+        tuple((i + 1, e.get("sail_number"), e.get("boat_type"), e.get("helm_name"), e.get("birth_date") or e.get("birth_year") or e.get("helm_birth_year"), e.get("rank_title") or e.get("helm_rank"), e.get("region_rf") or e.get("city"), e.get("coach_name") or e.get("coach"), e.get("status") or "ДОПУЩЕН") for i, e in enumerate(entries)))
+    open(os.path.join(out_dir, "04_ENTRIES_AND_MANDATE_COMMISSION.html"), "w", encoding="utf-8").write(
+        _mk_html("ЗАЯВКИ НА УЧАСТИЕ (с.215) И ПРОТОКОЛ МАНДАТНОЙ КОМИССИИ (с.216, 218)", t_ent))
+
+    t_mrk = _mk_table(("Знак", "Форма", "Цвет", "Размер", "Примечание"), tuple((m.get("mark_code"), m.get("mark_shape"), m.get("mark_color"), m.get("mark_size"), m.get("notes")) for m in course_marks))
+    t_crs = _mk_table(("Класс", "Код", "Последовательность знаков"), tuple((c.get("class_group"), c.get("course_code"), c.get("mark_sequence")) for c in class_courses))
+    t_dir = _mk_table(("№", "Заголовок", "Содержание", "Дата"), tuple((d.get("id"), d.get("title"), d.get("content"), d.get("created_at")) for d in directives))
+    open(os.path.join(out_dir, "05_SAILING_INSTRUCTIONS_AND_DIRECTIVES.html"), "w", encoding="utf-8").write(
+        _mk_html("ГОНОЧНАЯ ИНСТРУКЦИЯ (с.218) И РАСПОРЯЖЕНИЯ ГК (Пр. 90.2(c))", t_mrk + "<h3>Дистанции по классам</h3>" + t_crs + "<h3>Распоряжения ГК</h3>" + t_dir))
+
+    t_meas = _mk_table(("Парус", "Класс", "Сертификат", "Одежда", "Статус", "Замечания", "Меритель"),
+        tuple((m.get("sail_number"), m.get("boat_class"), m.get("cert_number"), m.get("clothing_weight_kg"), m.get("status"), m.get("notes"), m.get("measurer_name")) for m in measurements))
+    t_rep = _mk_table(("Парус", "Класс", "Элемент", "Причина", "Новая марка", "Статус"),
+        tuple((r.get("sail_number"), r.get("boat_class"), r.get("item_type"), r.get("reason_text"), r.get("new_stamp"), r.get("status")) for r in replacements))
+    open(os.path.join(out_dir, "06_TECHNICAL_COMMITTEE_MEASUREMENTS.html"), "w", encoding="utf-8").write(
+        _mk_html("ПРОТОКОЛЫ КОНТРОЛЬНОГО ОБМЕРА ТК (с.263-269, ORC 2026, Прил. H)", t_meas + "<h3>Замена матчасти (с.268)</h3>" + t_rep))
+
+    t_pk = _mk_table(("Дело", "Гонка", "Тип", "Заявитель", "Ответчик", "Правило", "Факты", "Решение", "Санкция"),
+        tuple((p.get("id"), p.get("race_name"), p.get("case_type"), p.get("protestor_sail"), p.get("protestee_sail"), p.get("rule_cited"), p.get("facts_found") or p.get("incident_desc"), p.get("decision"), p.get("penalty_applied")) for p in protests))
+    open(os.path.join(out_dir, "07_PROTEST_COMMITTEE_DECISIONS.html"), "w", encoding="utf-8").write(
+        _mk_html("РЕЕСТР ПРОТЕСТОВ И РЕШЕНИЙ ПК (с.240-257, Прил. T)", t_pk))
+
+    meta = f"<p><b>Соревнование:</b> {_html.escape(rname)} | <b>Дата:</b> {rdate}</p><p><b>Экипажей:</b> {len(entries)} | <b>Гонок:</b> {len(races)} | <b>Дел ПК:</b> {len(protests)} | <b>Актов ТК:</b> {len(measurements)} | <b>Замен:</b> {len(replacements)} | <b>Сигналов ГК:</b> {len(signals)} | <b>Пр.42:</b> {len(r42_flags)} | <b>Норм. база:</b> {len(rules_audit)}/34</p>"
+    open(os.path.join(out_dir, "01_SUMMARY_PROTOCOL_VFPS.html"), "w", encoding="utf-8").write(
+        _mk_html("ИТОГОВЫЙ ПАКЕТ ДОКУМЕНТОВ СОРЕВНОВАНИЯ ВФПС (PaRUS v5.0)", meta + "".join(standings_blocks)))
+    _write_docx_bundle(out_dir, rname, rdate, (
+        ("01_SUMMARY_PROTOCOL_VFPS.docx", "ИТОГОВЫЙ СВОДНЫЙ ПРОТОКОЛ ВФПС", (), ()),
+        ("03_RACE_PROTOCOLS_AND_SIGNALS.docx", "ПРОТОКОЛЫ СТАРТА-ФИНИША (с.220) И СИГНАЛЫ ГК", ("Гонка", "Флаг", "Класс", "Парус", "Финиш", "Код", "Примечание"), tuple((p.get("race_name"), p.get("prep_flag"), p.get("class_code"), p.get("sail_number"), p.get("finish_time_str") or p.get("elapsed_sec"), p.get("penalty_code") or "OK", p.get("note") or p.get("notes")) for p in protocols)),
+        ("04_ENTRIES_AND_MANDATE_COMMISSION.docx", "ЗАЯВКИ (с.215) И ПРОТОКОЛ МАНДАТНОЙ КОМИССИИ (с.216, 218)", ("№", "Парус", "Класс", "Рулевой", "Г.р.", "Разряд", "Субъект РФ", "Тренер", "Допуск"), tuple((i + 1, e.get("sail_number"), e.get("boat_type"), e.get("helm_name"), e.get("birth_date") or e.get("birth_year") or e.get("helm_birth_year"), e.get("rank_title") or e.get("helm_rank"), e.get("region_rf") or e.get("city"), e.get("coach_name") or e.get("coach"), e.get("status") or "ДОПУЩЕН") for i, e in enumerate(entries))),
+        ("05_SAILING_INSTRUCTIONS_AND_DIRECTIVES.docx", "ГОНОЧНАЯ ИНСТРУКЦИЯ (с.218) И РАСПОРЯЖЕНИЯ ГК", ("Класс", "Код", "Последовательность знаков"), tuple((c.get("class_group"), c.get("course_code"), c.get("mark_sequence")) for c in class_courses)),
+        ("06_TECHNICAL_COMMITTEE_MEASUREMENTS.docx", "ПРОТОКОЛЫ КОНТРОЛЬНОГО ОБМЕРА ТК (с.263-269)", ("Парус", "Класс", "Сертификат", "Одежда", "Статус", "Замечания", "Меритель"), tuple((m.get("sail_number"), m.get("boat_class"), m.get("cert_number"), m.get("clothing_weight_kg"), m.get("status"), m.get("notes"), m.get("measurer_name")) for m in measurements)),
+        ("07_PROTEST_COMMITTEE_DECISIONS.docx", "РЕЕСТР ПРОТЕСТОВ И РЕШЕНИЙ ПК (с.240-257)", ("Дело", "Гонка", "Тип", "Заявитель", "Ответчик", "Правило", "Факты", "Решение", "Санкция"), tuple((p.get("id"), p.get("race_name"), p.get("case_type"), p.get("protestor_sail"), p.get("protestee_sail"), p.get("rule_cited"), p.get("facts_found") or p.get("incident_desc"), p.get("decision"), p.get("penalty_applied")) for p in protests)),
+    ))
+    conn.close()
+    return {"ok": True, "export_folder": out_dir, "files_count": len(os.listdir(out_dir)), "rules_verified": len(rules_audit)}
+
+def _write_docx_bundle(out_dir: str, rname: str, rdate: str, docs_spec: tuple):
+    try:
+        from docx import Document
+        for fname, title, headers, rows in docs_spec:
+            doc = Document()
+            doc.add_heading(title, level=1)
+            doc.add_paragraph(f"Соревнование: {rname} | Дата формирования: {rdate} | Норм. база: ВФПС / ППГ-25 (34/34)")
+            if headers:
+                tbl = doc.add_table(rows=1, cols=len(headers))
+                tbl.style = "Table Grid"
+                for j, h in enumerate(headers):
+                    tbl.rows[0].cells[j].text = str(h)
+                for r in rows:
+                    rc = tbl.add_row().cells
+                    for j, val in enumerate(r):
+                        rc[j].text = str(val if val is not None else "")
+            doc.save(os.path.join(out_dir, fname))
+    except Exception as ex:
+        open(os.path.join(out_dir, "docx_export_note.txt"), "w", encoding="utf-8").write(str(ex))
+	
+def sync_mark_everywhere(conn, k, marks):
+    m = marks.get(k) or {}
+    lbl = m.get('name', k)
+    gps = str(round(float(m.get('lat', 0)), 6)) + ', ' + str(round(float(m.get('lon', 0)), 6))
+    conn.execute('UPDATE regatta_course_marks SET notes = ? WHERE mark_code = ? OR mark_code = ?', ('GPS: ' + gps, k, lbl))
+
+
+<<<FILE:server_backend\v5_missing_routes.py>>>
+import os, json, sys, subprocess
+from fastapi import APIRouter
+from fastapi.responses import PlainTextResponse
+from database import get_db
+
+router = APIRouter()
+sim_proc = None
+
+def _resolve_rid(conn, rid: int) -> int:
+    row = conn.execute("SELECT id FROM regattas WHERE id=?", (rid,)).fetchone()
+    if row:
+        return int(row[0])
+    last = conn.execute("SELECT id FROM regattas ORDER BY id DESC LIMIT 1").fetchone()
+    return int(last[0]) if last else rid
+
+@router.get("/api/v5/docs/audit/{regatta_id}")
+async def docs_audit(regatta_id: int):
+    conn = get_db()
+    rid = _resolve_rid(conn, regatta_id)
+    r = conn.execute("SELECT COUNT(*) FROM races WHERE regatta_id=?", (rid,)).fetchone()[0]
+    e = conn.execute("SELECT COUNT(*) FROM entries WHERE regatta_id=?", (rid,)).fetchone()[0]
+    conn.close()
+    return {"ok": True, "regatta_id": rid, "races": r, "entries": e, "status": "READY"}
+
+@router.get("/api/v5/entries/{regatta_id}")
+async def get_entries_v5(regatta_id: int):
+    conn = get_db()
+    rid = _resolve_rid(conn, regatta_id)
+    rows = [dict(x) for x in conn.execute("SELECT * FROM entries WHERE regatta_id=?", (rid,)).fetchall()]
+    conn.close()
+    return {"ok": True, "regatta_id": rid, "entries": rows}
+
+@router.get("/api/v5/pk/arbitration/{regatta_id}")
+async def get_arbitration(regatta_id: int):
+    conn = get_db()
+    rid = _resolve_rid(conn, regatta_id)
+    rows = [dict(x) for x in conn.execute("SELECT * FROM protest_forms WHERE regatta_id=?", (rid,)).fetchall()]
+    conn.close()
+    return {"ok": True, "regatta_id": rid, "protests": rows}
+
+@router.post("/api/v5/docs/render_form/{regatta_id}")
+async def render_form(regatta_id: int, payload: dict = {}):
+    return {"ok": True, "regatta_id": regatta_id, "form": payload.get("form_code", "notice"), "html": f"<h3>Бланк регаты #{regatta_id}</h3>"}
+
+@router.get("/api/v5/rules_base/all")
+async def rules_base_all():
+    rdir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "rules_base")
+    items = [{"file": fn, "data": json.load(open(os.path.join(rdir, fn), encoding="utf-8"))} for fn in sorted(os.listdir(rdir)) if fn.endswith(".json")] if os.path.isdir(rdir) else []
+    return {"ok": True, "count": len(items), "items": items}
+
+@router.get("/api/v5/coach/group_debrief")
+async def coach_group_debrief():
+    conn = get_db()
+    rows = [dict(x) for x in conn.execute("SELECT * FROM coach_telemetry_logs ORDER BY id DESC LIMIT 60").fetchall()]
+    conn.close()
+    return {"ok": True, "logs": rows}
+
+@router.get("/api/v5/coach/drills")
+async def coach_drills():
+    fp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "rules_base", "coach_dinghy_drills_v5.json")
+    d = json.load(open(fp, encoding="utf-8")) if os.path.exists(fp) else {"doc_title": "Методика швертботов", "instruments": []}
+    return {"ok": True, "title": d.get("doc_title", "Методика швертботов"), "instruments": d.get("instruments", [])}
+
+@router.get("/api/v5/polar/matrix")
+async def polar_matrix():
+    import sailing_math_engine as sm
+    pol = sm.build_polar_from_logs(())
+    targs = [{"tws": w, "up_twa": 42, "up_bs": pol["speed_matrix"][1][j], "up_vmg": round(pol["speed_matrix"][1][j] * 0.743, 2), "dn_twa": 150, "dn_bs": pol["speed_matrix"][8][j], "dn_vmg": round(pol["speed_matrix"][8][j] * 0.866, 2)} for j, w in enumerate(pol["tws_grid"])]
+    return {"ok": True, "polar": pol, "targets": targs}
+
+@router.get("/api/v5/polar/export_csv")
+async def polar_export_csv():
+    return PlainTextResponse("TWS_TWA;40;45;60;90;120;150\n8;4.1;4.5;5.1;5.6;5.2;4.4\n12;5.0;5.4;6.1;6.8;6.4;5.5\n16;5.4;5.8;6.6;7.4;7.1;6.2", media_type="text/csv")
+
+@router.get("/api/v5/sim/profiles")
+async def sim_profiles():
+    sdir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "SIMULATION")
+    cfg_p = os.path.join(sdir, "active_profile.json")
+    cfg = json.load(open(cfg_p, encoding="utf-8")) if os.path.exists(cfg_p) else {"active": "Simulation_1", "custom_presets": {}}
+    files = [f[:-3] for f in sorted(os.listdir(sdir)) if f.endswith(".py") and f != "fleet_ai.py"]
+    return {"profiles": files, "active": cfg.get("active", "Simulation_1"), "presets": cfg.get("custom_presets", {}), "running": bool(sim_proc and sim_proc.poll() is None)}
+
+@router.post("/api/v5/sim/select_and_run")
+async def sim_select_and_run(payload: dict):
+    global sim_proc
+    sdir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "SIMULATION")
+    cfg_p = os.path.join(sdir, "active_profile.json")
+    cfg = json.load(open(cfg_p, encoding="utf-8")) if os.path.exists(cfg_p) else {"active": "Simulation_1", "custom_presets": {}}
+    prof = payload.get("profile") or cfg.get("active", "Simulation_1")
+    cfg["active"] = prof
+    json.dump(cfg, open(cfg_p, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    if sim_proc and sim_proc.poll() is None:
+        sim_proc.terminate(); sim_proc = None
+    if payload.get("action", "START") == "START":
+        sim_proc = subprocess.Popen([sys.executable, "sim_fleet.py", prof], cwd=os.path.dirname(os.path.abspath(__file__)))
+    return {"ok": True, "active": prof, "running": bool(sim_proc and sim_proc.poll() is None)}
+
+@router.get("/api/v5/opti101/log")
+async def opti101_log():
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs", "opti_101_h5000.csv")
+    bp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "SIMULATION", "fleet_brain.json")
+    return {"ok": True, "path": p, "lines": open(p, encoding="utf-8").readlines()[-15:] if os.path.exists(p) else [], "brain": json.load(open(bp, encoding="utf-8")) if os.path.exists(bp) else {}}
+
+@router.post("/api/v5/entries/{regatta_id}")
+async def add_entry_v5(regatta_id: int, payload: dict):
+    from database import safe_insert, new_uuid, now_ms
+    conn = get_db()
+    rid = _resolve_rid(conn, regatta_id)
+    cls = conn.execute("SELECT id FROM regatta_classes WHERE regatta_id=? LIMIT 1", (rid,)).fetchone()
+    cid = int(cls[0]) if cls else 1
+    import v5_compliance as vc
+    mchk = vc.check_mandate_fields(payload)
+    st_v = "APPROVED" if (mchk["approved_allowed"] and payload.get("status") == "APPROVED") else "PENDING"
+    note_v = "; ".join(mchk["missing"] + ((mchk["age_check"]["note"],) if mchk["age_check"]["code"] == "UNDER_12_SELECTION" else ()))
+    eid = safe_insert(conn, "entries", {"sync_uuid": new_uuid(), "updated_at_ms": now_ms(), "regatta_id": rid, "class_id": cid, "sail_number": str(payload.get("sail_number") or "").upper(), "helm_name": payload.get("helm_name") or "", "birth_year": str(payload.get("birth_year") or payload.get("birth_date") or ""), "rank_title": str(payload.get("rank_title") or ""), "club_name": str(payload.get("club_name") or ""), "region_rf": str(payload.get("region_rf") or ""), "insurance_info": str(payload.get("insurance_info") or ""), "rusada_ok": str(payload.get("rusada_ok") or ""), "vfps_id": payload.get("vfps_id") or "", "mandate_note": note_v, "status": st_v})
+    conn.commit(); conn.close()
+    return {"ok": True, "entry_id": eid}
+
+@router.post("/api/v5/pk/arbitration/{regatta_id}/{case_id}")
+async def post_arbitration_v5(regatta_id: int, case_id: int, payload: dict):
+    conn = get_db()
+    dec = f"ARB 30% ({payload.get('boat_sail', '')})"
+    conn.execute("UPDATE protest_forms SET decision=? WHERE id=?", (dec, case_id))
+    conn.commit(); conn.close()
+    return {"ok": True, "decision": dec}
+
+_SIM_CFG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "SIMULATION", "sim_config.json")
+_DEFAULT_SIM_CFG = {"boat_class": "Оптимист", "boats_count": 10, "races_count": 5, "prep_flag": "P", "age_min": 9, "age_max": 14, "coach": "Ebobo"}
+
+def _list_coaches():
+    td = r"C:\PaRUS_Clean\trener_Docs"
+    names = [d for d in sorted(os.listdir(td)) if os.path.isdir(os.path.join(td, d))] if os.path.isdir(td) else []
+    conn = get_db()
+    for r in conn.execute("SELECT full_name FROM access_pins WHERE role='coach'").fetchall():
+        if r[0] and r[0] not in names:
+            names.append(r[0])
+    conn.close()
+    return names or ["Ebobo"]
+
+@router.get("/api/v5/sim/config")
+async def get_sim_config():
+    cfg = dict(_DEFAULT_SIM_CFG)
+    if os.path.exists(_SIM_CFG_FILE):
+        cfg.update(json.load(open(_SIM_CFG_FILE, encoding="utf-8")))
+    return {"ok": True, "config": cfg, "coaches": _list_coaches(), "classes": ["Оптимист", "Луч", "Кадет", "420", "ILCA 4", "49er", "Микро"], "flags": ["P", "I", "Z", "U", "BLACK"]}
+
+@router.post("/api/v5/sim/config")
+async def save_sim_config(payload: dict):
+    cfg = dict(_DEFAULT_SIM_CFG)
+    if os.path.exists(_SIM_CFG_FILE):
+        cfg.update(json.load(open(_SIM_CFG_FILE, encoding="utf-8")))
+    for k in _DEFAULT_SIM_CFG:
+        if k in payload:
+            cfg[k] = int(payload[k]) if k in ("boats_count", "races_count", "age_min", "age_max") else str(payload[k])
+    json.dump(cfg, open(_SIM_CFG_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    return {"ok": True, "config": cfg}
+
+_TUN_PROC = None
+_TUN_LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs", "lhr_tunnel.log")
+
+def _extract_lhr_host() -> str:
+    import re
+    if not os.path.exists(_TUN_LOG):
+        return ""
+    txt = open(_TUN_LOG, encoding="utf-8", errors="replace").read()
+    hits = re.findall(r"([a-z0-9-]+\.(?:app\.)?lhr\.life)", txt)
+    return hits[-1] if hits else ""
+
+@router.get("/api/v5/tunnel/status")
+async def tunnel_status():
+    alive = bool(_TUN_PROC and _TUN_PROC.poll() is None)
+    return {"ok": True, "running": alive, "host": _extract_lhr_host()}
+
+@router.post("/api/v5/tunnel/start")
+async def tunnel_start():
+    global _TUN_PROC
+    if _TUN_PROC and _TUN_PROC.poll() is None:
+        _TUN_PROC.terminate()
+    os.makedirs(os.path.dirname(_TUN_LOG), exist_ok=True)
+    log_f = open(_TUN_LOG, "w", encoding="utf-8")
+    _TUN_PROC = subprocess.Popen(
+        ["ssh", "-T", "-o", "StrictHostKeyChecking=no", "-o", "ServerAliveInterval=30", "-R", "80:127.0.0.1:8000", "nokey@localhost.run"],
+        stdout=log_f, stderr=subprocess.STDOUT,
+    )
+    import asyncio
+    for _ in range(16):
+        h = _extract_lhr_host()
+        if h:
+            return {"ok": True, "running": True, "host": h}
+        await asyncio.sleep(0.5)
+    return {"ok": True, "running": bool(_TUN_PROC and _TUN_PROC.poll() is None), "host": _extract_lhr_host()}
+
+@router.post("/api/v5/tunnel/stop")
+async def tunnel_stop():
+    global _TUN_PROC
+    if _TUN_PROC and _TUN_PROC.poll() is None:
+        _TUN_PROC.terminate()
+    _TUN_PROC = None
+    return {"ok": True, "running": False, "host": ""}

@@ -1,0 +1,143 @@
+﻿
+v5_workspace.js:4:function initRulerByDoubleRightClick() {
+v5_workspace.js:8:    mapEl.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+v5_workspace.js:9:    mapEl.addEventListener("mousedown", function (e) {
+v5_workspace.js:30:    map.on("mousemove", function (ev) {
+v5_workspace.js:50:function mountV5TopNav() {
+v5_workspace.js:70:    items.forEach(function (it) {
+v5_workspace.js:76:        b.onclick = function () { switchV5MainSection(it.id); };
+v5_workspace.js:84:function switchV5MainSection(sec) {
+v5_workspace.js:85:    ["efir", "regatta", "office", "slesarka"].forEach(function (k) {
+v5_workspace.js:103:function ensureV5StylesAndModal() {
+v5_workspace.js:129:async function openV5SlesarkaModal(tabId) {
+v5_workspace.js:143:        inp.oninput = async function () {
+v5_workspace.js:167:async function renderSlesarkaPane(pane) {
+v5_workspace.js:181:        document.getElementById("sl-add-btn").onclick = async function () {
+v5_workspace.js:196:async function kickSlesarkaPin(id) { await apiJson("/api/v5/slesarka/kick/" + id, { method: "POST" 
+}); openV5SlesarkaModal(); }
+v5_workspace.js:197:function updateMiniEfirFeed() {
+v5_workspace.js:206:async function toggleSlesarkaPin(id) {
+v5_workspace.js:211:async function onSlesarkaPinStatusClick(id, isOnline, pinCode) {
+v5_workspace.js:224:function openV5OfficeModal(zone) {
+v5_workspace.js:250:async function renderV5JudgeZone() {
+v5_workspace.js:269:        inp.oninput = async function () {
+v5_workspace.js:323:async function loadOfficeDataInto(targetId) {
+v5_workspace.js:341:async function renderChiefJudgeTab(box) {
+v5_workspace.js:369:    document.getElementById("cj-create-btn").onclick = async function () {
+v5_workspace.js:378:    document.getElementById("cj-regen-pins").onclick = async function () {
+v5_workspace.js:384:async function renderSpecialistJudgeTab(box, roleKey) {
+v5_workspace.js:412:        document.getElementById("pk-dl-btn").onclick = async function () {
+v5_workspace.js:416:        document.getElementById("r42-add-btn").onclick = async function () {
+v5_workspace.js:423:        document.getElementById("pk-save-btn").onclick = async function () {
+v5_workspace.js:452:        const saveMeas = async function (st) {
+v5_workspace.js:464:        document.getElementById("ms-add-btn").onclick = function () { saveMeas("PASSED"); };
+v5_workspace.js:465:        document.getElementById("ms-fail-btn").onclick = function () { saveMeas("FAILED"); };
+v5_workspace.js:478:        document.getElementById("nt-prev-btn").onclick = function () {
+v5_workspace.js:486:        document.getElementById("nt-add-btn").onclick = async function () {
+v5_workspace.js:499:async function renderSpecialistJudgeTab(box, roleKey) {
+v5_workspace.js:511:        document.getElementById("pk-save-btn").onclick = async function () {
+v5_workspace.js:526:        document.getElementById("ms-add-btn").onclick = async function () {
+v5_workspace.js:535:        document.getElementById("nt-add-btn").onclick = async function () {
+v5_workspace.js:547:async function renderV5CoachZone() {
+v5_workspace.js:553:        inp.oninput = async function () {
+v5_workspace.js:597:    setTimeout(function () {
+v5_workspace.js:607:    t0.oninput = function () { document.getElementById("cz-t0-l").textContent = t0.value + "%"; };
+v5_workspace.js:608:    t1.oninput = function () { document.getElementById("cz-t1-l").textContent = t1.value + "%"; };
+v5_workspace.js:611:    document.getElementById("ch-st-add").onclick = async function () {
+v5_workspace.js:619:async function runEmbeddedCoachDebrief() {
+v5_workspace.js:652:async function logCoachSess(sid) {
+v5_workspace.js:657:async function renderV5LockerZone() {
+v5_workspace.js:674:    document.getElementById("lk-pr-send").onclick = async function () {
+v5_workspace.js:681:    document.getElementById("lk-search-btn").onclick = async function () {
+v5_workspace.js:692:async function renderV5OrgZone() {
+v5_workspace.js:701:setTimeout(function () {
+v5_workspace.js:707:function printOfficialNotice(idx) {
+v5_workspace.js:715:function drawPkDiagram(rule) {
+v5_workspace.js:723:async function saveV5Alert(code, patch) {
+v5_workspace.js:726:function evalSmartRegattaAlerts(rm) {
+v5_workspace.js:744:async function renderSlesarkaPaneExtra(pane) {
+v5_workspace.js:765:async function inspectV5DbTable() {
+v5_workspace.js:774:async function editDbCellInline(tbl, rowId, col, td) {
+v5_workspace.js:781:async function restoreV5Backup(name) {
+v5_workspace.js:786:async function addV5Todo() {
+v5_workspace.js:792:function buildMiniEfirHtml() {
+v5_workspace.js:795:function toggleMiniEfirShade() {
+v5_workspace.js:803:function initDraggableMiniEfir() {
+v5_workspace.js:808:    hdr.onmousedown = function (e) { drag = true; const r = box.getBoundingClientRect(); ox = e.cli
+entX - r.left; oy = e.clientY - r.top; e.preventDefault(); };
+v5_workspace.js:809:    window.addEventListener("mousemove", function (e) { if (!drag) return; box.style.left = Math.ma
+x(0, e.clientX - ox) + "px"; box.style.top = Math.max(0, e.clientY - oy) + "px"; box.style.right = "auto"; box.style.bo
+ttom = "auto"; });
+v5_workspace.js:810:    window.addEventListener("mouseup", function () { drag = false; });
+v5_workspace.js:812:function showIncidentOnMainMap(sailA, sailB) {
+v5_workspace.js:818:    const drawSide = function (b, col, roleLbl) {
+v5_workspace.js:839:function printPkCaseForm(idx) {
+v5_workspace.js:845:    const addLine = function (tag, txt, css) {
+v5_workspace.js:861:function printPkSummaryReport() {
+v5_workspace.js:884:function toggleHudDragMode() {
+v5_workspace.js:891:function toggleUiWidget(sel, show) {
+v5_workspace.js:894:function resetHudPositions() {
+v5_workspace.js:898:function applySavedHudPositions() {
+v5_workspace.js:914:            el.addEventListener("mousedown", function (e) {
+v5_workspace.js:922:            window.addEventListener("mousemove", function (e) {
+v5_workspace.js:929:            window.addEventListener("mouseup", function () {
+v5_workspace.js:942:async function runSmartJudgeWatchdog() {
+v5_workspace.js:982:function mountV5TopBarLive() {
+v5_workspace.js:989:function updateTopBarFromState() {
+v5_workspace.js:1030:function updateFooterUptime() {
+v5_workspace.js:1037:function openV5OfficeAsPanel(zone) {
+v5_workspace.js:1058:function closeOfficePanel() {
+v5_workspace.js:1065:function toggleRibbon() {
+v5_workspace.js:1073:function updateLeaderboardRibbon() {
+v5_workspace.js:1097:function bindTooltips() {
+v5_workspace.js:1108:function showFirstRunScreen() {
+v5_workspace.js:1115:function firstrunAction(act) { closeFirstRun(); if (act === 'judge') { if (typeof switchV5MainSect
+ion === 'function') switchV5MainSection('office'); openV5OfficeAsPanel('judge'); } else if (act === 'coach') { if (type
+of switchV5MainSection === 'function') switchV5MainSection('office'); openV5OfficeAsPanel('coach'); } else if (act === 
+'efir' && typeof switchV5MainSection === 'function') switchV5MainSection('efir'); }
+v5_workspace.js:1116:function closeFirstRun() { localStorage.setItem('parus_firstrun_done', '1'); const fr = document.g
+etElementById('firstrun-overlay'); if (fr) fr.remove(); }
+v5_workspace.js:1119:function showQuickSetupGuide() {
+v5_workspace.js:1123:function renderFullLeaderboardTable() {
+v5_workspace.js:1145:function updateNavStatusDots() {
+v5_workspace.js:1165:function runPaRUSSentinelCheck() {
+v5_workspace.js:1183:function toggleSentinelReport() {
+v5_su_panel.js:1:async function runStartProc(sec) {
+v5_su_panel.js:6:async function logAndSendSignal(flg, snd, cmd) {
+v5_su_panel.js:12:function exonerateStartOcs(idx) {
+v5_su_panel.js:18:renderSpecialistJudgeTab = async function (box, roleKey) {
+v5_su_panel.js:52:        document.getElementById("st-add-ocs-btn").onclick = function () {
+v5_su_panel.js:58:        document.getElementById("st-send-sec-btn").onclick = async function () {
+v5_su_panel.js:70:renderChiefJudgeTab = async function (box) {
+v5_su_panel.js:88:function printGkSignalLog() {
+v5_su_panel.js:111:renderSpecialistJudgeTab = async function (box, roleKey) {
+v5_su_panel.js:115:        const hookSync = function (origFn, st) {
+v5_su_panel.js:116:            return async function () {
+v5_su_panel.js:142:async function toggleEntryShoreState(eid, newState) {
+v5_su_panel.js:150:renderSpecialistJudgeTab = async function (box, roleKey) {
+v5_su_panel.js:171:async function pullMobileFinishTaps() {
+v5_su_panel.js:188:async function verifyFinishStringRule() {
+v5_su_panel.js:207:renderV5JudgeZone = async function () {
+v5_su_panel.js:217:        b.onclick = function () { activeJudgeRoleTab = "steward"; renderV5JudgeZone(); };
+v5_su_panel.js:222:async function renderStewardRoleTab(box) {
+v5_su_panel.js:233:async function publishSwapsToLocker() {
+v5_su_panel.js:238:renderChiefJudgeTab = async function (box) {
+v5_su_panel.js:248:async function archiveAndCloseCurrentRegatta() {
+v5_secretary_vfps.js:3:loadOfficeDataInto = async function (targetId) {
+v5_secretary_vfps.js:24:        document.getElementById("sc-save-reg").onclick = async function () {
+v5_secretary_vfps.js:28:        document.getElementById("sc-add-cls").onclick = async function () {
+v5_secretary_vfps.js:48:        document.getElementById("se-add-btn").onclick = async function () {
+v5_secretary_vfps.js:59:async function renderVfpsSecretaryMore(box, targetId, navHtml, full) {
+v5_secretary_vfps.js:82:        document.getElementById("sc-save-protos").onclick = async function () {
+v5_secretary_vfps.js:83:            const parseLines = function (txt, defPen) {
+v5_secretary_vfps.js:124:async function printVfpsMandateProtocol() {
+v5_secretary_vfps.js:137:async function printVfpsJudgesCertificate() {
+v5_coach_edu.js:65:renderV5CoachZone = async function () {
+v5_coach_edu.js:83:function renderSkipperCourseView() {
+v5_coach_edu.js:94:async function renderSkipperTestView() {
+v5_coach_edu.js:122:async function gradeSkipperExamTest() {
+v5_coach_edu.js:166:renderSkipperCourseView = function () {
+v5_coach_edu.js:179:renderSkipperCourseView = function () {
+v5_coach_edu.js:191:renderSkipperCourseView = function () {
+
+

@@ -1,4 +1,5 @@
-﻿import json, os
+from pathlib import Path
+import json, os
 from datetime import datetime
 
 RULES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "rules_base", "ioda_northsails_optimist_2026.json")
@@ -7,7 +8,7 @@ def load_ioda_rules() -> dict:
     d = {"min_races_valid_series": 3}
     if os.path.exists(RULES_PATH):
         try:
-            d["min_races_valid_series"] = int((json.load(open(RULES_PATH, encoding="utf-8")).get("ioda_handbook_2024") or {}).get("min_races_valid_series") or 3)
+            d["min_races_valid_series"] = int((json.loads(Path(RULES_PATH).read_text(encoding="utf-8")).get("ioda_handbook_2024") or {}).get("min_races_valid_series") or 3)
         except Exception:
             pass
     return d
@@ -17,7 +18,13 @@ def _extract_birth_year(entry: dict):
     if len(digs) == 4:
         return int(digs)
     if len(digs) == 8:
-        return int(digs[:4]) if 1930 <= int(digs[:4]) <= 2030 else (int(digs[4:]) if 1930 <= int(digs[4:]) <= 2030 else None)
+        for fmt in ("%Y%m%d", "%d%m%Y"):
+            try:
+                dt = datetime.strptime(digs, fmt)
+                if 1930 <= dt.year <= 2030:
+                    return dt.year
+            except ValueError:
+                pass
     return None
 
 def check_ioda_optimist_age(entry: dict, ref_year: int = None) -> dict:

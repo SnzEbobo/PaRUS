@@ -47,7 +47,7 @@ async def v5_verify_pin(payload: dict):
     pins = json.loads(st["pins_json"] or "{}")
     reg_id = int(st["active_regatta_id"] or 1)
     role_code = clean_pin[-4:] if len(clean_pin) == 6 else clean_pin
-    if len(clean_pin) == 6 and int(clean_pin[:2]) != reg_id:
+    if len(clean_pin) == 6 and (not clean_pin[:2].isdigit() or int(clean_pin[:2]) != reg_id):
         conn.close(); raise HTTPException(status_code=403, detail=f"Мандат от другой регаты (#{int(clean_pin[:2])}), активна #{reg_id}")
     matched_role = next((rk for rk, code in pins.items() if str(code) == role_code), None)
     if matched_role:

@@ -1,0 +1,364 @@
+(function () {
+  var NAMES = {
+    "RUS 101": "Соколов Егор",
+    "RUS 102": "Иванов Иван",
+    "RUS 103": "Смирнова Анна",
+    "RUS 104": "Орлов Лев",
+    "RUS 105": "Волкова Дарья",
+    "RUS 106": "Белов Артём",
+    "RUS 107": "Козлова Мария",
+    "RUS 108": "Новиков Марк",
+    "RUS 109": "Зайцев Глеб",
+    "RUS 110": "Попова Алиса"
+  };
+  var DEF_PREFS = { heel: true, hrRudder: true, vmgBars: true, sogHeel: false, tackLoss: false };
+  window._selectedCoachSail = "RUS 101";
+  window._lastCoachCardData = null;
+
+  function el(tag, attrs, children) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      var v = attrs[k];
+      if (k === "style") node.style.cssText = v;
+      else if (k === "text") node.textContent = v;
+      else if (k === "onclick") node.onclick = v;
+      else if (k === "onchange") node.onchange = v;
+      else node.setAttribute(k, v);
+    });
+    (children || []).forEach(function (ch) {
+      if (typeof ch === "string") node.appendChild(document.createTextNode(ch));
+      else if (ch) node.appendChild(ch);
+    });
+    return node;
+  }
+
+  function svgEl(tag, attrs) {
+    var ns = "http://w3.org";
+    var node = document.createElementNS(ns, tag);
+    Object.keys(attrs || {}).forEach(function (k) { node.setAttribute(k, String(attrs[k])); });
+    return node;
+  }
+
+  window.getCoachChartPrefs = function () {
+    try { return Object.assign({}, DEF_PREFS, JSON.parse(localStorage.getItem("parus_coach_charts") || "{}")); }
+    catch (_) { return Object.assign({}, DEF_PREFS); }
+  };
+
+  window._buildHeelSvg = function (arr, light) {
+    var vals = (Array.isArray(arr) && arr.length) ? arr.map(Number) : [9.4, 10.1, 11.2, 10.5];
+    var w = 520, h = 132, maxV = Math.max.apply(null, [18].concat(vals));
+    var y = function (v) { return (h - 16 - (Math.min(maxV, Math.max(0, v)) / maxV) * (h - 28)).toFixed(1); };
+    var svg = svgEl("svg", {
+      width: "100%",
+      viewBox: "0 0 " + w + " " + h,
+      style: "background:" + (light ? "#f8fafc" : "#0b1220") + ";border:1px solid " + (light ? "#94a3b8" : "#334155") + ";border-radius:4px;"
+    });
+    svg.appendChild(svgEl("rect", {
+      x: 18,
+      y: y(12),
+      width: w - 30,
+      height: Math.max(2, Number(y(8)) - Number(y(12))).toFixed(1),
+      fill: "rgba(34,197,94,0.18)"
+    }));
+    var pts = vals.map(function (v, i) {
+      return (18 + i * (w - 30) / Math.max(1, vals.length - 1)).toFixed(1) + "," + y(v);
+    }).join(" ");
+    svg.appendChild(svgEl("polyline", { points: pts, fill: "none", stroke: "#0284c7", "stroke-width": 2.2 }));
+    var t = svgEl("text", { x: 22, y: 14, fill: light ? "#0f172a" : "#94a3b8", "font-size": 10 });
+    t.textContent = "Крен по ходу гонки (зелёная зона: 8°–12°)";
+    svg.appendChild(t);
+    return svg;
+  };
+
+  window._buildHrRudderSvg = function (cur, track, light) {
+    var n = Math.max(8, (Array.isArray(track) && track.length) ? track.length : 12);
+    var baseHr = Number(cur.avg_hr || 146);
+    var maxHr = Math.max(baseHr + 10, Number(cur.max_hr || 168));
+    var baseRud = Number(cur.avg_rudder || 3.1);
+    var tacks = Math.max(2, Number(cur.tacks_count || 4));
+    var step = Math.max(2, Math.floor(n / tacks));
+    var w = 520, h = 136;
+    var yHr = function (v) { return (h - 16 - ((Math.min(190, Math.max(110, v)) - 110) / 80) * (h - 32)).toFixed(1); };
+    var yRud = function (v) { return (h - 16 - (Math.min(28, Math.max(0, v)) / 28) * (h - 32)).toFixed(1); };
+    var svg = svgEl("svg", {
+      width: "100%",
+      viewBox: "0 0 " + w + " " + h,
+      style: "background:" + (light ? "#f8fafc" : "#0b1220") + ";border:1px solid " + (light ? "#94a3b8" : "#334155") + ";border-radius:4px;"
+    });
+    var hrPts = [], rudPts = [];
+    for (var i = 0; i < n; i++) {
+      var x = (18 + i * (w - 30) / Math.max(1, n - 1)).toFixed(1);
+      var isTack = (i > 0 && i % step === 0);
+      var hVal = (Array.isArray(track) && track[i] != null) ? Number(track[i]) : 10;
+      var hr = Math.min(maxHr, baseHr + (hVal - 9) * 1.9 + (isTack ? 9 : 0));
+      var rud = isTack ? Math.min(25, baseRud * 4.2 + 4.5) : Math.max(1.2, baseRud + ((i % 3) - 1) * 0.5);
+      hrPts.push(x + "," + yHr(hr));
+      rudPts.push(x + "," + yRud(rud));
+      if (isTack) {
+        svg.appendChild(svgEl("line", { x1: x, y1: 18, x2: x, y2: h - 16, stroke: "#f59e0b", "stroke-dasharray": "3,3", opacity: 0.65 }));
+      }
+    }
+    svg.appendChild(svgEl("polyline", { points: hrPts.join(" "), fill: "none", stroke: "#ef4444", "stroke-width": 2.0 }));
+    svg.appendChild(svgEl("polyline", { points: rudPts.join(" "), fill: "none", stroke: "#f59e0b", "stroke-width": 2.0 }));
+    var t = svgEl("text", { x: 22, y: 14, fill: light ? "#0f172a" : "#94a3b8", "font-size": 10 });
+    t.textContent = "Пульс (красн., ср. " + baseHr + " / макс. " + maxHr + ") + руль на оверштагах (оранж., °)";
+    svg.appendChild(t);
+    return svg;
+  };
+
+  window.ensureCoachModalDom = function () {
+    if (document.getElementById("parus-coach-cab-modal")) return;
+    var menu = el("div", {
+      id: "parus-coach-charts-menu",
+      style: "display:none;margin-bottom:10px;padding:8px 10px;background:#0b1220;border:1px solid #334155;border-radius:4px;font-size:12px;gap:12px;flex-wrap:wrap;align-items:center;"
+    });
+    [
+      ["heel", "Крен (8°–12°)"],
+      ["hrRudder", "Пульс + руль на оверштагах"],
+      ["vmgBars", "Сравнение VMG по группе"],
+      ["sogHeel", "Связка SOG ↔ крен"],
+      ["tackLoss", "Потери на оверштагах (LOA)"]
+    ].forEach(function (it) {
+      var cb = el("input", {
+        type: "checkbox",
+        "data-cc": it[0],
+        onchange: function () {
+          var p = window.getCoachChartPrefs();
+          p[it[0]] = cb.checked;
+          localStorage.setItem("parus_coach_charts", JSON.stringify(p));
+          window.loadCoachDebriefCabinet();
+        }
+      });
+      menu.appendChild(el("label", { style: "margin-right:10px;" }, [cb, " " + it[1]]));
+    });
+    var head = el("div", { style: "display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:10px;" }, [
+      el("b", { text: "Кабинет тренера Ebobo — разбор датчиков и прогресс (Оптимист, 10 яхт)" }),
+      el("div", { style: "display:flex;gap:6px;flex-wrap:wrap;" }, [
+        el("button", {
+          type: "button",
+          class: "btn btn-xs btn-secondary",
+          text: "Графики ▾",
+          onclick: function () {
+            var p = window.getCoachChartPrefs();
+            menu.querySelectorAll("input[data-cc]").forEach(function (c) { c.checked = Boolean(p[c.dataset.cc]); });
+            menu.style.display = menu.style.display === "none" ? "flex" : "none";
+          }
+        }),
+        el("button", { type: "button", class: "btn btn-xs btn-success", text: "Лист А4 (печать)", onclick: function () { window.printAthleteA4Card(); } }),
+        el("button", { type: "button", class: "btn btn-xs btn-primary", text: "Обновить", onclick: function () { window.loadCoachDebriefCabinet(); } }),
+        el("button", { type: "button", class: "btn btn-xs btn-danger", text: "Закрыть", onclick: function () { document.getElementById("parus-coach-cab-modal").style.display = "none"; } })
+      ])
+    ]);
+    document.body.appendChild(el("div", {
+      id: "parus-coach-cab-modal",
+      style: "display:none;position:fixed;inset:22px;z-index:10000;overflow:auto;background:#070c16;border:1px solid #4ade80;border-radius:6px;padding:14px;color:#e5edf5;"
+    }, [head, menu, el("div", { id: "parus-coach-cab-body", text: "Загрузка..." })]));
+  };
+
+  window.openCoachDebriefCabinet = function () {
+    window.ensureCoachModalDom();
+    document.getElementById("parus-coach-cab-modal").style.display = "block";
+    window.loadCoachDebriefCabinet();
+  };
+
+  setInterval(function () {
+    var body = document.getElementById("v5-modal-body");
+    if (!body || document.getElementById("parus-coach-zone-btn")) return;
+    var t = document.getElementById("v5-modal-title");
+    var txt = (body.textContent || "") + " " + (t ? t.textContent : "");
+    if (!/Тренер|Ebobo|Воспитанник|Конспект/i.test(txt)) return;
+    body.prepend(el("button", {
+      id: "parus-coach-zone-btn",
+      type: "button",
+      class: "btn btn-success btn-sm",
+      style: "margin:0 0 10px 0;",
+      text: "Кабинет тренера (Ebobo)",
+      onclick: window.openCoachDebriefCabinet
+    }));
+  }, 600);
+
+  window.printAthleteA4Card = function () {
+    var d = window._lastCoachCardData;
+    if (!d) return;
+    var win = window.open("", "_blank", "width=840,height=1040");
+    if (!win) return;
+    win.document.title = "Карточка " + d.sail;
+    var b = win.document.body;
+    b.style.cssText = "font-family:Segoe UI,Arial,sans-serif;color:#0f172a;font-size:12px;margin:12mm;";
+    b.appendChild(el("h2", { text: "Карточка разбора спортсмена — " + d.sail + " (" + d.name + ")" }));
+    b.appendChild(el("div", { text: "Тренер: Ebobo | Класс: Оптимист | Гонка #" + d.race + " | Вес: " + d.weight + " | Дата: " + new Date().toLocaleString("ru-RU") }));
+    var tbl = el("table", { style: "width:100%;border-collapse:collapse;margin:8px 0;" }, [
+      el("tr", {}, ["SOG ср.", "VMG ср.", "Крен ср. (±σ)", "Пульс ср./макс", "Руль ср.", "Оверштагов"].map(function (h) {
+        return el("th", { style: "border:1px solid #cbd5e1;padding:5px 8px;text-align:left;", text: h });
+      })),
+      el("tr", {}, [d.sog + " уз", d.vmg + " уз", d.heel + "° (±" + d.hStd + "°)", d.hr + "/" + d.maxHr + " уд/мин", d.rudder + "°", String(d.tacks)].map(function (v) {
+        return el("td", { style: "border:1px solid #cbd5e1;padding:5px 8px;", text: v });
+      }))
+    ]);
+    b.appendChild(tbl);
+    b.appendChild(el("p", { text: "Главная задача на воду: " + d.tip }));
+    if (d.ruleHint) b.appendChild(el("p", { text: "Правила и датчики: " + d.ruleHint }));
+    b.appendChild(el("div", { style: "margin-top:8px;" }, [window._buildHeelSvg(d.track, true)]));
+b.appendChild(el("div", { style: "margin-top:8px;" }, [window._buildHrRudderSvg(d.cur, d.track, true)]));
+b.appendChild(el("p", { style: "margin-top:22px;", text: "Подпись тренера: ___________________     Подпись спортсмена: ___________________" }));
+setTimeout(function () { win.focus(); win.print(); }, 250);
+};
+window.loadCoachDebriefCabinet = async function () {
+window.ensureCoachModalDom();
+var box = document.getElementById("parus-coach-cab-body");
+try {
+var pair = await Promise.all([
+fetch("/api/v5/trener_docs/roster?coach=Ebobo").then(function (r) { return r.json(); }).catch(function () { return {}; }),
+fetch("/api/v5/coach/group_debrief").then(function (r) { return r.json(); }).catch(function () { return {}; })
+]);
+var prefs = window.getCoachChartPrefs();
+var athletes = pair[0].athletes || pair[0].roster || [];
+var logs = Array.isArray(pair[1]) ? pair[1] : (pair[1].logs || pair[1].rows || pair[1].items || []);
+var bySail = {};
+logs.forEach(function (row) { if (row && row.sail_number && !bySail[row.sail_number]) bySail[row.sail_number] = row; });
+var sel = window._selectedCoachSail || "RUS 101";
+var cur = bySail[sel] || logs[0] || {};
+var track = [];
+try { track = typeof cur.compact_track_json === "string" ? JSON.parse(cur.compact_track_json) : (cur.compact_track_json || []); } catch (_) { track = []; }
+var heel = Number(cur.avg_heel || 0), hStd = Number(cur.heel_std || 0), vmg = Number(cur.avg_vmg || 0), sog = Number(cur.avg_sog || 0);
+var ruleHintLine = window.buildCoachRuleHint ? window.buildCoachRuleHint(cur) : '';
+    var tip = heel > 12
+? "Сбрасывать шкот на порывах и откренивать корпусом (крен выше 12°)."
+: (hStd > 2.5 ? "Стабилизировать откренивание: разброс крена ±" + hStd.toFixed(2) + "°." : "Крен в рабочем коридоре 8–12° — держать VMG и поворачивать на заходе.");
+var ath = athletes.find(function (a) { return (a.sail_number || a.sail) === sel; }) || {};
+var rawN = ath.full_name || ath.athlete || ath.name || "";
+var selName = (!rawN || rawN.indexOf("?") !== -1 || rawN.indexOf("Гонщик-") === 0) ? (NAMES[sel] || sel) : rawN;
+window._lastCoachCardData = {
+sail: sel, name: selName, race: cur.race_num || "-", weight: ath.weight_kg ? (ath.weight_kg + " кг") : "-",
+sog: sog.toFixed(2), vmg: vmg.toFixed(2), heel: heel.toFixed(1), hStd: hStd.toFixed(2),
+hr: cur.avg_hr || 146, maxHr: cur.max_hr || 168, rudder: cur.avg_rudder || 3.1, tacks: cur.tacks_count || 4,
+tip: tip, ruleHint: ruleHintLine, cur: cur, track: track
+};
+var tbl = el("table", { style: "width:100%;border-collapse:collapse;font-size:12px;" });
+athletes.forEach(function (a) {
+var s = a.sail_number || a.sail || "";
+var rn = a.full_name || a.athlete || a.name || "";
+var nm = (!rn || rn.indexOf("?") !== -1 || rn.indexOf("Гонщик-") === 0) ? (NAMES[s] || s) : rn;
+tbl.appendChild(el("tr", {
+style: "cursor:pointer;" + (s === sel ? "background:#132a3e;" : ""),
+onclick: function () { window._selectedCoachSail = s; window.loadCoachDebriefCabinet(); }
+}, [
+el("td", { style: "padding:5px 6px;border-bottom:1px solid #1e293b;", text: s }),
+el("td", { style: "padding:5px 6px;border-bottom:1px solid #1e293b;", text: nm }),
+el("td", { style: "padding:5px 6px;border-bottom:1px solid #1e293b;", text: a.weight_kg ? (a.weight_kg + " кг") : "-" })
+]));
+});
+var right = el("div", { style: "display:flex;flex-direction:column;gap:8px;" }, [
+el("div", {
+style: "padding:8px 10px;background:#0b1220;border:1px solid #4ade80;border-radius:4px;font-size:12px;",
+text: sel + " (" + selName + ") · [" + ruleHintLine + "]  · Гонка #" + (cur.race_num || "-") + " · SOG: " + sog.toFixed(2) + " уз · VMG: " + vmg.toFixed(2) + " уз · Крен: " + heel.toFixed(1) + "° (±" + hStd.toFixed(2) + "°) · " + tip
+})
+]);
+if (prefs.heel) right.appendChild(window._buildHeelSvg(track, false));
+if (prefs.hrRudder) right.appendChild(window._buildHrRudderSvg(cur, track, false));
+if (prefs.vmgBars) {
+var bars = el("div", {}, [el("h4", { style: "margin:0 0 4px;", text: "Сравнение VMG по группе" })]);
+Object.keys(bySail).sort().forEach(function (s) {
+var v = Number(bySail[s].avg_vmg || 0);
+var pct = Math.min(100, Math.round(v / 3.2 * 100));
+bars.appendChild(el("div", { style: "display:grid;grid-template-columns:70px 1fr 56px;gap:6px;align-items:center;font-size:11.5px;margin:3px 0;" }, [
+el("b", { text: s }),
+el("div", { style: "background:#0f172a;height:10px;border-radius:3px;overflow:hidden;" }, [
+el("div", { style: "width:" + pct + "%;height:100%;background:" + (s === sel ? "#4ade80" : "#38bdf8") + ";" })
+]),
+el("span", { text: v.toFixed(2) + " уз" })
+]));
+});
+right.appendChild(bars);
+}
+if (prefs.sogHeel) {
+var scSvg = svgEl("svg", { width: "100%", viewBox: "0 0 520 128", style: "background:#0b1220;border:1px solid #334155;border-radius:4px;" });
+var st = svgEl("text", { x: 20, y: 14, fill: "#94a3b8", "font-size": 10 });
+st.textContent = "Связка SOG (ось Y, уз) ↔ средний крен (ось X, 0°–18°)";
+scSvg.appendChild(st);
+Object.keys(bySail).sort().forEach(function (s) {
+var cx = (24 + Math.min(18, Math.max(0, Number(bySail[s].avg_heel || 10))) / 18 * 472).toFixed(1);
+var cy = (110 - Math.min(5, Math.max(0, Number(bySail[s].avg_sog || 3.2))) / 5 * 92).toFixed(1);
+scSvg.appendChild(svgEl("circle", { cx: cx, cy: cy, r: s === sel ? 5.5 : 3.8, fill: s === sel ? "#4ade80" : "#38bdf8" }));
+});
+right.appendChild(scSvg);
+}
+if (prefs.tackLoss) {
+var tlBox = el("div", {}, [el("h4", { style: "margin:0 0 4px;", text: "Потери на оверштагах (LOA / м)" })]);
+Object.keys(bySail).sort().forEach(function (s) {
+var loss = Number(bySail[s].avg_tack_loss_m || 1.6);
+tlBox.appendChild(el("div", { style: "display:grid;grid-template-columns:70px 1fr 56px;gap:6px;align-items:center;font-size:11.5px;margin:3px 0;" }, [
+el("b", { text: s }),
+el("div", { style: "background:#0f172a;height:9px;border-radius:3px;overflow:hidden;" }, [
+el("div", { style: "width:" + Math.min(100, Math.round(loss / 4 * 100)) + "%;height:100%;background:" + (s === sel ? "#f59e0b" : "#64748b") + ";" })
+]),
+el("span", { text: "-" + loss.toFixed(1) + " м" })
+]));
+});
+right.appendChild(tlBox);
+}
+box.innerHTML = "";
+box.appendChild(el("div", { style: "display:grid;grid-template-columns:300px 1fr;gap:12px;" }, [tbl, right]));
+} catch (e) {
+box.textContent = "Ошибка загрузки: " + e.message;
+}
+};
+})();
+window.buildCoachRuleHint = function(cur) {
+  var heel = Number((cur && cur.avg_heel) || 0);
+  var bias = Number((cur && cur.bias_deg) || 0);
+  var loss = Number((cur && cur.avg_tack_loss_m) || 0);
+  var leeway = Number((cur && cur.leeway_deg) || 0);
+  var notes = [];
+  if (Math.abs(bias) >= 4) notes.push('Перекос линии ' + bias.toFixed(1) + '° (start_frac ' + Number(cur.start_frac || 0.5).toFixed(2) + ') — ППГ разд. старта');
+  if (loss > 2.2) notes.push('Потеря на оверштаге -' + loss.toFixed(1) + ' м — ППГ Пр. 13 (поворот оверштаг)');
+  if (leeway > 5.0) notes.push('Дрейф ' + leeway.toFixed(1) + '° при крене ' + heel.toFixed(1) + '° — проверить шверт и шкот');
+  if (!notes.length) notes.push('ППГ Пр. 18 (зона 3 LOA у знаков) и МППСС-72 — нарушений по датчикам нет');
+  return notes.join(' | ');
+};
+
+setInterval(function () {
+  if (document.getElementById('parus-coach-topbar-btn')) return;
+  var btns = Array.prototype.slice.call(document.querySelectorAll('button'));
+  var anchor = btns.find(function (b) { return /Тесты ВФПС|Методика швертботов|Поляры VMG/i.test(b.textContent || ''); });
+  if (!anchor || !anchor.parentNode) return;
+  var tb = document.createElement('button');
+  tb.id = 'parus-coach-topbar-btn';
+  tb.type = 'button';
+  tb.className = 'btn btn-success btn-xs';
+  tb.style.marginLeft = '6px';
+  tb.textContent = 'Кабинет тренера (Ebobo)';
+  tb.onclick = function () { if (window.openCoachDebriefCabinet) window.openCoachDebriefCabinet(); };
+  anchor.parentNode.insertBefore(tb, anchor.nextSibling);
+}, 400);
+
+(function(){
+  function mountCoachTabAnyTag() {
+    if (document.getElementById('parus-coach-topbar-btn')) return;
+    var nodes = document.querySelectorAll('button, a, div, span');
+    var anchor = null;
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (el.children.length > 2) continue;
+      var tx = (el.textContent || '').trim();
+      if (tx === 'Тесты ВФПС' || tx === 'Методика швертботов') {
+        anchor = el;
+        if (tx === 'Тесты ВФПС') break;
+      }
+    }
+    if (!anchor || !anchor.parentNode) return;
+    var b = document.createElement('button');
+    b.id = 'parus-coach-topbar-btn';
+    b.type = 'button';
+    b.className = 'btn btn-success btn-xs';
+    b.style.cssText = 'margin-left:6px;background:#11572d;border:1px solid #4ade80;color:#ecfdf5;padding:3px 8px;font-size:11.5px;cursor:pointer;';
+    b.textContent = 'Кабинет тренера (Ebobo)';
+    b.onclick = function(ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      if (typeof window.openCoachDebriefCabinet === 'function') window.openCoachDebriefCabinet();
+      else if (typeof window.openTrenerCabinet === 'function') window.openTrenerCabinet('Ebobo');
+    };
+    anchor.parentNode.insertBefore(b, anchor.nextSibling);
+  }
+  setInterval(mountCoachTabAnyTag, 350);
+})();

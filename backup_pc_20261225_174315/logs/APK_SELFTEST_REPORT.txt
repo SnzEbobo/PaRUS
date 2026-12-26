@@ -1,0 +1,12 @@
+=== APK SELFTEST 23.12.2026 13:50:22 ===
+SYNC lib\main.dart: local=True gh=True identical=True
+SYNC lib\services\telemetry_service.dart: local=True gh=True identical=True
+SYNC lib\ui\racer_screen.dart: local=True gh=True identical=True
+SYNC lib\ui\judge_coach_screen.dart: local=True gh=True identical=True
+SYNC lib\widgets\sailing_instruments.dart: local=True gh=True identical=True
+HTTP 200 /api/tracks (13 B)
+HTTP 200 /api/race/state (1291 B)
+HTTP 200 /api/v5/trener_docs/mobile_summary (772 B)
+HTTP 200 /api/v5/trener_docs/debrief_journal?coach=Ebobo (63470 B)
+HTTP 200 /api/v5/trener_docs/roster?coach=Ebobo (3508 B)
+WS_11TH_BOAT: present=True total_boats=1

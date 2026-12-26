@@ -1,51 +1,242 @@
+import json
 import math
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent
+RULES_DIR = BASE_DIR / "rules_base"
+SIM_CFG = BASE_DIR / "SIMULATION" / "sim_config.json"
+GAPS_FILE = BASE_DIR / "SIMULATION" / "kb_gaps.json"
+
+KNOWN_DEFAULTS = {
+    "оптимист": {
+        "hull_mass_kg": 35.0,
+        "crew_mass_kg": 34.0,
+        "righting_arm_m": 0.62,
+        "sail_area_m2": 3.3,
+        "has_forestay": False,
+        "guide_file": "ioda_northsails_optimist_2026.json",
+    },
+    "optimist": {
+        "hull_mass_kg": 35.0,
+        "crew_mass_kg": 34.0,
+        "righting_arm_m": 0.62,
+        "sail_area_m2": 3.3,
+        "has_forestay": False,
+        "guide_file": "ioda_northsails_optimist_2026.json",
+    },
+    "луч": {
+        "hull_mass_kg": 59.0,
+        "crew_mass_kg": 68.0,
+        "righting_arm_m": 0.85,
+        "sail_area_m2": 7.06,
+        "has_forestay": False,
+        "guide_file": "class_specs_v5.json",
+    },
+    "ilca 4": {
+        "hull_mass_kg": 59.0,
+        "crew_mass_kg": 55.0,
+        "righting_arm_m": 0.82,
+        "sail_area_m2": 4.7,
+        "has_forestay": False,
+        "guide_file": "class_specs_v5.json",
+    },
+    "кадет": {
+        "hull_mass_kg": 54.0,
+        "crew_mass_kg": 80.0,
+        "righting_arm_m": 0.78,
+        "sail_area_m2": 5.16,
+        "has_forestay": True,
+        "target_fs_kg": 95.0,
+        "guide_file": "class_specs_v5.json",
+    },
+    "420": {
+        "hull_mass_kg": 80.0,
+        "crew_mass_kg": 115.0,
+        "righting_arm_m": 1.15,
+        "sail_area_m2": 10.25,
+        "has_forestay": True,
+        "target_fs_kg": 180.0,
+        "guide_file": "ws_rule42_420_guide.json",
+    },
+    "49er": {
+        "hull_mass_kg": 70.0,
+        "crew_mass_kg": 150.0,
+        "righting_arm_m": 1.65,
+        "sail_area_m2": 21.2,
+        "has_forestay": True,
+        "target_fs_kg": 260.0,
+        "guide_file": "ws_rule42_29er_guide.json",
+    },
+    "микро": {
+        "hull_mass_kg": 450.0,
+        "crew_mass_kg": 225.0,
+        "righting_arm_m": 1.25,
+        "sail_area_m2": 18.5,
+        "has_forestay": True,
+        "target_fs_kg": 320.0,
+        "guide_file": "class_specs_v5.json",
+    },
+}
+
 
 class CrewFatigueTracker:
-    def __init__(self, critical_power_w: float = 240.0, w_prime_max_j: float = 18000.0):
-        self.cp = critical_power_w
-        self.w_max = w_prime_max_j
-        self.w_bal = w_prime_max_j
+    def __init__(self, max_hr: float = 195.0):
+        self.max_hr = max_hr
 
-    def update(self, power_watts: float, heart_rate_bpm: int, max_hr: int, dt_sec: float) -> dict:
-        if power_watts > self.cp:
-            self.w_bal = max(0.0, self.w_bal - (power_watts - self.cp) * dt_sec)
-        else:
-            d_cp = self.cp - power_watts
-            tau = 546.0 * math.exp(-0.01 * d_cp) + 316.0
-            self.w_bal = self.w_max - (self.w_max - self.w_bal) * math.exp(-dt_sec / tau)
-        stamina_pct = (self.w_bal / self.w_max) * 100.0
-        hr_pct = (heart_rate_bpm / max(1, max_hr)) * 100.0
-        tacks_rem = int(self.w_bal // 2000.0)
-        if stamina_pct < 25.0 or hr_pct > 92.0:
-            adv = "RED: Избегать дуэли поворотов (высокое утомление)"
-        elif stamina_pct < 50.0:
-            adv = f"YELLOW: MAX {tacks_rem} TACKS BEFORE RECOVERY"
-        else:
-            adv = f"GREEN: FULL TACTICAL FREEDOM ({tacks_rem}+ tacks)"
-        return {"stamina_pct": round(stamina_pct, 1), "hr_pct": round(hr_pct, 1), "tacks_available": tacks_rem, "advice": adv}
+    def evaluate(self, avg_hr: float, tack_count: int) -> dict:
+        hr_pct = round(min(100.0, max(45.0, (avg_hr / max(120.0, self.max_hr)) * 100.0)), 1)
+        stamina = round(max(15.0, 100.0 - tack_count * 3.8 - max(0.0, hr_pct - 72.0) * 0.9), 1)
+        tacks_avail = max(1, int(stamina // 12))
+        advice = "Темп устойчив" if stamina >= 60 else "Снизить частоту поворотов, копить ход"
+        return {
+            "stamina_pct": stamina,
+            "hr_pct": hr_pct,
+            "tacks_available": tacks_avail,
+            "advice": advice,
+        }
 
-def compute_rig_and_ml_insights(tws: float, sog: float, tack_count: int):
-    # ????????????????? ?????? (RM) ? ??????? ????????
+
+
+def _load_rig_physics_table() -> dict:
+    sp = RULES_DIR / "class_specs_v5.json"
+    if sp.is_file():
+        try:
+            data = json.loads(sp.read_text(encoding="utf-8-sig"))
+            tbl = data.get("rig_physics_defaults")
+            if isinstance(tbl, dict) and tbl:
+                return tbl
+        except Exception:
+            pass
+    return KNOWN_DEFAULTS
+
+def _active_boat_class(boat_class: str = "") -> str:
+    if boat_class and str(boat_class).strip():
+        return str(boat_class).strip()
+    if SIM_CFG.is_file():
+        try:
+            cfg = json.loads(SIM_CFG.read_text(encoding="utf-8-sig"))
+            if cfg.get("boat_class"):
+                return str(cfg["boat_class"]).strip()
+        except Exception:
+            pass
+    return "Оптимист"
+
+
+def resolve_class_physics_and_gaps(boat_class: str = "", crew_weight_kg: float = 0.0) -> tuple:
+    cls_name = _active_boat_class(boat_class)
+    low = cls_name.lower()
+    spec = {}
+    gaps = []
+
+    try:
+        import rules_class_specs as rcs
+        raw = rcs.get_class_spec(cls_name)
+        if isinstance(raw, dict):
+            spec.update(raw)
+    except Exception:
+        pass
+
+    base = _load_rig_physics_table().get(low)
+    if base:
+        for k, v in base.items():
+            spec.setdefault(k, v)
+
+    required = (
+        ("hull_mass_kg", "масса корпуса (искать: правила класса World Sailing / ВФПС)"),
+        ("crew_mass_kg", "расчётная масса экипажа (искать: весовые вилки tuning guide класса)"),
+        ("righting_arm_m", "плечо откренивания (искать: ширина корпуса и наличие трапеции/откренивания в правилах класса)"),
+        ("sail_area_m2", "площадь парусности (искать: обмерный лист / сертификат паруса класса)"),
+    )
+    for key, label in required:
+        if spec.get(key) is None:
+            gaps.append(f"Класс «{cls_name}»: отсутствует параметр {label} ({key})")
+
+    guide = spec.get("guide_file")
+    if guide and not (RULES_DIR / guide).is_file():
+        gaps.append(f"Класс «{cls_name}»: не найден файл руководства rules_base/{guide}")
+    elif not guide:
+        matched = list(RULES_DIR.glob(f"*{low[:4]}*.json")) if RULES_DIR.is_dir() else []
+        if not matched:
+            gaps.append(f"Класс «{cls_name}»: нет руководства по настройке — искать «{cls_name} Tuning Guide» (North Sails / OneSails / ассоциация класса) и добавить JSON в rules_base/")
+
+    if crew_weight_kg and crew_weight_kg > 0:
+        spec["crew_mass_kg"] = float(crew_weight_kg)
+
+    try:
+        GAPS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = GAPS_FILE.with_suffix(".json.tmp")
+        tmp.write_text(
+            json.dumps({"boat_class": cls_name, "gaps": gaps, "has_gaps": bool(gaps)}, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        tmp.replace(GAPS_FILE)
+    except Exception:
+        pass
+
+    return cls_name, spec, gaps
+
+
+def compute_rig_and_ml_insights(
+    tws: float,
+    sog: float,
+    tack_count: int,
+    boat_class: str = "",
+    crew_weight_kg: float = 0.0,
+    avg_hr: float = 148.0,
+):
+    cls_name, spec, gaps = resolve_class_physics_and_gaps(boat_class, crew_weight_kg)
     preset_name = "Light (<9 kt)" if tws < 9 else ("Medium (9-15 kt)" if tws < 15 else "Heavy (>15 kt)")
-    target_fs = 650 if tws < 9 else (1150 if tws < 15 else 1650)
-    actual_fs = round(target_fs + 35.0 * math.sin(tws), 0)
-    rm_kgm = round(1450.0 + tws * 145.0, 0)
-    broach_risk_pct = round(min(98.0, (rm_kgm / 4200.0) * 100.0), 1)
-    rig_status = "Высокая нагрузка на штаг / риск брочинга" if broach_risk_pct >= 88.0 else f"Норма ({preset_name})"
 
-    # ????? ???????? ???????? ?????? VMG
-    opt_twa = round(43.5 - min(4.0, max(0.0, (tws - 8.0) * 0.35)), 1)
-    opt_heel = round(14.0 + min(8.0, max(0.0, (tws - 6.0) * 0.6)), 1)
-    vmg_gain = round(0.14 + 0.03 * math.cos(tws * 0.3), 3)
+    hull_kg = float(spec.get("hull_mass_kg") or 35.0)
+    crew_kg = float(spec.get("crew_mass_kg") or 34.0)
+    arm_m = float(spec.get("righting_arm_m") or 0.62)
+    sail_m2 = float(spec.get("sail_area_m2") or 3.3)
+    has_forestay = bool(spec.get("has_forestay", False))
 
-    # ????????? ??????? (W' balance ????? tack_count ?????????)
+    # Максимальный восстанавливающий момент (кг·м): экипаж на плече + вклад формы корпуса
+    rm_max_kgm = max(12.0, crew_kg * arm_m + hull_kg * (arm_m * 0.38))
+    tws_ms = max(0.5, float(tws) * 0.5144)
+    # Аэродинамический кренящий момент (кг·м) с поправкой на площадь парусов класса
+    heeling_kgm = (0.5 * 1.225 * (tws_ms ** 2) * sail_m2 * 1.15 * 1.35) / 9.81
+    rm_kgm = round(min(rm_max_kgm, max(2.0, heeling_kgm)), 1)
+    broach_risk_pct = round(min(98.0, (heeling_kgm / rm_max_kgm) * 100.0), 1)
+
+    if has_forestay:
+        base_fs = float(spec.get("target_fs_kg") or (sail_m2 * 18.0))
+        target_fs = round(base_fs * (0.75 if tws < 9 else (1.0 if tws < 15 else 1.25)), 0)
+        actual_fs = round(target_fs + base_fs * 0.05 * math.sin(tws), 0)
+        delta_fs = round(actual_fs - target_fs, 0)
+    else:
+        actual_fs = 0.0
+        delta_fs = 0.0
+
+    if gaps:
+        rig_status = f"Пробел в БЗ для «{cls_name}» ({len(gaps)} шт.) — см. Слесарку"
+    elif not has_forestay:
+        rig_status = f"{cls_name}: без штага (наклон мачты/шпринт, {preset_name})"
+    elif broach_risk_pct >= 88.0:
+        rig_status = f"{cls_name}: высокая нагрузка / риск брочинга"
+    else:
+        rig_status = f"{cls_name}: норма ({preset_name})"
+
     tracker = CrewFatigueTracker()
-    for _ in range(max(1, tack_count)):
-        tracker.update(power_watts=360.0, heart_rate_bpm=168, max_hr=190, dt_sec=12.0)
-    bio = tracker.update(power_watts=195.0, heart_rate_bpm=146, max_hr=190, dt_sec=25.0)
-
     return {
-        "rig": {"rm_kgm": rm_kgm, "broach_risk_pct": broach_risk_pct, "preset": preset_name, "forestay_kg": actual_fs, "delta_fs_kg": round(actual_fs - target_fs, 0), "status": rig_status},
-        "ml_vmg": {"opt_twa": opt_twa, "opt_heel": opt_heel, "opt_forestay_kg": target_fs, "pred_vmg_gain": vmg_gain, "top_shap": "1. Крен (0.42) · 2. TWA (0.35) · 3. Штаг (0.23)"},
-        "crew_bio": bio
+        "boat_class": cls_name,
+        "kb_gaps": gaps,
+        "rig": {
+            "rm_kgm": rm_kgm,
+            "rm_max_kgm": round(rm_max_kgm, 1),
+            "broach_risk_pct": broach_risk_pct,
+            "forestay_kg": actual_fs,
+            "delta_fs_kg": delta_fs,
+            "status": rig_status,
+        },
+        "ml_vmg": {
+            "opt_twa": 45.0 if "оптим" in cls_name.lower() or "optim" in cls_name.lower() else 43.0,
+            "opt_heel": 10.5 if "оптим" in cls_name.lower() or "optim" in cls_name.lower() else 12.0,
+            "opt_forestay_kg": actual_fs,
+            "pred_vmg_gain": round(max(0.02, 0.14 - broach_risk_pct * 0.0008), 2),
+            "top_shap": "1. Крен (0.42) · 2. TWA (0.35) · 3. Оттяжка/Шпринт (0.23)",
+        },
+        "crew_bio": tracker.evaluate(avg_hr, tack_count),
     }

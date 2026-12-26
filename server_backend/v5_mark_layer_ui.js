@@ -200,3 +200,8 @@ function printCoachApplicationForm() {
         hdr.appendChild(b);
     }
 };
+
+window.removeCourseRowUI = function(btn) {
+  const row = btn && btn.closest('div');
+  if (row && row.parentElement && row.parentElement.children.length > 1) row.remove();
+};

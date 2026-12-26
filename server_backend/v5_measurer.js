@@ -48,7 +48,7 @@ renderSpecialistJudgeTab = async function (box, roleKey) {
         "<div class='panel-section'><div class='section-header'><h3>📏 Мерительный комитет ВФПС (ППГ Пр. 78 / Прил. 4)</h3><button class='btn btn-secondary btn-xs' onclick='printMeasSummaryReport()'>📄 Отчёт Председателя МК</button></div>" +
         "<div id='ms-spec-banner' class='rrs-box' style='margin-bottom:8px;font-size:11px;'></div>" +
         "<div class='row-inline' style='margin-bottom:6px;flex-wrap:wrap;gap:5px;'>" +
-        "<input id='ms-sail' class='dark-input' style='width:105px;' placeholder='Парус' oninput='onMeasSailInput()'>" +
+        "<input data-ms-sail='1' id='ms-sail' class='dark-input' style='width:105px;' placeholder='Парус' oninput='onMeasSailInput()'>" +
         "<select id='ms-cls' class='dark-input' style='width:110px;' onchange='updateMeasSpecBanner()'>" + clsOpts + "</select>" +
         "<select id='ms-stage' class='dark-input' style='width:155px;'><option>Первичный (берег)</option><option>Послефинишный (пирс)</option><option>Контроль на воде</option></select>" +
         "<input id='ms-cert' class='dark-input' style='width:105px;' placeholder='№ Свид-ва'>" +
@@ -128,4 +128,24 @@ renderV5LockerZone = async function () {
         await apiJson("/api/v5/measurer/replacements/" + activeRegattaId, { method: "POST", body: JSON.stringify({ sail_number: s, item_type: document.getElementById("lk-rep-item").value, reason_text: document.getElementById("lk-rep-rsn").value }) });
         alert("Заявка на замену оборудования отправлена в Мерительный комитет!");
     };
+};
+
+window.msCallNextTicket = async function() {
+  const rid = (typeof activeRegattaId !== 'undefined' && activeRegattaId) ? activeRegattaId : 1;
+  const stream = (document.getElementById('ms-q-stream') || {}).value || 'A';
+  const res = await apiJson('/api/v5/measurer/queue/' + rid + '/call_next', {
+    method: 'POST',
+    body: JSON.stringify({ stream })
+  });
+  const info = document.getElementById('ms-q-current');
+  if (!res || !res.called) {
+    if (info) info.textContent = '— ' + stream + ': Трек устройства ▾?';
+    return;
+  }
+  const c = res.called;
+  const sailEl = document.getElementById('ms-sail');
+  const clsEl = document.getElementById('ms-cls');
+  if (sailEl) sailEl.value = c.sail_number || '';
+  if (clsEl && c.boat_class) clsEl.value = c.boat_class;
+  if (info) info.textContent = c.ticket_no + ' (' + c.slot_time + ') ? ' + c.sail_number + ' ? ' + c.declaration_id + (c.class_flag_note ? ' [' + c.class_flag_note + ']' : '');
 };

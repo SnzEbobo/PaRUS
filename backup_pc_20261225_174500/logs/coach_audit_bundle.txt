@@ -1,0 +1,142 @@
+
+=== coach_analytics.js (lines=202, funcs=6, btns=3, apis=3) ===
+FUNCS: buildPolarSvg, mountCoachTabUI, refreshCoachSources, runCoachAnalysis, drawCoachTrackOnMap, renderCoachCards
+BUTTONS:
+  L50: [↻] | class="btn btn-secondary btn-xs" id="coach-refresh-btn"
+  L55: [Разбор] | class="btn btn-primary btn-sm" id="coach-run-btn"
+  L62: [Очистить слой трека] | class="btn btn-secondary btn-xs" id="coach-clear-map"
+APIS:
+  /api/analytics/live/${encodeURIComponent
+  /api/analytics/track/${encodeURIComponent
+  /api/tracks
+
+=== v5_coach_edu.js (lines=200, funcs=3, btns=3, apis=2) ===
+FUNCS: renderSkipperCourseView, renderSkipperTestView, gradeSkipperExamTest
+BUTTONS:
+  L74: [📖 Программа и конспект (12 тем)] | class='btn btn-primary btn-sm' id='ce-btn-course'
+  L75: [📝 ТЕСТЫ (Квалификационный экзамен)] | class='btn btn-warning btn-sm' id='ce-btn-test'
+  L117: [✔ Проверить ответы и записать в журнал] | class='btn btn-success btn-sm' onclick='gradeSkipperExamTest()'
+APIS:
+  /api/v5/coach/students
+  /api/v5/coach/training
+
+=== v5_trener_cabinet.js (lines=176, funcs=4, btns=14, apis=10) ===
+FUNCS: buildEvolutionSvg, buildHeelCurveSvg, buildCompareSvg, injectCabinetBtn
+BUTTONS:
+  L36: [По датам] | class="btn btn-primary btn-xs" onclick="window._openAthleteEvolution('${coachNick || "Ebobo"}','${r.sail_number}',false)
+  L36: [Весь период] | class="btn btn-dark btn-xs" onclick="window._openAthleteEvolution('${coachNick || "Ebobo"}','${r.sail_number}',true)"
+  L36: [🖨 Отчёт (.html)] | class="btn btn-green btn-xs" onclick="window._printAthleteEvolution()"
+  L82: [📊 Сравнить выбранных (1 / 2+ яхт)] | class="btn btn-primary btn-sm" id="tr-cmp-run"
+  L82: [📝 Сформировать план тренировки] | class="btn btn-green btn-sm" id="tr-plan-run"
+  L82: [🖨 Экспорт плана (.html / печать)] | class="btn btn-dark btn-sm" id="tr-plan-export"
+  L88: [💾 Сохранить карточку] | class="btn btn-green btn-xs" id="tr-edit-save"
+  L88: [⬆ Ур.+1] | class="btn btn-blue btn-xs" id="tr-lvl-up"
+  L88: [↺ Сброс Ур.1] | class="btn btn-dark btn-xs" id="tr-lvl-reset"
+  L89: [📌 Зафиксировать срез] | class="btn btn-green btn-xs" id="tr-jrn-save"
+  L89: [🖨 Сводный отчёт группы (.html)] | class="btn btn-blue btn-xs" id="tr-grp-print"
+  L94: [Найти] | class="btn btn-dark btn-xs" id="tr-kb-find"
+  L94: [Справочники rules_base (JSON)] | class="btn btn-blue btn-xs" id="tr-rb-btn"
+  L145: [План ${it.file} ('+(p.created_at||'')+') '+(p.per_boat||[]).] | class="btn btn-dark btn-xs" style="margin:2px 4px 2px 0;" onclick="const p=window._savedPlansMap['${it.file}'];if(p){win
+APIS:
+  /api/v5/trener_docs/athlete
+  /api/v5/trener_docs/athlete_evolution
+  /api/v5/trener_docs/athlete_level
+  /api/v5/trener_docs/compare
+  /api/v5/trener_docs/debrief_journal
+  /api/v5/trener_docs/kb_search
+  /api/v5/trener_docs/plan
+  /api/v5/trener_docs/plans
+  /api/v5/trener_docs/roster
+  /api/v5/trener_docs/rules_base
+
+=== v5_trener_docs.py (lines=314, funcs=16, btns=0, apis=11) ===
+FUNCS: _sail_sort_key, _coach_dir, ensure_ebobo_roster, get_trener_roster, upsert_trener_athlete, compare_trener_tracks, save_trener_plan, search_trener_kb, list_trener_rules_base, list_trener_plans, mobile_coach_summary, get_debrief_journal, record_debrief_snapshot, get_athlete_evolution, _in_range, update_athlete_level
+BUTTONS:
+  (none)
+APIS:
+  /api/v5/trener_docs/athlete
+  /api/v5/trener_docs/athlete_evolution
+  /api/v5/trener_docs/athlete_level
+  /api/v5/trener_docs/compare
+  /api/v5/trener_docs/debrief_journal
+  /api/v5/trener_docs/kb_search
+  /api/v5/trener_docs/mobile_summary
+  /api/v5/trener_docs/plan
+  /api/v5/trener_docs/plans
+  /api/v5/trener_docs/roster
+  /api/v5/trener_docs/rules_base
+
+=== v5_missing_routes.py (lines=302, funcs=26, btns=0, apis=19) ===
+FUNCS: _read_json, _write_json, _resolve_rid, get_entries_v5, get_arbitration, render_form, rules_base_all, coach_group_debrief, sim_profiles, sim_select_and_run, opti101_log, add_entry_v5, post_arbitration_v5, _list_coaches, get_sim_config, save_sim_config, tunnel_status, tunnel_start, tunnel_stop, secretary_races_v5, secretary_team_standings_v5, secretary_team_standings_cls_v5, _vault_root, coach_filtered_entries_v5, build_telegram_digest_v5, sync_offline_water_queue_v5
+BUTTONS:
+  (none)
+APIS:
+  /api/v5/coach/entries/{regatta_id}
+  /api/v5/coach/group_debrief
+  /api/v5/docs/render_form/{regatta_id}
+  /api/v5/entries/{regatta_id}
+  /api/v5/offline/sync_queue/{regatta_id}
+  /api/v5/opti101/log
+  /api/v5/pk/arbitration/{regatta_id}
+  /api/v5/pk/arbitration/{regatta_id}/{case_id}
+  /api/v5/rules_base/all
+  /api/v5/secretary/races/{regatta_id}
+  /api/v5/secretary/team_standings/{regatta_id}
+  /api/v5/secretary/team_standings/{regatta_id}/{class_id}
+  /api/v5/sim/config
+  /api/v5/sim/profiles
+  /api/v5/sim/select_and_run
+  /api/v5/tunnel/start
+  /api/v5/tunnel/status
+  /api/v5/tunnel/stop
+  /api/v5/vault/telegram_digest/{regatta_id}
+
+=== v5_workspace.js (lines=2243, funcs=3, btns=5, apis=2) ===
+FUNCS: renderV5CoachZone, runEmbeddedCoachDebrief, logCoachSess
+BUTTONS:
+  L504: [Перейти в «Тренерскую»] | class='btn btn-primary' onclick=\"openV5OfficeModal('coach')\"
+  L504: [{if(r&&r.ok){v5AuthSession.verified=true;v5AuthSession.role=] | class='btn btn-secondary' onclick='(function(){const pin=prompt('?????? PIN-??? ????? ????????? ???????:');if(!pin)retur
+  L972: [Общий отзыв (1-й зам.)] | class='btn btn-danger btn-sm' onclick=\"(window.logAndSendSignal?logAndSendSignal('1-? ??????????','2 ????? ? ???? ?????
+  L1039: [+ Трен.] | class='btn btn-primary btn-xs' onclick='logCoachSess(" + s.id + ")'
+  L1045: [Выйти из PIN] | class='btn btn-danger btn-xs' onclick='v5AuthSession.verified=false;v5AuthSession.role='';renderV5CoachZone()'
+APIS:
+  /api/v5/coach/students
+  /api/v5/coach/training
+
+=== COACH KB JSON ===
+  coach_dinghy_drills_v5.json
+  coach_discovered_kb.json
+  coach_kb_tactics_rig_bio.json
+  sailing_math_and_polars_v5.json
+
+=== trener_Docs (25 files) ===
+  desktop.ini
+  Ebobo\debrief_journal.json
+  Ebobo\desktop.ini
+  Ebobo\learning_state.json
+  Ebobo\plans\desktop.ini
+  Ebobo\plans\plan_1797988179.json
+  Ebobo\plans\plan_1797988181.json
+  Ebobo\plans\plan_1797988182.json
+  Ebobo\plans\plan_1797988183.json
+  Ebobo\plans\plan_1797988222.json
+  Ebobo\plans\plan_1797988223.json
+  Ebobo\plans\plan_1797988224.json
+  Ebobo\plans\plan_1797988290.json
+  Ebobo\plans\plan_1797988336.json
+  Ebobo\plans\plan_1797989078.json
+  Ebobo\plans\plan_1797991519.json
+  Ebobo\plans\plan_1797991659.json
+  Ebobo\plans\plan_1797993891.json
+  Ebobo\plans\plan_1797993911.json
+  Ebobo\plans\plan_1797996622.json
+  Ebobo\plans\plan_1797999824.json
+  Ebobo\plans\plan_1797999833.json
+  Ebobo\plans\plan_1798010799.json
+  Ebobo\roster.json
+  Ebobo\tracks\desktop.ini
+
+=== COACH DB TABLES ===
+  coach_race_docs: rows=4 | cols=['id', 'regatta_id', 'race_num', 'coach_id', 'doc_title', 'standings_json', 'created_at']
+  coach_students: rows=1 | cols=['id', 'coach_pin', 'full_name', 'birth_date', 'sail_number', 'boat_class', 'rank_title', 'vfps_id', 'total_hours', 'total_km', 'sync_uuid', 'updated_at_ms']
+  coach_telemetry_logs: rows=504 | cols=['id', 'race_num', 'sail_number', 'coach_id', 'athlete_name', 'avg_sog', 'max_sog', 'avg_vmg', 'avg_heel', 'heel_std', 'avg_rudder', 'tacks_count', 'avg_tack_loss_m', 'avg_hr', 'max_hr', 'avg_power_w', 'stamina_end_pct', 'pumping_count', 'sail_camber_pct', 'sail_twist_deg', 'compact_track_json', 'ts']

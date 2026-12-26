@@ -2,8 +2,8 @@ import json, os, re, time, urllib.request
 PC = "http://127.0.0.1:8000"
 NF = r"C:\PaRUS_Clean\mobile_flutter\lib\services\node_failover.dart"
 def phone_url():
-    m = re.search(r'primaryHost = "([^"]+)"', open(NF, encoding="utf-8").read())
-    return f"https://{m.group(1)}" if m else "http://127.0.0.1:8001"
+    return "http://100.77.86.38:8000"
+
 def get_state(base):
     with urllib.request.urlopen(f"{base}/api/race/state", timeout=4) as r:
         return json.loads(r.read().decode("utf-8"))

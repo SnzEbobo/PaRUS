@@ -1,0 +1,1 @@
+/* legacy patch replaced by app.js */

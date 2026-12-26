@@ -1,0 +1,60 @@
+{
+  "created_at": "23.12.2026 09:23",
+  "coach": "Ebobo",
+  "mode": "auto",
+  "sails": [
+    "RUS 101",
+    "RUS 102"
+  ],
+  "rig": {
+    "weight_band": "20–28 кг",
+    "wind": "> 13 уз",
+    "rake_mm": 2785,
+    "outhaul_cm": 0.0,
+    "sprit": "Макс. плоский грот",
+    "vang": "Жёстко (сброс топа)",
+    "daggerboard": "Поднят на 22 см",
+    "tws_live": 26.0,
+    "north_sails_2026": {
+      "version": "260412_1.0",
+      "mast_rake_cm": {
+        "light_flat": 277,
+        "light_long_wave": 278,
+        "light_chop": "279-280",
+        "medium_flat": 279,
+        "medium_long_wave": 280,
+        "medium_chop": "281-282",
+        "strong_flat": 281,
+        "strong_long_wave": 282,
+        "strong_chop": 283,
+        "overpowered_max": 281
+      },
+      "outhaul": {
+        "light": "C5: medium loose; C8: slightly loose",
+        "medium": "C5: more loose; C8: medium loose",
+        "strong_control": "C5: slightly loose; C8: slightly-medium loose",
+        "strong_overpowered": "C5/C8: fully tight"
+      },
+      "sprit_vang_sequence": [
+        "1. Минимальная оттяжка гика",
+        "2. Шпринт на ~80%",
+        "3. Настроить оттяжку",
+        "4. Добрать финальные 20% шпринта"
+      ],
+      "sprit_vang_overpowered": [
+        "1. Оттяжка гика 100%",
+        "2. Добирать шпринт до нужного сброса тяги"
+      ],
+      "sail_ties_mm_top_down": {
+        "light": "3-2-2-2-1-1-2-3",
+        "medium": "0-2-2-2-3-3-2-1",
+        "strong": "0-2-2-2-4-4-2-0",
+        "boom_mm": "3-5"
+      }
+    }
+  },
+  "per_boat": [
+    "RUS 101 (21.4 кг, ГНП-1): VMG 1.66 уз · крен 13.4° (±2.68°) → Откренивание + сброс шкотом на порывах +15%",
+    "RUS 102 (23.3 кг, ГНП-1): VMG 1.86 уз · крен 13.1° (±3.37°) → Откренивание + сброс шкотом на порывах +15%"
+  ]
+}

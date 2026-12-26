@@ -1,3 +1,12 @@
+function _renderSkillCell(sk) {
+  const s = sk || { races: 0, tactics: 0.25, speed: 0.25, start: 0.25, boat_handling: 0.25 };
+  const row = (lbl, val, col) => {
+    const pct = Math.max(0, Math.min(100, Math.round(Number(val || 0) * 100)));
+    return `<div style="display:grid;grid-template-columns:56px 1fr 30px;gap:4px;align-items:center;font-size:10.5px;line-height:1.25;"><span style="color:#94a3b8;">${lbl}</span><div style="height:4px;background:#0f172a;border:1px solid #334155;"><div style="width:${pct}%;height:100%;background:${col};"></div></div><span style="text-align:right;font-variant-numeric:tabular-nums;color:#e2e8f0;">${pct}%</span></div>`;
+  };
+  const avg = Math.round(((Number(s.tactics||0)+Number(s.speed||0)+Number(s.start||0)+Number(s.boat_handling||0))/4)*100);
+  return `<div style="min-width:155px;" title="— —: ${avg}% ? —: ${s.races || 0}">${row('—', s.tactics, '#38bdf8')}${row('—', s.speed, '#4ade80')}${row('—', s.start, '#fbbf24')}${row('—.', s.boat_handling, '#a78bfa')}<div style="font-size:10px;color:#64748b;margin-top:2px;">—: ${avg}% ? —: ${s.races || 0}</div></div>`;
+}
 window._lastEvoData = null;
 window._printAthleteEvolution = function () {
     const r = window._lastEvoData;
@@ -66,26 +75,26 @@ function buildCompareSvg(list) {
 }
 
 (function () {
-    function injectCabinetBtn() {
+    function injectCabinetBtn() { return;
         const tabs = document.getElementById("v5-modal-tabs");
         if (!tabs || !tabs.textContent.includes("ТРЕНЕРСКАЯ") || document.getElementById("ct-cab")) return;
         const b = document.createElement("button");
         b.id = "ct-cab"; b.className = "btn btn-green btn-sm"; b.textContent = "🗂 Кабинет Тренера";
-        b.onclick = () => window.openTrenerCabinet("Ebobo");
+        b.onclick = () => window.openTrenerCabinet(window._activeCoachNick || "Ebobo");
         tabs.appendChild(b);
     }
     window.openTrenerCabinet = async function (coachNick) {
         const body = document.getElementById("v5-modal-body");
         if (!body) return;
         const data = await (await fetch("/api/v5/trener_docs/roster?coach=" + encodeURIComponent(coachNick || "Ebobo"))).json();
-        const rows = (data.athletes || []).map(a => `<tr><td><input type="checkbox" class="tr-cmp-chk" value="${a.sail_number}" ${["RUS 101","RUS 102"].includes(a.sail_number) ? "checked" : ""}></td><td><b>${a.sail_number}</b></td><td title="${(data.stats_map && data.stats_map[a.sail_number]) || 'Нет завершённых гонок'}" style="cursor:help;text-decoration:underline dotted #38bdf8;">${a.full_name}</td><td>${a.boat_class || 'Оптимист'}</td><td>${a.group}</td><td>${a.age} лет</td><td><b>${a.weight_kg} кг</b></td><td>${a.team} (${a.city}, ${a.region})</td></tr>`).join("");
+        const rows = (data.athletes || []).map(a => `<tr><td><input type="checkbox" class="tr-cmp-chk" value="${a.sail_number}" ${["RUS 101","RUS 102"].includes(a.sail_number) ? "checked" : ""}></td><td><b>${a.sail_number}</b></td><td title="${(data.stats_map && data.stats_map[a.sail_number]) || 'Нет завершённых гонок'}" style="cursor:help;text-decoration:underline dotted #38bdf8;">${a.full_name}</td><td>${a.boat_class || 'Оптимист'}</td><td>${a.group}</td><td>${a.age} лет</td><td><b>${a.weight_kg} кг</b></td><td>${_renderSkillCell(data.skills_map && data.skills_map[a.sail_number])}</td><td style='font-size:11px;color:#cbd5e1;'>${a.hull_no || '?'} ? ${a.sail_set || '—'} ? ${a.mast_rake_cm || 279} ?? ? —: ${a.sprit_tension || '—'}${a.rig_notes ? ' ? <span style="color:#fbbf24;">' + a.rig_notes + '</span>' : ''}</td><td>${a.team} (${a.city}, ${a.region})</td></tr>`).join("");
         body.innerHTML = `<div class="panel-section"><h3>🗂 Кабинет Тренера: ${data.coach?.nick || "Ebobo"} · ${data.coach?.team || "Неутомимые"} (г. ${data.coach?.city || "Далекий"}, ${data.coach?.region || "УРФО"})</h3><div style="font-size:11px;color:#94a3b8;margin-bottom:8px;">Папка хранения: <code>${data.dir}</code></div><div style="margin-bottom:8px;display:flex;gap:8px;"><button class="btn btn-primary btn-sm" id="tr-cmp-run">📊 Сравнить выбранных (1 / 2+ яхт)</button> <select id="tr-plan-mode" class="dark-input" style="font-size:12px;"><option value="auto">Авто-подбор по метрикам</option><option value="gusts">Порывы ±15% и откренивание</option><option value="tacks">Оверштаг и Tack Loss</option><option value="vmg">VMG и заходы ветра</option></select> <button class="btn btn-green btn-sm" id="tr-plan-run">📝 Сформировать план тренировки</button> <button class="btn btn-dark btn-sm" id="tr-plan-export">🖨 Экспорт плана (.html / печать)</button></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0;padding:8px;background:#020617;border:1px solid #1e293b;border-radius:8px;">
                 <input id="tr-edit-sail" class="dark-input" value="RUS 101" style="width:92px;font-size:11px;" placeholder="Парус">
                 <input id="tr-edit-name" class="dark-input" value="Гонщик-101" style="width:125px;font-size:11px;" placeholder="Спортсмен">
                 <input id="tr-edit-group" class="dark-input" value="ГНП-1" style="width:82px;font-size:11px;" placeholder="Группа">
                 <input id="tr-edit-age" type="number" class="dark-input" value="9" style="width:62px;font-size:11px;" placeholder="Возраст">
                 <input id="tr-edit-wt" type="number" step="0.1" class="dark-input" value="20.0" style="width:70px;font-size:11px;" placeholder="Вес кг">
-                <button class="btn btn-green btn-xs" id="tr-edit-save">💾 Сохранить карточку</button><button class="btn btn-blue btn-xs" id="tr-lvl-up">⬆ Ур.+1</button><button class="btn btn-dark btn-xs" id="tr-lvl-reset">↺ Сброс Ур.1</button>
+                <input id="tr-edit-hull" class="dark-input" value="HULL-101" style="width:88px;font-size:11px;" placeholder="— ?"> <select id="tr-edit-sailset" class="dark-input" style="width:118px;font-size:11px;"><option value="—">—: —</option><option value="—">—: —</option></select> <input id="tr-edit-rake" type="number" step="0.5" class="dark-input" value="279" style="width:68px;font-size:11px;" placeholder="— ??"> <input id="tr-edit-sprit" class="dark-input" value="—" style="width:92px;font-size:11px;" placeholder="—"> <input id="tr-edit-rignote" class="dark-input" value="" style="width:170px;font-size:11px;" placeholder="(—, —, —)"> <button class="btn btn-green btn-xs" id="tr-edit-save">💾 Сохранить карточку</button><button class="btn btn-blue btn-xs" id="tr-lvl-up">⬆ Ур.+1</button><button class="btn btn-dark btn-xs" id="tr-lvl-reset">↺ Сброс Ур.1</button>
             </div><table class="sr-table"><thead><tr><th>Выбор</th><th>Парус</th><th>Спортсмен</th><th>Класс</th><th>Группа</th><th>Возраст</th><th>Вес</th><th>Команда</th></tr></thead><tbody>${rows}</tbody></table><div id="tr-cmp-out" style="margin-top:10px;"></div><div id="tr-plans-hist" style="margin-top:8px;font-size:11px;"></div><div id="tr-jrn-box" style="margin-top:12px;padding-top:10px;border-top:1px solid #1e293b;"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;"><b style="color:#4ade80;font-size:12px;">📈 Журнал эффективности разборов и «Умное толкование» (Ebobo)</b><input id="tr-jrn-note" class="dark-input" placeholder="Пометка тренера к серии гонок..." style="font-size:11px;min-width:210px;"><select id="tr-jrn-cls" class="dark-input" style="font-size:11px;"><option value="ALL">Все классы</option><option value="Оптимист">Оптимист</option><option value="Луч">Луч</option></select><button class="btn btn-green btn-xs" id="tr-jrn-save">📌 Зафиксировать срез</button><button class="btn btn-blue btn-xs" id="tr-grp-print">🖨 Сводный отчёт группы (.html)</button></div><div id="tr-jrn-list" style="max-height:200px;overflow-y:auto;font-size:11px;"></div><div id="tr-evo-panel"></div></div><div id="tr-kb-box" style="margin-top:12px;padding-top:10px;border-top:1px solid #1e293b;">
                 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;">
                     <b style="color:#38bdf8;font-size:12px;">📚 База знаний (Documents · Спецификации · SailingRaces)</b>
@@ -158,7 +167,7 @@ function buildCompareSvg(list) {
         document.getElementById("tr-lvl-up").onclick = () => chgLvl("up");
         document.getElementById("tr-lvl-reset").onclick = () => chgLvl("reset");
         document.getElementById("tr-edit-save").onclick = async () => {
-            const body = { coach: coachNick || "Ebobo", sail_number: document.getElementById("tr-edit-sail").value, full_name: document.getElementById("tr-edit-name").value, group: document.getElementById("tr-edit-group").value, age: Number(document.getElementById("tr-edit-age").value || 10), weight_kg: Number(document.getElementById("tr-edit-wt").value || 30) };
+            const body = { coach: coachNick || "Ebobo", sail_number: document.getElementById("tr-edit-sail").value, full_name: document.getElementById("tr-edit-name").value, boat_class: (document.getElementById("tr-edit-cls") && document.getElementById("tr-edit-cls").value) || "—", group: document.getElementById("tr-edit-group").value, age: Number(document.getElementById("tr-edit-age").value || 10), weight_kg: Number(document.getElementById("tr-edit-wt").value || 30), hull_no: (document.getElementById("tr-edit-hull") || {}).value || "", sail_set: (document.getElementById("tr-edit-sailset") || {}).value || "—", mast_rake_cm: Number((document.getElementById("tr-edit-rake") || {}).value || 279), sprit_tension: (document.getElementById("tr-edit-sprit") || {}).value || "—", rig_notes: (document.getElementById("tr-edit-rignote") || {}).value || "" };
             await fetch("/api/v5/trener_docs/athlete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
             window.openTrenerCabinet(coachNick || "Ebobo");
         };
@@ -172,4 +181,74 @@ function buildCompareSvg(list) {
         injectCabinetBtn();
 
     }, 500);
+})();
+
+
+window.renderH5000CoachWorkbench = async function (hostEl) {
+  if (!hostEl) return;
+  var box = document.getElementById("tc-h5000-workbench");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "tc-h5000-workbench";
+    box.style.cssText = "margin:8px 0;padding:10px;background:#070c16;border:1px solid #38bdf8;border-radius:6px;font-size:12px;color:#e5edf5;";
+    hostEl.prepend(box);
+  }
+  box.textContent = "Загрузка H5000-аналитики (20 каналов + перекос линии + дрейф)...";
+  try {
+    var r = await fetch("/api/v5/coach/group_debrief");
+    var data = await r.json();
+    var rows = Array.isArray(data) ? data : (data.logs || data.rows || data.items || []);
+    var bySail = {};
+    rows.forEach(function (row) {
+      if (row && row.sail_number && !bySail[row.sail_number]) bySail[row.sail_number] = row;
+    });
+    var sails = Object.keys(bySail).sort();
+    var trs = sails.map(function (s) {
+      var d = bySail[s];
+      var heel = Number(d.avg_heel || 0);
+      var hStd = Number(d.heel_std || 0);
+      var lw = Number(d.leeway_deg != null ? d.leeway_deg : (d.leeway || 0));
+      var loss = Number(d.avg_tack_loss_m || 0);
+      var bias = Number(d.bias_deg || 0);
+      var sf = Number(d.start_frac != null ? d.start_frac : 0.5);
+      var hCol = (heel >= 8 && heel <= 12 && hStd <= 2.5) ? "#4ade80" : (heel > 12.5 ? "#f87171" : "#fbbf24");
+      return "<tr>" +
+        "<td style='padding:4px 6px;border-bottom:1px solid #1e293b;'><b>" + s + "</b></td>" +
+        "<td style='padding:4px 6px;border-bottom:1px solid #1e293b;'>" + Number(d.avg_sog || 0).toFixed(2) + " / <b>" + Number(d.avg_vmg || 0).toFixed(2) + "</b></td>" +
+        "<td style='padding:4px 6px;border-bottom:1px solid #1e293b;color:" + hCol + ";'>" + heel.toFixed(1) + "° (±" + hStd.toFixed(2) + ")</td>" +
+        "<td style='padding:4px 6px;border-bottom:1px solid #1e293b;'>" + Number(d.tws || 0).toFixed(1) + " уз / " + Number(d.twa || 0).toFixed(0) + "°</td>" +
+        "<td style='padding:4px 6px;border-bottom:1px solid #1e293b;'>" + lw.toFixed(1) + "°</td>" +
+        "<td style='padding:4px 6px;border-bottom:1px solid #1e293b;'>-" + loss.toFixed(2) + " м</td>" +
+        "<td style='padding:4px 6px;border-bottom:1px solid #1e293b;'>" + bias.toFixed(1) + "° / " + sf.toFixed(2) + "</td>" +
+        "</tr>";
+    }).join("");
+    box.innerHTML =
+      "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap;'>" +
+      "<b>Кабинет Тренера H5000 (Ebobo · " + sails.length + " лодок)</b>" +
+      "<div style='display:flex;gap:6px;'>" +
+      "<button type='button' class='btn btn-xs btn-success' onclick='window.openCoachDebriefCabinet && window.openCoachDebriefCabinet()'>Графики и Лист А4</button>" +
+      "<button type='button' class='btn btn-xs btn-secondary' onclick='window.renderH5000CoachWorkbench(this.closest(\"#tc-h5000-workbench\").parentElement)'>Обновить</button>" +
+      "</div></div>" +
+      "<div style='overflow-x:auto;'><table style='width:100%;border-collapse:collapse;font-size:11.5px;'>" +
+      "<tr style='color:#94a3b8;text-align:left;'><th>Парус</th><th>SOG / VMG</th><th>Крен (±σ)</th><th>TWS / TWA</th><th>Дрейф</th><th>Поворот</th><th>Bias / Старт</th></tr>" +
+      (trs || "<tr><td colspan='7'>Нет строк в group_debrief</td></tr>") +
+      "</table></div>";
+  } catch (e) {
+    box.textContent = "Ошибка H5000-сводки: " + e.message;
+  }
+};
+(function () {
+  var origOpen = window.openTrenerCabinet;
+  if (typeof origOpen === "function" && !origOpen._h5000Wrapped) {
+    var wrapped = function () {
+      var res = origOpen.apply(this, arguments);
+      setTimeout(function () {
+        var host = document.getElementById("v5-modal-body") || document.querySelector("[id*='trener']");
+        if (host) window.renderH5000CoachWorkbench(host);
+      }, 350);
+      return res;
+    };
+    wrapped._h5000Wrapped = true;
+    window.openTrenerCabinet = wrapped;
+  }
 })();

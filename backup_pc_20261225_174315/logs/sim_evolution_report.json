@@ -1,0 +1,784 @@
+[
+  {
+    "file": "_audit_dump\\pc\\apply_parus_v3_upgrade.py",
+    "lines": 1920,
+    "defs": 0,
+    "math": [],
+    "instruments": [
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "_audit_dump\\pc\\server_backend\\_archive_trash\\e2e_regatta_test.py",
+    "lines": 97,
+    "defs": 1,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": true,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "_audit_dump\\pc\\server_backend\\_archive_trash\\full_qa_suite.py",
+    "lines": 176,
+    "defs": 5,
+    "math": [
+      "bilinear_polar_speed",
+      "compute_laylines_and_intersection",
+      "_intersect"
+    ],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "_audit_dump\\pc\\server_backend\\_archive_trash\\internal_core_sim.py",
+    "lines": 118,
+    "defs": 6,
+    "math": [
+      "bilinear_polar_speed",
+      "compute_laylines_and_intersection",
+      "_intersect"
+    ],
+    "instruments": [
+      "tws",
+      "twd"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "_audit_dump\\pc\\server_backend\\_archive_trash\\live_regatta_efir.py",
+    "lines": 277,
+    "defs": 7,
+    "math": [],
+    "instruments": [
+      "heel",
+      "battery"
+    ],
+    "hardcoded_localhost": true,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "_audit_dump\\pc\\server_backend\\_archive_trash\\patch_nopin_and_sim.py",
+    "lines": 41,
+    "defs": 0,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "_audit_dump\\pc\\server_backend\\_archive_trash\\patch_server_math.py",
+    "lines": 36,
+    "defs": 0,
+    "math": [
+      "bilinear_polar_speed",
+      "compute_laylines_and_intersection",
+      "_intersect"
+    ],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "_audit_dump\\pc\\server_backend\\_archive_trash\\sim_5classes_and_team.py",
+    "lines": 126,
+    "defs": 1,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": true,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "_audit_dump\\pc\\server_backend\\_archive_trash\\sim_6classes_15races.py",
+    "lines": 316,
+    "defs": 11,
+    "math": [
+      "lines_intersect",
+      "_intersect"
+    ],
+    "instruments": [
+      "heel",
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "_audit_dump\\pc\\server_backend\\_archive_trash\\sim_boat.py",
+    "lines": 296,
+    "defs": 11,
+    "math": [
+      "lines_intersect",
+      "_intersect"
+    ],
+    "instruments": [
+      "heel",
+      "rudder",
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "_audit_dump\\pc\\server_backend\\_archive_trash\\sim_optimist.py",
+    "lines": 19,
+    "defs": 2,
+    "math": [],
+    "instruments": [
+      "heel",
+      "rudder",
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "_audit_dump\\pc\\server_backend\\apk_selftest.py",
+    "lines": 83,
+    "defs": 2,
+    "math": [],
+    "instruments": [
+      "tws",
+      "twa",
+      "twd",
+      "vmg",
+      "heel",
+      "rudder",
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "_audit_dump\\pc\\server_backend\\server.py",
+    "lines": 968,
+    "defs": 80,
+    "math": [
+      "bilinear_polar_speed",
+      "compute_laylines_and_intersection",
+      "_intersect"
+    ],
+    "instruments": [
+      "aws",
+      "awa",
+      "heel",
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "_audit_dump\\pc\\server_backend\\sim_fleet.py",
+    "lines": 24,
+    "defs": 1,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "_audit_dump\\pc\\server_backend\\SIMULATION\\fleet_ai.py",
+    "lines": 36,
+    "defs": 4,
+    "math": [],
+    "instruments": [
+      "aws",
+      "awa",
+      "tws",
+      "twa",
+      "twd",
+      "vmg",
+      "heel",
+      "rudder",
+      "leeway_deg",
+      "polar_pct",
+      "hr_bpm"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "_audit_dump\\pc\\server_backend\\SIMULATION\\ORIGINAL.py",
+    "lines": 64,
+    "defs": 3,
+    "math": [],
+    "instruments": [
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "_audit_dump\\pc\\server_backend\\SIMULATION\\Simulation_1.py",
+    "lines": 256,
+    "defs": 12,
+    "math": [
+      "bilinear_polar_speed",
+      "compute_laylines_and_intersection",
+      "evaluate_wind_shadow",
+      "calc_dynamic_heel",
+      "_compute_line_bias",
+      "_intersect"
+    ],
+    "instruments": [
+      "aws",
+      "awa",
+      "tws",
+      "twa",
+      "twd",
+      "vmg",
+      "heel",
+      "rudder",
+      "leeway_deg",
+      "polar_pct",
+      "hr_bpm",
+      "battery"
+    ],
+    "hardcoded_localhost": true,
+    "empty_fleet_bug": true
+  },
+  {
+    "file": "_audit_dump\\pc\\server_backend\\v5_auto_regatta.py",
+    "lines": 16,
+    "defs": 2,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "_audit_dump\\pc\\server_backend\\v5_regatta_db_bridge.py",
+    "lines": 3,
+    "defs": 1,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "_audit_dump\\pc\\server_backend\\v5_sim_course.py",
+    "lines": 41,
+    "defs": 2,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "_audit_dump\\pc\\sim_6classes_15races.py",
+    "lines": 246,
+    "defs": 0,
+    "math": [],
+    "instruments": [
+      "heel",
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "_audit_dump\\pc\\sim_boat.py",
+    "lines": 296,
+    "defs": 11,
+    "math": [
+      "lines_intersect",
+      "_intersect"
+    ],
+    "instruments": [
+      "heel",
+      "rudder",
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "apply_parus_v3_upgrade.py",
+    "lines": 1920,
+    "defs": 0,
+    "math": [],
+    "instruments": [
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "archive_legacy\\20261224_033803\\v5_regatta_db_bridge.py",
+    "lines": 3,
+    "defs": 1,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "audit_bundle\\infinix\\data\\data\\com.termux\\files\\home\\.parus_fast\\server_backend\\apk_selftest.py",
+    "lines": 83,
+    "defs": 2,
+    "math": [],
+    "instruments": [
+      "tws",
+      "twa",
+      "twd",
+      "vmg",
+      "heel",
+      "rudder",
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "audit_bundle\\infinix\\data\\data\\com.termux\\files\\home\\.parus_fast\\server_backend\\server.py",
+    "lines": 968,
+    "defs": 80,
+    "math": [
+      "bilinear_polar_speed",
+      "compute_laylines_and_intersection",
+      "_intersect"
+    ],
+    "instruments": [
+      "aws",
+      "awa",
+      "heel",
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "audit_bundle\\infinix\\data\\data\\com.termux\\files\\home\\.parus_fast\\server_backend\\sim_fleet.py",
+    "lines": 24,
+    "defs": 1,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "audit_bundle\\infinix\\data\\data\\com.termux\\files\\home\\.parus_fast\\server_backend\\v5_auto_regatta.py",
+    "lines": 16,
+    "defs": 2,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "audit_bundle\\infinix\\data\\data\\com.termux\\files\\home\\.parus_fast\\server_backend\\v5_regatta_db_bridge.py",
+    "lines": 3,
+    "defs": 1,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "audit_bundle\\infinix\\data\\data\\com.termux\\files\\home\\.parus_fast\\server_backend\\v5_sim_course.py",
+    "lines": 41,
+    "defs": 2,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "audit_bundle\\pc\\apk_selftest.py",
+    "lines": 83,
+    "defs": 2,
+    "math": [],
+    "instruments": [
+      "tws",
+      "twa",
+      "twd",
+      "vmg",
+      "heel",
+      "rudder",
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "audit_bundle\\pc\\apply_parus_v3_upgrade.py",
+    "lines": 1920,
+    "defs": 0,
+    "math": [],
+    "instruments": [
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "audit_bundle\\pc\\server.py",
+    "lines": 968,
+    "defs": 80,
+    "math": [
+      "bilinear_polar_speed",
+      "compute_laylines_and_intersection",
+      "_intersect"
+    ],
+    "instruments": [
+      "aws",
+      "awa",
+      "heel",
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "audit_bundle\\pc\\sim_6classes_15races.py",
+    "lines": 246,
+    "defs": 0,
+    "math": [],
+    "instruments": [
+      "heel",
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "audit_bundle\\pc\\sim_boat.py",
+    "lines": 296,
+    "defs": 11,
+    "math": [
+      "lines_intersect",
+      "_intersect"
+    ],
+    "instruments": [
+      "heel",
+      "rudder",
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "audit_bundle\\pc\\sim_fleet.py",
+    "lines": 24,
+    "defs": 1,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "audit_bundle\\pc\\v5_auto_regatta.py",
+    "lines": 16,
+    "defs": 2,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "audit_bundle\\pc\\v5_regatta_db_bridge.py",
+    "lines": 3,
+    "defs": 1,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "audit_bundle\\pc\\v5_sim_course.py",
+    "lines": 41,
+    "defs": 2,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "server_backend\\_archive_trash\\e2e_regatta_test.py",
+    "lines": 97,
+    "defs": 1,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": true,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "server_backend\\_archive_trash\\full_qa_suite.py",
+    "lines": 176,
+    "defs": 5,
+    "math": [
+      "bilinear_polar_speed",
+      "compute_laylines_and_intersection",
+      "_intersect"
+    ],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "server_backend\\_archive_trash\\internal_core_sim.py",
+    "lines": 118,
+    "defs": 6,
+    "math": [
+      "bilinear_polar_speed",
+      "compute_laylines_and_intersection",
+      "_intersect"
+    ],
+    "instruments": [
+      "tws",
+      "twd"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "server_backend\\_archive_trash\\live_regatta_efir.py",
+    "lines": 277,
+    "defs": 7,
+    "math": [],
+    "instruments": [
+      "heel",
+      "battery"
+    ],
+    "hardcoded_localhost": true,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "server_backend\\_archive_trash\\patch_nopin_and_sim.py",
+    "lines": 41,
+    "defs": 0,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "server_backend\\_archive_trash\\patch_server_math.py",
+    "lines": 36,
+    "defs": 0,
+    "math": [
+      "bilinear_polar_speed",
+      "compute_laylines_and_intersection",
+      "_intersect"
+    ],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "server_backend\\_archive_trash\\sim_5classes_and_team.py",
+    "lines": 126,
+    "defs": 1,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": true,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "server_backend\\_archive_trash\\sim_6classes_15races.py",
+    "lines": 316,
+    "defs": 11,
+    "math": [
+      "lines_intersect",
+      "_intersect"
+    ],
+    "instruments": [
+      "heel",
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "server_backend\\_archive_trash\\sim_boat.py",
+    "lines": 296,
+    "defs": 11,
+    "math": [
+      "lines_intersect",
+      "_intersect"
+    ],
+    "instruments": [
+      "heel",
+      "rudder",
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "server_backend\\_archive_trash\\sim_optimist.py",
+    "lines": 19,
+    "defs": 2,
+    "math": [],
+    "instruments": [
+      "heel",
+      "rudder",
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "server_backend\\apk_selftest.py",
+    "lines": 83,
+    "defs": 2,
+    "math": [],
+    "instruments": [
+      "tws",
+      "twa",
+      "twd",
+      "vmg",
+      "heel",
+      "rudder",
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "server_backend\\audit_all_buttons.py",
+    "lines": 166,
+    "defs": 7,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "server_backend\\server.py",
+    "lines": 1007,
+    "defs": 82,
+    "math": [
+      "bilinear_polar_speed",
+      "compute_laylines_and_intersection",
+      "_intersect"
+    ],
+    "instruments": [
+      "aws",
+      "awa",
+      "heel",
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "server_backend\\sim_fleet.py",
+    "lines": 26,
+    "defs": 1,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "server_backend\\SIMULATION\\fleet_ai.py",
+    "lines": 36,
+    "defs": 4,
+    "math": [],
+    "instruments": [
+      "aws",
+      "awa",
+      "tws",
+      "twa",
+      "twd",
+      "vmg",
+      "heel",
+      "rudder",
+      "leeway_deg",
+      "polar_pct",
+      "hr_bpm"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "server_backend\\SIMULATION\\ORIGINAL.py",
+    "lines": 72,
+    "defs": 3,
+    "math": [],
+    "instruments": [
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "server_backend\\SIMULATION\\Simulation_1.py",
+    "lines": 307,
+    "defs": 14,
+    "math": [
+      "bilinear_polar_speed",
+      "compute_laylines_and_intersection",
+      "evaluate_wind_shadow",
+      "calc_dynamic_heel",
+      "_compute_line_bias",
+      "_intersect"
+    ],
+    "instruments": [
+      "aws",
+      "awa",
+      "tws",
+      "twa",
+      "twd",
+      "vmg",
+      "heel",
+      "rudder",
+      "leeway_deg",
+      "polar_pct",
+      "hr_bpm",
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "server_backend\\v5_auto_regatta.py",
+    "lines": 16,
+    "defs": 2,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "server_backend\\v5_sim_course.py",
+    "lines": 41,
+    "defs": 2,
+    "math": [],
+    "instruments": [],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "sim_6classes_15races.py",
+    "lines": 246,
+    "defs": 0,
+    "math": [],
+    "instruments": [
+      "heel",
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  },
+  {
+    "file": "sim_boat.py",
+    "lines": 296,
+    "defs": 11,
+    "math": [
+      "lines_intersect",
+      "_intersect"
+    ],
+    "instruments": [
+      "heel",
+      "rudder",
+      "battery"
+    ],
+    "hardcoded_localhost": false,
+    "empty_fleet_bug": false
+  }
+]

@@ -37,7 +37,7 @@ function mountCoachTabUI() {
     btn.className = "tab-btn";
     btn.dataset.tab = "coach";
     btn.textContent = "📊 Тренер";
-    btn.onclick = function () { switchTab("coach"); refreshCoachSources(); };
+    btn.onclick = function () { if (window.openUnifiedCoachModal) { window.openUnifiedCoachModal(); } else { switchTab("coach"); refreshCoachSources(); } };
     replayBtn.parentElement.insertBefore(btn, replayBtn.nextSibling);
 
     const pane = document.createElement("div");

@@ -4,8 +4,8 @@ from fastapi import APIRouter, UploadFile, File, Form
 from database import get_db
 
 ml_router = APIRouter(prefix="/api/v5", tags=["MarkLayerAndDocs"])
-DOCS_STORE_DIR = r"C:\PaRUS_Clean\regatta_docs"
-EXPORT_ROOT_DIR = r"C:\PaRUS_Clean\Results_All_Regata"
+DOCS_STORE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "regatta_docs"))
+EXPORT_ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "Results_All_Regata"))
 os.makedirs(DOCS_STORE_DIR, exist_ok=True)
 os.makedirs(EXPORT_ROOT_DIR, exist_ok=True)
 

@@ -1,0 +1,196 @@
+{
+  "ts": "2026-12-24 20:29:08",
+  "syntax_errors": [],
+  "unsafe_json_writes": [],
+  "fastapi_routes_defined": 157,
+  "real_missing_routes": {
+    "/api/v5/auth/verify_pin": [
+      "v5_workspace.js:290",
+      "v5_workspace.js:424",
+      "v5_workspace.js:504",
+      "v5_workspace.js:544"
+    ],
+    "/api/v5/coach/students": [
+      "v5_coach_edu.js:97",
+      "v5_workspace.js:1027",
+      "v5_workspace.js:1119"
+    ],
+    "/api/v5/coach/training": [
+      "v5_coach_edu.js:152",
+      "v5_workspace.js:1197"
+    ],
+    "/api/v5/course/marks": [
+      "v5_mark_layer_ui.js:18",
+      "v5_mark_layer_ui.js:92"
+    ],
+    "/api/v5/docs/directive": [
+      "v5_mark_layer_ui.js:160"
+    ],
+    "/api/v5/docs/judges_cert": [
+      "v5_secretary_vfps.js:139"
+    ],
+    "/api/v5/docs/mandate_report": [
+      "v5_secretary_vfps.js:126"
+    ],
+    "/api/v5/docs/upload": [
+      "v5_mark_layer_ui.js:105"
+    ],
+    "/api/v5/finish/mobile_taps": [
+      "v5_su_panel.js:172"
+    ],
+    "/api/v5/gk/signals": [
+      "v5_su_panel.js:10",
+      "v5_su_panel.js:72"
+    ],
+    "/api/v5/judge/create_regatta": [
+      "v5_workspace.js:722"
+    ],
+    "/api/v5/judge/regenerate_pins": [
+      "v5_workspace.js:740"
+    ],
+    "/api/v5/locker/search": [
+      "v5_workspace.js:1257"
+    ],
+    "/api/v5/measurer/full": [
+      "v5_measurer.js:37"
+    ],
+    "/api/v5/measurer/replacements": [
+      "v5_measurer.js:91",
+      "v5_measurer.js:128"
+    ],
+    "/api/v5/measurer/save": [
+      "v5_measurer.js:82"
+    ],
+    "/api/v5/measurer/sync_entry": [
+      "v5_su_panel.js:118"
+    ],
+    "/api/v5/notices": [
+      "v5_su_panel.js:234",
+      "v5_workspace.js:916",
+      "v5_workspace.js:962",
+      "v5_workspace.js:1209"
+    ],
+    "/api/v5/pk/apply_verdict": [
+      "v5_workspace.js:842"
+    ],
+    "/api/v5/pk/deadline": [
+      "v5_workspace.js:808"
+    ],
+    "/api/v5/pk/full": [
+      "v5_workspace.js:754"
+    ],
+    "/api/v5/pk/protests": [
+      "v5_workspace.js:838"
+    ],
+    "/api/v5/pk/rule42": [
+      "v5_workspace.js:820"
+    ],
+    "/api/v5/regattas/archive_close": [
+      "v5_su_panel.js:249"
+    ],
+    "/api/v5/regattas/export_all_folder": [
+      "v5_mark_layer_ui.js:113"
+    ],
+    "/api/v5/secretary/entries": [
+      "v5_secretary_vfps.js:51"
+    ],
+    "/api/v5/secretary/regatta": [
+      "v5_secretary_vfps.js:25"
+    ],
+    "/api/v5/shore/board": [
+      "v5_su_panel.js:125"
+    ],
+    "/api/v5/shore/state": [
+      "v5_su_panel.js:143"
+    ],
+    "/api/v5/slesarka/alerts": [
+      "v5_workspace.js:674",
+      "v5_workspace.js:1339",
+      "v5_workspace.js:1383",
+      "v5_workspace.js:1781"
+    ],
+    "/api/v5/slesarka/backup": [
+      "v5_slesarka_sim.js:94",
+      "v5_workspace.js:1411"
+    ],
+    "/api/v5/slesarka/backups": [
+      "v5_slesarka_sim.js:53",
+      "v5_workspace.js:1401"
+    ],
+    "/api/v5/slesarka/backups/restore": [
+      "v5_slesarka_sim.js:94",
+      "v5_workspace.js:1457"
+    ],
+    "/api/v5/slesarka/db": [
+      "v5_workspace.js:1427",
+      "v5_workspace.js:1447"
+    ],
+    "/api/v5/slesarka/kick": [
+      "v5_workspace.js:390"
+    ],
+    "/api/v5/slesarka/pins": [
+      "v5_slesarka_sim.js:52",
+      "v5_slesarka_sim.js:90",
+      "v5_workspace.js:338",
+      "v5_workspace.js:366"
+    ],
+    "/api/v5/slesarka/settings": [
+      "v5_workspace.js:1393",
+      "v5_workspace.js:1395",
+      "v5_workspace.js:1403"
+    ],
+    "/api/v5/slesarka/todo": [
+      "v5_workspace.js:1469"
+    ],
+    "/api/v5/steward/swaps": [
+      "v5_su_panel.js:223"
+    ]
+  },
+  "network_probes": [
+    {
+      "path": "/api/v5/infinix/health",
+      "error": "HTTP Error 404: Not Found",
+      "ms": 141.5
+    },
+    {
+      "path": "/api/race/state",
+      "status": 200,
+      "ms": 209.9,
+      "bytes": 12031,
+      "cache_control": "",
+      "etag": ""
+    },
+    {
+      "path": "/api/v5/course/marks/1",
+      "status": 200,
+      "ms": 171.3,
+      "bytes": 66,
+      "cache_control": "",
+      "etag": ""
+    },
+    {
+      "path": "/api/v5/trener_docs/roster?coach=Ebobo",
+      "status": 200,
+      "ms": 218.3,
+      "bytes": 4513,
+      "cache_control": "",
+      "etag": ""
+    },
+    {
+      "path": "/api/v5/coach/group_debrief",
+      "status": 200,
+      "ms": 309.3,
+      "bytes": 22735,
+      "cache_control": "",
+      "etag": ""
+    },
+    {
+      "path": "/api/v5/rules_base/all",
+      "status": 200,
+      "ms": 201.7,
+      "bytes": 1913,
+      "cache_control": "",
+      "etag": ""
+    }
+  ]
+}

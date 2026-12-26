@@ -4,8 +4,99 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PaRUS v5.0 — Тактический центр, Векторный ветер и Судейство</title>
-    <link rel="stylesheet" href="/leaflet.css">
-    <link rel="stylesheet" href="/style.css?v=20261218">
+    <link rel="stylesheet" href="/leaflet.css?v=1798091591">
+    <link rel="stylesheet" href="/style.css?v=1798091591">
+<style id="parus-global-btn-fix">
+:root {
+  --p-font-size: 12.5px;
+  --p-btn-size: 12px;
+  --p-btn-weight: 600;
+  --p-head-weight: 600;
+  --p-radius: 3px;
+  --p-btn-pad: 4px 9px;
+  --p-shadow: none;
+}
+body, #v5-modal-body, .panel-section {
+  font-family: "Segoe UI", "Roboto", Arial, sans-serif !important;
+  font-size: var(--p-font-size);
+  font-weight: 400;
+  line-height: 1.35;
+  color: #e5edf5;
+  font-variant-numeric: tabular-nums;
+}
+h1, h2, h3, h4 {
+  color: #f1f5f9 !important;
+  font-weight: var(--p-head-weight) !important;
+  letter-spacing: 0.02em;
+  text-shadow: var(--p-shadow) !important;
+}
+.hint-lbl, label, .mini-chk {
+  color: #9fb0c4 !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+}
+button, .btn, a.btn, [role="button"] {
+  background: #131d2d !important;
+  color: #e8eff7 !important;
+  border: 1px solid #42556e !important;
+  border-radius: var(--p-radius) !important;
+  font-family: "Segoe UI", "Roboto", Arial, sans-serif !important;
+  font-size: var(--p-btn-size) !important;
+  font-weight: var(--p-btn-weight) !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.015em !important;
+  padding: var(--p-btn-pad) !important;
+  min-height: 27px;
+  text-shadow: var(--p-shadow) !important;
+  box-shadow: var(--p-shadow) !important;
+  cursor: pointer;
+  white-space: nowrap;
+}
+button.btn-primary, .btn-primary, a.btn-primary, button.btn-blue, .btn-blue {
+  background: #0b4f78 !important; border-color: #38bdf8 !important; color: #f0f9ff !important;
+}
+button.btn-secondary, .btn-secondary, a.btn-secondary, button.btn-dark, .btn-dark {
+  background: #162133 !important; border-color: #52657f !important; color: #e2e8f0 !important;
+}
+button.btn-success, .btn-success, a.btn-success, button.btn-green, .btn-green {
+  background: #11572d !important; border-color: #4ade80 !important; color: #ecfdf5 !important;
+}
+button.btn-danger, .btn-danger, a.btn-danger, button.btn-red, .btn-red {
+  background: #7f1d1d !important; border-color: #f87171 !important; color: #fef2f2 !important;
+}
+button.btn-warning, .btn-warning, a.btn-warning {
+  background: #78350f !important; border-color: #fbbf24 !important; color: #fffbeb !important;
+}
+input:not([type="checkbox"]):not([type="radio"]), select, textarea, .dark-input {
+  background: #050911 !important;
+  color: #f1f5f9 !important;
+  border: 1px solid #364961 !important;
+  border-radius: var(--p-radius) !important;
+  font-family: "Cascadia Mono", "Consolas", "Segoe UI", monospace !important;
+  font-size: var(--p-btn-size) !important;
+  font-weight: 500 !important;
+  padding: 3px 6px !important;
+  min-height: 26px;
+  box-shadow: none !important;
+  font-variant-numeric: tabular-nums;
+}
+</style>
+<script id="parus-theme-engine">
+window.applyParusTheme = function(cfg) {
+  const def = { btnSize: 12, btnWeight: 600, radius: 3, padY: 4, padX: 9, shadow: false };
+  const c = Object.assign({}, def, cfg || JSON.parse(localStorage.getItem("parus_ui_theme") || "{}"));
+  const r = document.documentElement.style;
+  r.setProperty("--p-font-size", (Number(c.btnSize) + 0.5) + "px");
+  r.setProperty("--p-btn-size", Number(c.btnSize) + "px");
+  r.setProperty("--p-btn-weight", String(c.btnWeight));
+  r.setProperty("--p-head-weight", String(Math.min(800, Number(c.btnWeight))));
+  r.setProperty("--p-radius", Number(c.radius) + "px");
+  r.setProperty("--p-btn-pad", Number(c.padY) + "px " + Number(c.padX) + "px");
+  r.setProperty("--p-shadow", c.shadow ? "0 1px 2px rgba(0,0,0,0.55)" : "none");
+  localStorage.setItem("parus_ui_theme", JSON.stringify(c));
+};
+window.applyParusTheme();
+</script>
 </head>
 <body>
     <header class="topbar">
@@ -133,23 +224,223 @@
         </div>
     </div>
 
-    <script src="/leaflet.js?v=105"></script>
-    <script src="/app.js?v=105"></script>
-    <script src="/v5_workspace.js?v=105"></script>
-                                <script src="/v5_su_panel.js?v=105"></script>
-    <script src="/v5_secretary_vfps.js?v=105"></script>
-    <script src="/v5_measurer.js?v=105"></script>
-    <script src="/v5_docs_hub.js?v=105"></script>
-    <script src="/v5_form_editor.js?v=105"></script>
-    <script src="/v5_mark_layer_ui.js?v=105"></script>
-    <script src="/v5_coach_edu.js?v=105"></script>
-    <script src="/v5_pro_analytics.js?v=105"></script>
-    <script src="/v5_roles_core.js?v=105"></script>
-    <script src="/v5_instruments_gauges.js?v=105"></script>
-    <script src="/v5_slesarka_sim.js?v=20261220"></script>
-    <script src="/v5_opti101_gauges.js?v=20261220"></script>
-    <script src="/v5_wake_trail.js?v=20261220"></script>
-    <script src="/v5_trener_cabinet.js?v=20261223"></script>
+    <script src="/leaflet.js?v=1798091591"></script>
+    <script src="/app.js?v=1798091591"></script>
+    <script src="/v5_workspace.js?v=1798091591"></script>
+                                <script src="/v5_su_panel.js?v=1798091591"></script>
+    <script src="/v5_secretary_vfps.js?v=1798091591"></script>
+    <script src="/v5_measurer.js?v=1798091591"></script>
+    <script src="/v5_docs_hub.js?v=1798091591"></script>
+    <script src="/v5_form_editor.js?v=1798091591"></script>
+    <script src="/v5_mark_layer_ui.js?v=1798091591"></script>
+    <script src="/v5_coach_edu.js?v=1798091591"></script>
+    <script src="/v5_pro_analytics.js?v=1798091591"></script>
+    <script src="/v5_roles_core.js?v=1798091591"></script>
+    <script src="/v5_instruments_gauges.js?v=1798091591"></script>
+    <script src="/v5_slesarka_sim.js?v=1798091591"></script>
+    <script src="/v5_opti101_gauges.js?v=1798091591"></script>
+    <script src="/v5_wake_trail.js?v=1798091591"></script>
+    <script src="/v5_trener_cabinet.js?v=1798091591"></script>
+<button id="parus-mark-fab" type="button" style="position:fixed;right:12px;bottom:52px;z-index:9998;min-height:42px;padding:8px 13px !important;background:#11572d !important;border:1px solid #4ade80 !important;color:#ecfdf5 !important;font-size:13px !important;" onclick="window.openMarkReplace()">Трек устройства ▾</button>
+<div id="parus-mark-sheet" style="display:none;position:fixed;left:8px;right:8px;bottom:64px;z-index:9999;background:#0b1220;border:1px solid #38bdf8;border-radius:6px;padding:12px;color:#e5edf5;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+    <b>— — ?? (RRS 34)</b>
+    <button type="button" onclick="document.getElementById('parus-mark-sheet').style.display='none'">X</button>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+    <select id="mr-code"><option>M1</option><option selected>M2</option><option>SP</option><option>RC</option><option>FPIN</option><option>FRC</option></select>
+    <select id="mr-color"><option selected>—</option><option>—</option><option>—</option><option>—</option><option>—</option></select>
+    <select id="mr-shape"><option selected>—</option><option>—</option><option>—</option><option>M</option></select>
+    <select id="mr-size"><option>0.8?</option><option selected>1.2?</option><option>1.8?</option></select>
+    <select id="mr-rounding" style="grid-column:span 2;"><option value="STARBOARD" selected>—: — (Starboard)</option><option value="PORT">—: — (Port)</option></select>
+    <input id="mr-lat" type="number" step="0.000001" placeholder="—">
+    <input id="mr-lon" type="number" step="0.000001" placeholder="—">
+  </div>
+  <input id="mr-note" type="text" style="width:100%;margin-bottom:8px;" value="— — — —">
+  <div style="display:flex;flex-wrap:wrap;gap:6px;">
+    <button type="button" class="btn-secondary" onclick="window.fillMarkGps()">GPS ? —</button>
+    <button type="button" class="btn-success" onclick="window.submitMarkReplace()">— ? ? TG</button>
+    <button type="button" class="btn-primary" onclick="window.shareMarkTg()">— ? TG</button>
+  </div>
+  <div id="mr-status" style="margin-top:6px;font-size:11.5px;color:#93c5fd;"></div>
+</div>
+<script id="parus-mark-replace-js">
+window.buildMarkMsg = function() {
+  const g = id => (document.getElementById(id) || {}).value || "";
+  return "— ?? (RRS 34) | — " + g("mr-code") + " —: " +
+    g("mr-color") + ", " + g("mr-shape") + " (" + g("mr-size") + "). GPS: " +
+    g("mr-lat") + ", " + g("mr-lon") + ". " + g("mr-note");
+};
+window.fillMarkGps = function() {
+  const st = document.getElementById("mr-status");
+  if (!navigator.geolocation) { st.textContent = "??Трек устройства ▾—"; return; }
+  st.textContent = "GPS...";
+  navigator.geolocation.getCurrentPosition(p => {
+    document.getElementById("mr-lat").value = p.coords.latitude.toFixed(6);
+    document.getElementById("mr-lon").value = p.coords.longitude.toFixed(6);
+    st.textContent = "GPS (— " + Math.round(p.coords.accuracy) + " ?)";
+  }, e => { st.textContent = "GPS: " + e.message; }, { enableHighAccuracy: true, timeout: 10000 });
+};
+window.openMarkReplace = function() {
+  const el = document.getElementById("parus-mark-sheet");
+  el.style.display = el.style.display === "none" ? "block" : "none";
+  if (el.style.display === "block" && !document.getElementById("mr-lat").value) window.fillMarkGps();
+};
+window.submitMarkReplace = async function() {
+  const st = document.getElementById("mr-status");
+  const g = id => (document.getElementById(id) || {}).value || "";
+  const body = {
+    mark_code: g("mr-code"), mark_color: g("mr-color"), mark_shape: g("mr-shape"),
+    mark_size: g("mr-size"), rounding_side: g("mr-rounding"), lat: Number(g("mr-lat")), lon: Number(g("mr-lon")), notes: g("mr-note")
+  };
+  try {
+    const r = await fetch("/api/marks/replace", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const j = await r.json();
+    st.textContent = "— ? — ? Telegram-—: " + (j.message || "OK");
+  } catch (err) {
+    st.textContent = "— ?? (" + err.message + ") ? Трек устройства ▾— ? TG";
+  }
+};
+window.shareMarkTg = function() {
+  const txt = encodeURIComponent(window.buildMarkMsg());
+  window.open("https://t.me" + txt, "_blank");
+};
+</script>
+<button id="parus-ump-fab" type="button" style="position:fixed;left:12px;bottom:14px;z-index:9998;min-height:42px;padding:8px 13px !important;background:#0b4f78 !important;border:1px solid #38bdf8 !important;color:#f0f9ff !important;font-size:13px !important;" onclick="const p=document.getElementById('parus-ump-panel');p.style.display=p.style.display==='none'?'block':'none';">Смена знака C</button>
+<div id="parus-ump-panel" style="display:none;position:fixed;left:8px;right:8px;bottom:64px;z-index:9999;background:#090d16;border:1px solid #fbbf24;border-radius:6px;padding:12px;color:#f1f5f9;">
+  <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+    <b>(—Смена знака C)</b>
+    <span id="ump-score">Y: 0 | B: 0</span>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+    <button type="button" style="min-height:52px;background:#78350f !important;border-color:#fbbf24 !important;" onclick="window.umpAct('Y')">Y-(— —)</button>
+    <button type="button" style="min-height:52px;background:#0b4f78 !important;border-color:#38bdf8 !important;" onclick="window.umpAct('B')">B-(— —)</button>
+    <button type="button" style="min-height:52px;background:#11572d !important;border-color:#4ade80 !important;" onclick="window.umpAct('G')">Трек устройства ▾ (— —)</button>
+    <button type="button" style="min-height:52px;background:#162133 !important;border-color:#94a3b8 !important;" onclick="window.umpAct('C')">1 (—)</button>
+  </div>
+  <div style="display:flex;gap:6px;margin-top:8px;">
+    <label><input type="radio" name="ump-clr" value="Y" checked> Y</label>
+    <label><input type="radio" name="ump-clr" value="B"> B</label>
+    <span id="ump-log" style="margin-left:auto;color:#fca5a5;"></span>
+  </div>
+</div>
+<script id="parus-ump-js">
+window._ump = { Y: 0, B: 0 };
+window.umpAct = function(code) {
+  const st = window._ump;
+  const log = document.getElementById("ump-log");
+  if (code === "Y" || code === "B") {
+    st[code] += 1;
+    log.textContent = st[code] >= 3 ? ("DSQ —: " + (code === "Y" ? "—" : "—") + " (3 —)") : ("— " + code);
+  } else if (code === "G") {
+    log.textContent = "Трек устройства ▾: —";
+  } else if (code === "C") {
+    const sel = (document.querySelector("input[name=ump-clr]:checked") || {}).value || "Y";
+    if (st[sel] > 0) st[sel] -= 1;
+    log.textContent = "1 — ? " + sel;
+  }
+  const yTxt = st.Y >= 3 ? "DSQ(3)" : st.Y;
+  const bTxt = st.B >= 3 ? "DSQ(3)" : st.B;
+  document.getElementById("ump-score").textContent = "Y: " + yTxt + " | B: " + bTxt;
+};
+</script>
+<script src="mobile_track_menu.js?v=1798091591"></script>
+
+<style id='parus-plate-style'>
+:root {
+  --pl-font: 11px;
+  --pl-bg: rgba(7, 14, 28, 0.90);
+  --pl-bd: #38bdf8;
+  --pl-fg: #f8fafc;
+}
+.parus-boat-plate {
+  font-size: var(--pl-font) !important;
+  background: var(--pl-bg) !important;
+  border: 1px solid var(--pl-bd) !important;
+  color: var(--pl-fg) !important;
+  padding: 1px 6px !important;
+  border-radius: 3px !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  box-shadow: none !important;
+}
+</style>
+<script id='parus-plate-engine'>
+(function() {
+  const DEF = { showSail: true, showSpd: true, showAng: true, showDist: false, fontPx: 11, bg: '#070e1c', bd: '#38bdf8', fg: '#f8fafc' };
+  window.getParusPlateCfg = function() {
+    try { return Object.assign({}, DEF, JSON.parse(localStorage.getItem('parus_plate_cfg') || '{}')); }
+    catch (_) { return Object.assign({}, DEF); }
+  };
+  window.applyParusPlateCfg = function(cfg) {
+    const c = Object.assign({}, window.getParusPlateCfg(), cfg || {});
+    localStorage.setItem('parus_plate_cfg', JSON.stringify(c));
+    const r = document.documentElement.style;
+    r.setProperty('--pl-font', Number(c.fontPx || 11) + 'px');
+    r.setProperty('--pl-bg', c.bg || '#070e1c');
+    r.setProperty('--pl-bd', c.bd || '#38bdf8');
+    r.setProperty('--pl-fg', c.fg || '#f8fafc');
+    window.formatBoatPlates();
+  };
+  window.formatBoatPlates = function() {
+    const c = window.getParusPlateCfg();
+    const boats = Object.values((window.lastState && window.lastState.boats) || {});
+    document.querySelectorAll('.leaflet-marker-icon div, .leaflet-marker-icon span, .leaflet-tooltip').forEach(el => {
+      if (el.children.length > 0) return;
+      const raw = el.dataset.parusRaw || (el.textContent || '').trim();
+      if (!raw.includes('км/ч') && !raw.includes('·')) return;
+      if (!el.dataset.parusRaw) el.dataset.parusRaw = raw;
+      el.classList.add('parus-boat-plate');
+      const parts = raw.split('·').map(s => s.trim());
+      const spdPart = parts.find(p => p.includes('км/ч')) || '';
+      const angPart = parts.find(p => p.includes('°')) || '';
+      const distPart = parts.find(p => p.endsWith('м') && !p.includes('км/ч')) || '';
+      const spdNum = parseFloat(spdPart.replace(',', '.'));
+      const match = boats.find(b => Math.abs((Number(b.sog || 0) * 1.852) - spdNum) < 0.25);
+      const sail = (match && match.sail_number) || '';
+      const out = [];
+      if (c.showSail && sail) out.push(sail);
+      if (c.showSpd && spdPart) out.push(spdPart);
+      if (c.showAng && angPart) out.push(angPart);
+      if (c.showDist && distPart) out.push(distPart);
+      el.textContent = out.length ? out.join(' · ') : (sail || spdPart);
+    });
+  };
+  setInterval(window.formatBoatPlates, 350);
+  setTimeout(() => window.applyParusPlateCfg(), 500);
+})();
+</script>
+<script src="coach_cabinet_ui.js"></script>
+<script id='parus-audit-throttle'>
+(function () {
+  if (!window.fetch || window._parusAuditThrottleInstalled) return;
+  window._parusAuditThrottleInstalled = true;
+  var origFetch = window.fetch.bind(window);
+  var cache = {};
+  window.fetch = function (input, init) {
+    var url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+    var method = (init && init.method ? init.method : 'GET').toUpperCase();
+    if (method === 'GET' && url.indexOf('/api/v5/docs/audit/') !== -1) {
+      var hit = cache[url];
+      if (hit && (Date.now() - hit.ts) < 30000) {
+        return Promise.resolve(hit.resp.clone());
+      }
+      return origFetch(input, init).then(function (resp) {
+        if (resp && resp.ok) {
+          cache[url] = { ts: Date.now(), resp: resp.clone() };
+        }
+        return resp;
+      });
+    }
+    return origFetch(input, init);
+  };
+})();
+</script>
+<script src="v5_secretary_stage12_ui.js"></script>
 </body>
 </html>
 

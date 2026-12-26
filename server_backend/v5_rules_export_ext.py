@@ -1,3 +1,12 @@
+
+def _atomic_json_dump(path, obj, indent=2):
+    import json as _j, os as _o
+    _o.makedirs(_o.path.dirname(_o.path.abspath(path)), exist_ok=True)
+    _tmp = str(path) + '.tmp'
+    with open(_tmp, 'w', encoding='utf-8') as _f:
+        _j.dump(obj, _f, ensure_ascii=False, indent=indent)
+    _o.replace(_tmp, path)
+
 import os
 import re
 import json
@@ -111,7 +120,7 @@ def build_full_regatta_package(regatta_id: int, get_db_fn, export_root_dir: str)
         "signals": signals, "rule42_flags": r42_flags, "course_marks": course_marks,
         "class_courses": class_courses, "directives": directives
     }
-    json.dump(snapshot, open(os.path.join(out_dir, "00_FULL_REGATTA_ARCHIVE.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    _atomic_json_dump(os.path.join(out_dir, "00_FULL_REGATTA_ARCHIVE.json"), snapshot, indent=2)
 
     for ud in conn.execute("SELECT * FROM regatta_uploaded_docs WHERE regatta_id = ?", (regatta_id,)).fetchall():
         sp = ud["saved_path"]

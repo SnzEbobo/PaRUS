@@ -1,0 +1,196 @@
+(function () {
+    window._isDraggingMark = false;
+    window._markLockUntil = 0;
+
+    function rebuildDynamicCourseOverlay(marks, wDir, hasOcs) {
+        if (!window.dynamicLineLayer && typeof map !== "undefined" && typeof L !== "undefined") {
+            window.dynamicLineLayer = L.layerGroup().addTo(map);
+        }
+        if (!window.dynamicLineLayer) return;
+        window.dynamicLineLayer.clearLayers();
+        if (!marks) return;
+
+        if (marks.rc_boat && marks.start_pin) {
+            const p1 = [marks.rc_boat.lat, marks.rc_boat.lon];
+            const p2 = [marks.start_pin.lat, marks.start_pin.lon];
+            const col = hasOcs ? "#ef4444" : "#00f5d4";
+            L.polyline([p1, p2], { color: col, weight: 5 }).addTo(window.dynamicLineLayer);
+            if (typeof haversineM === "function") {
+                const len = Math.round(haversineM(p1[0], p1[1], p2[0], p2[1]));
+                const badge = "<div style='background:rgba(15,23,42,0.88);color:#00f5d4;padding:2px 6px;border-radius:4px;font-weight:800;font-size:11px;border:1px solid #00f5d4;white-space:nowrap;'>СТАРТ · " + len + " м</div>";
+                L.marker([(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2], {
+                    icon: L.divIcon({ className: "", html: badge, iconSize:, iconAnchor: [60, 12] }),
+                    interactive: false
+                }).addTo(window.dynamicLineLayer);
+            }
+        }
+
+        if (marks.finish_rc && marks.finish_pin) {
+            const f1 = [marks.finish_rc.lat, marks.finish_rc.lon];
+            const f2 = [marks.finish_pin.lat, marks.finish_pin.lon];
+            L.polyline([f1, f2], { color: "#ffffff", weight: 6, opacity: 0.95 }).addTo(window.dynamicLineLayer);
+            L.polyline([f1, f2], { color: "#0f172a", weight: 6, dashArray: "8,8", opacity: 0.95 }).addTo(window.dynamicLineLayer);
+            if (typeof haversineM === "function") {
+                const flen = Math.round(haversineM(f1[0], f1[1], f2[0], f2[1]));
+                const fbadge = "<div style='background:rgba(15,23,42,0.88);color:#facc15;padding:2px 6px;border-radius:4px;font-weight:800;font-size:11px;border:1px solid #facc15;white-space:nowrap;'>ФИНИШ · " + flen + " м</div>";
+                L.marker([(f1[0] + f2[0]) / 2, (f1[1] + f2[1]) / 2], {
+                    icon: L.divIcon({ className: "", html: fbadge, iconSize:, iconAnchor: [60, 12] }),
+                    interactive: false
+                }).addTo(window.dynamicLineLayer);
+            }
+        }
+        if (marks.mark_1 && typeof destLatLon === "function") {
+            const m1 = [marks.mark_1.lat, marks.mark_1.lon];
+            const wd = Number(wDir || 0);
+            L.polyline([m1, destLatLon(m1[0], m1[1], (wd + 138) % 360, 650)], { color: "#ef4444", weight: 2, dashArray: "6,6", opacity: 0.85 }).addTo(window.dynamicLineLayer);
+            L.polyline([m1, destLatLon(m1[0], m1[1], (wd + 222) % 360, 650)], { color: "#22c55e", weight: 2, dashArray: "6,6", opacity: 0.85 }).addTo(window.dynamicLineLayer);
+        }
+    }
+
+    window.syncDraggableMarksLayer = function (marks, race, boats) {
+        if (typeof map === "undefined" || typeof L === "undefined") return;
+        if (!window.persistentMarksLayer) {
+            window.persistentMarksLayer = L.layerGroup().addTo(map);
+        }
+        const wDir = (race && race.wind_dir_deg) || 0;
+        const hasOcs = Array.isArray(boats) && boats.some(function (b) { return Boolean(b.auto_ocs_flag); });
+
+        if (window._isDraggingMark || Date.now() < window._markLockUntil) {
+            return;
+        }
+
+        window.persistentMarksLayer.clearLayers();
+        rebuildDynamicCourseOverlay(marks, wDir, hasOcs);
+
+        Object.entries(marks || {}).forEach(function (pair) {
+            const k = pair[0], m = pair[1];
+            if (!m || !m.lat || !m.lon) return;
+            const isVessel = (k === "rc_boat" || k === "finish_rc");
+            const iconObj = isVessel && typeof buildCommitteeBoatIcon === "function"
+                ? buildCommitteeBoatIcon(k === "rc_boat", race)
+                : (typeof buildBuoyBarrelIcon === "function" ? buildBuoyBarrelIcon(k) : new L.Icon.Default());
+
+            const marker = L.marker([m.lat, m.lon], { icon: iconObj, draggable: true, zIndexOffset: 900 })
+                .bindTooltip((m.name || k) + " (тяните мышкой)")
+                .addTo(window.persistentMarksLayer);
+
+            marker.on("dragstart", function () { window._isDraggingMark = true; });
+            marker.on("drag", function (ev) {
+                const pos = ev.target.getLatLng();
+                if (marks[k]) {
+                    marks[k].lat = Number(pos.lat.toFixed(6));
+                    marks[k].lon = Number(pos.lng.toFixed(6));
+                }
+                rebuildDynamicCourseOverlay(marks, wDir, hasOcs);
+            });
+            marker.on("dragend", function (ev) {
+                const pos = ev.target.getLatLng();
+                const nLat = Number(pos.lat.toFixed(6));
+                const nLon = Number(pos.lng.toFixed(6));
+                if (marks[k]) { marks[k].lat = nLat; marks[k].lon = nLon; }
+                if (typeof lastState !== "undefined" && lastState && lastState.race && lastState.race.marks && lastState.race.marks[k]) {
+                    lastState.race.marks[k].lat = nLat;
+                    lastState.race.marks[k].lon = nLon;
+                }
+                rebuildDynamicCourseOverlay(marks, wDir, hasOcs);
+                window._isDraggingMark = false;
+                window._markLockUntil = Date.now() + 2500;
+                if (typeof sendRaceCmd === "function") {
+                    sendRaceCmd("UPDATE_MARK", { key: k, lat: nLat, lon: nLon });
+                }
+            });
+        });
+    };
+function mountSlesarkaSearchDrawer() {
+        if (document.getElementById("slesarka-smart-drawer")) return;
+        const allEls = Array.from(document.querySelectorAll("[id]"));
+        const target = allEls.find(function (el) {
+            const lid = el.id.toLowerCase();
+            return lid.indexOf("admin") !== -1 || lid.indexOf("slesar") !== -1;
+        }) || document.body;
+
+        const wrap = document.createElement("div");
+        wrap.id = "slesarka-smart-drawer";
+        wrap.style.cssText = "margin:10px 0;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:10px;color:#f8fafc;font-family:system-ui,sans-serif;";
+        if (target === document.body) {
+            wrap.style.cssText += "position:fixed;bottom:12px;right:12px;width:410px;z-index:9999;box-shadow:0 10px 25px rgba(0,0,0,0.6);";
+        }
+
+        const hdr = document.createElement("div");
+        hdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;cursor:pointer;";
+        hdr.innerHTML = "<strong style='color:#00f5d4;font-size:13px;'>🔧 СЛЕСАРКА: Инструменты QA, Индекс и Настройки</strong><span id='slesarka-tgl' style='background:#1e293b;padding:2px 8px;border-radius:6px;font-size:11px;'>Свернуть ▲</span>";
+
+        const body = document.createElement("div");
+        body.style.cssText = "margin-top:8px;";
+        hdr.onclick = function () {
+            const hide = body.style.display === "none";
+            body.style.display = hide ? "block" : "none";
+            document.getElementById("slesarka-tgl").textContent = hide ? "Свернуть ▲" : "Раскрыть ▼";
+        };
+
+        const inp = document.createElement("input");
+        inp.type = "text";
+        inp.placeholder = "Поиск по тексту (напр. тест, нагрузка, индекс, правила, знаки)...";
+        inp.style.cssText = "width:100%;box-sizing:border-box;padding:7px 9px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;margin-bottom:8px;";
+
+        const grid = document.createElement("div");
+        grid.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:6px;";
+
+        const out = document.createElement("pre");
+        out.style.cssText = "display:none;margin-top:8px;background:#020617;color:#38bdf8;padding:8px;border-radius:6px;max-height:200px;overflow:auto;font-size:11px;";
+
+        const tools = [
+            { id: "run_indexer", title: "1. Индексация проекта", desc: "Аудит файлов, кнопок и ссылок" },
+            { id: "run_qa_math", title: "2. Тест математики (11)", desc: "Ветер, Калман, Поляры, AR" },
+            { id: "run_qa_load50", title: "3. Нагрузка 50 лодок (60с)", desc: "Задержки WS и потери %" },
+            { id: "audit_35_rules", title: "4. Реестр 35 правил ВФПС", desc: "ППГ-25, ORC 2026, DN, WF" },
+            { id: "reset_marks_lock", title: "5. Сброс блокировки знаков", desc: "Синхронизация карты Эфир" }
+        ];
+
+        function draw(q) {
+            grid.innerHTML = "";
+            const s = (q || "").toLowerCase().trim();
+            tools.filter(function (t) {
+                return !s || t.title.toLowerCase().indexOf(s) !== -1 || t.desc.toLowerCase().indexOf(s) !== -1;
+            }).forEach(function (t) {
+                const c = document.createElement("div");
+                c.style.cssText = "background:#1e293b;border:1px solid #334155;border-radius:7px;padding:7px;";
+                const b = document.createElement("button");
+                b.textContent = "Запустить ▶";
+                b.style.cssText = "margin-top:5px;width:100%;background:#0284c7;color:#fff;border:none;border-radius:5px;padding:4px;cursor:pointer;font-size:11px;font-weight:700;";
+                b.onclick = function () {
+                    out.style.display = "block";
+                    if (t.id === "reset_marks_lock") {
+                        window._isDraggingMark = false;
+                        window._markLockUntil = 0;
+                        out.textContent = "[OK] Блокировка знаков сброшена.";
+                        return;
+                    }
+                    out.textContent = "Выполняется: " + t.title + "...";
+                    fetch("/api/v5/admin/run_tool/" + t.id, { method: "POST" })
+                        .then(function (r) { return r.json(); })
+                        .then(function (d) { out.textContent = JSON.stringify(d, null, 2); })
+                        .catch(function (e) { out.textContent = "Ошибка: " + e; });
+                };
+                c.innerHTML = "<div style='font-weight:700;font-size:11px;color:#e2e8f0;'>" + t.title + "</div><div style='font-size:10px;color:#94a3b8;'>" + t.desc + "</div>";
+                c.appendChild(b);
+                grid.appendChild(c);
+            });
+        }
+
+        inp.oninput = function () { draw(inp.value); };
+        draw("");
+        body.appendChild(inp);
+        body.appendChild(grid);
+        body.appendChild(out);
+        wrap.appendChild(hdr);
+        wrap.appendChild(body);
+        target.prepend(wrap);
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", mountSlesarkaSearchDrawer);
+    } else {
+        setTimeout(mountSlesarkaSearchDrawer, 600);
+    }
+})();

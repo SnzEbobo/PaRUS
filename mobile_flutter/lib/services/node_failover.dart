@@ -3,7 +3,7 @@ import 'dart:io';
 
 class NodeFailover {
   static const String primaryHost = "https://trycloudflare.com";
-  static const String backupHost = "10.99.11.136:8000";
+  static const String backupHost = "100.77.86.38:8000";
 
   static Uri endpoint(String host, String path) {
     final secure = !host.contains(":") && !host.startsWith("127.") && !host.startsWith("10.");

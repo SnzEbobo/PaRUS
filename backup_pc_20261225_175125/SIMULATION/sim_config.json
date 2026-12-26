@@ -1,0 +1,9 @@
+{
+  "boat_class": "Оптимист",
+  "boats_count": 10,
+  "races_count": 5,
+  "prep_flag": "P",
+  "age_min": 9,
+  "age_max": 14,
+  "coach": "Ebobo"
+}

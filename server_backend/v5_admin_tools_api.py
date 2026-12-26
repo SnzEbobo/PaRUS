@@ -1,7 +1,10 @@
 import os
 from fastapi import APIRouter
 import sailing_math_engine as sm
-from project_indexer import run_full_project_index
+try:
+    from project_indexer import run_full_project_index
+except ImportError:
+    from project_index import run_full_project_index
 
 admin_tools_router = APIRouter(prefix="/api/v5/admin", tags=["AdminTools"])
 

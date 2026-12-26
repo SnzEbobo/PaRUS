@@ -1,0 +1,128 @@
+{
+  "rig_physics_defaults": {
+    "оптимист": {
+      "hull_mass_kg": 35.0,
+      "crew_mass_kg": 34.0,
+      "righting_arm_m": 0.62,
+      "sail_area_m2": 3.3,
+      "has_forestay": false,
+      "guide_file": "ioda_northsails_optimist_2026.json",
+      "sources_hint": "IODA Class Rules + North Sails Optimist Tuning Guide"
+    },
+    "optimist": {
+      "hull_mass_kg": 35.0,
+      "crew_mass_kg": 34.0,
+      "righting_arm_m": 0.62,
+      "sail_area_m2": 3.3,
+      "has_forestay": false,
+      "guide_file": "ioda_northsails_optimist_2026.json",
+      "sources_hint": "IODA Class Rules + North Sails Optimist Tuning Guide"
+    },
+    "луч": {
+      "hull_mass_kg": 59.0,
+      "crew_mass_kg": 68.0,
+      "righting_arm_m": 0.85,
+      "sail_area_m2": 7.06,
+      "has_forestay": false,
+      "guide_file": "class_specs_v5.json",
+      "sources_hint": "Правила класса Луч (ВФПС) + ILCA Handbook / North Sails ILCA Tuning Guide"
+    },
+    "ilca 4": {
+      "hull_mass_kg": 59.0,
+      "crew_mass_kg": 55.0,
+      "righting_arm_m": 0.82,
+      "sail_area_m2": 4.7,
+      "has_forestay": false,
+      "guide_file": "class_specs_v5.json",
+      "sources_hint": "ILCA Class Rules + North Sails ILCA 4 Tuning Guide"
+    },
+    "кадет": {
+      "hull_mass_kg": 54.0,
+      "crew_mass_kg": 80.0,
+      "righting_arm_m": 0.78,
+      "sail_area_m2": 5.16,
+      "has_forestay": true,
+      "target_fs_kg": 95.0,
+      "guide_file": "class_specs_v5.json",
+      "sources_hint": "International Cadet Class Rules + руководство по настройке мачты и вант"
+    },
+    "420": {
+      "hull_mass_kg": 80.0,
+      "crew_mass_kg": 115.0,
+      "righting_arm_m": 1.15,
+      "sail_area_m2": 10.25,
+      "has_forestay": true,
+      "target_fs_kg": 180.0,
+      "guide_file": "ws_rule42_420_guide.json",
+      "sources_hint": "International 420 Class Rules + North Sails 420 Tuning Guide (натяжение штага Loos)"
+    },
+    "49er": {
+      "hull_mass_kg": 70.0,
+      "crew_mass_kg": 150.0,
+      "righting_arm_m": 1.65,
+      "sail_area_m2": 21.2,
+      "has_forestay": true,
+      "target_fs_kg": 260.0,
+      "guide_file": "ws_rule42_29er_guide.json",
+      "sources_hint": "9er Class Rules + 49er Rig Tuning Matrix (ванты/краспицы/трапеция)"
+    },
+    "микро": {
+      "hull_mass_kg": 450.0,
+      "crew_mass_kg": 225.0,
+      "righting_arm_m": 1.25,
+      "sail_area_m2": 18.5,
+      "has_forestay": true,
+      "target_fs_kg": 320.0,
+      "guide_file": "class_specs_v5.json",
+      "sources_hint": "IMCCA Micro Class Rules + мерительное свидетельство и полярная таблица VPP"
+    },
+    "финн": {
+      "hull_mass_kg": 116.0,
+      "crew_mass_kg": 95.0,
+      "righting_arm_m": 1.02,
+      "sail_area_m2": 10.6,
+      "has_forestay": false,
+      "guide_file": "class_specs_v5.json",
+      "sources_hint": "International Finn Class Rules + North Sails Finn Tuning Guide (мачта Wing/Carbon)"
+    },
+    "finn": {
+      "hull_mass_kg": 116.0,
+      "crew_mass_kg": 95.0,
+      "righting_arm_m": 1.02,
+      "sail_area_m2": 10.6,
+      "has_forestay": false,
+      "guide_file": "class_specs_v5.json",
+      "sources_hint": "International Finn Class Rules + North Sails Finn Tuning Guide"
+    },
+    "29er": {
+      "hull_mass_kg": 70.0,
+      "crew_mass_kg": 125.0,
+      "righting_arm_m": 1.52,
+      "sail_area_m2": 13.19,
+      "has_forestay": true,
+      "target_fs_kg": 195.0,
+      "guide_file": "ws_rule42_29er_guide.json",
+      "sources_hint": "International 29er Class Rules + 29er Rig Tuning Guide (ванты/трапеция)"
+    },
+    "mx700": {
+      "hull_mass_kg": 760.0,
+      "crew_mass_kg": 320.0,
+      "righting_arm_m": 1.48,
+      "sail_area_m2": 32.0,
+      "has_forestay": true,
+      "target_fs_kg": 480.0,
+      "guide_file": "class_specs_v5.json",
+      "sources_hint": "Правила класса MX700 (ВФПС) + карта натяжения штага и вант Loos"
+    },
+    "sb20": {
+      "hull_mass_kg": 625.0,
+      "crew_mass_kg": 270.0,
+      "righting_arm_m": 1.42,
+      "sail_area_m2": 27.3,
+      "has_forestay": true,
+      "target_fs_kg": 420.0,
+      "guide_file": "class_specs_v5.json",
+      "sources_hint": "SB20 Class Rules + North Sails SB20 Tuning Guide"
+    }
+  }
+}

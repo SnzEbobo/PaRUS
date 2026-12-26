@@ -1,0 +1,50 @@
+=== ПАСПОРТ-ИНВЕНТАРИЗАЦИЯ СЕССИИ V_5_20_12_26 ===
+Дата снимка: 24.12.2026 03:52:38
+regatta_state (rid, race, twd, tws, mode, flag): (385, 1, 0.0, 12.0, 'MANUAL', 'P')
+entries=10 | coach_telemetry_logs=504 | rules_base_json=44
+
+--- Последние коммиты Git ---
+471fa15 PaRUS v5.0: permanent SQLite WAL mode and performance indexes
+eebdd44 Fix corrupted primaryHost line in node_failover.dart
+a6ffa38 PaRUS v5.0: HTTP/2 cloudflared watchdog and 1.1.1.1 DoH check
+
+--- Конфигурация симуляции (SIMULATION/sim_config.json) ---
+{
+  "boat_class": "Оптимист",
+  "boats_count": 10,
+  "races_count": 5,
+  "prep_flag": "P",
+  "age_min": 9,
+  "age_max": 14,
+  "coach": "Ebobo"
+}
+
+--- Сквозной ветер (SIMULATION/wind_config.json) ---
+{
+  "wind_dir_deg": 0.0,
+  "wind_speed_kts": 12.0,
+  "gust_pct": 15.0,
+  "shift_deg": 6.5,
+  "wind_mode": "MANUAL"
+}
+
+--- Кабинет Тренера Ebobo (trener_Docs/Ebobo) ---
+Файлы: ['debrief_journal.json', 'desktop.ini', 'learning_state.json', 'plans', 'roster.json', 'tracks']
+Последняя строка lhr_tunnel.log: не запущен
+
+--- Содержимое server_backend/logs ---
+ - ALL_VISUALIZATION_PACK.txt (207115 B)
+ - APK_SELFTEST_REPORT.txt (662 B)
+ - APPLIED_CHANGES.md (1409 B)
+ - LOGS_AND_APK_SYNC_AUDIT.txt (202170 B)
+ - MOBILE_SYNC_PACK.txt (109409 B)
+ - OFFICE_AND_SCORING_PACK.txt (105744 B)
+ - SIMULATIONS_CLEAN_AUDIT.txt (30359 B)
+ - TRENER_AND_RULES_PACK.txt (63462 B)
+ - cloudflared_tunnel.log (747 B)
+ - desktop.ini (106 B)
+ - infinix_server.log (264 B)
+ - infinix_tunnel.log (9054 B)
+ - meizu_standby.log (40 B)
+ - opti_101_h5000.csv (2113594 B)
+ - status_snapshot.json (216 B)

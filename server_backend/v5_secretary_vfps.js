@@ -33,7 +33,7 @@ loadOfficeDataInto = async function (targetId) {
         };
     } else if (activeVfpsSecTab === "entries") {
         const cEnts = entries.filter(e => Number(e.class_id) === Number(activeVfpsClassId));
-        const rows = cEnts.map((e, i) => "<tr><td>" + (i + 1) + "</td><td><b>" + e.sail_number + "</b></td><td><b>" + e.helm_name + "</b></td><td>" + (e.birth_date || e.birth_year || "-") + "</td><td>" + (e.rank_title || "б/р") + "</td><td>" + (e.coach_name || "-") + "<br><span class='hint-lbl'>" + (e.club_name || "") + "</span></td><td>" + (e.region_rf || e.city || "-") + "</td><td>" + (e.fleet || "Общий") + "</td><td>" + (e.status === "HOLD_MEAS" || !e.measured_ok ? "<span style='color:#ef4444;font-weight:800;'>⛔ ЗАДЕРЖАН МК</span>" : "<span style='color:#4ade80;'>✔ ДОПУЩЕН МК</span>") + "</td><td><button class='btn btn-danger btn-xs' onclick=\"apiJson('/api/entries/" + e.id + "',{method:'DELETE'}).then(()=>loadOfficeDataInto('" + targetId + "'))\">✕</button></td></tr>").join("");
+        const rows = cEnts.map((e, i) => "<tr><td>" + (i + 1) + "</td><td><b>" + e.sail_number + "</b></td><td><b>" + e.helm_name + "</b></td><td>" + (e.birth_date || e.birth_year || "-") + "</td><td>" + (e.rank_title || "б/р") + "</td><td>" + (e.coach_name || "-") + "<br><span class='hint-lbl'>" + (e.club_name || "") + "</span></td><td>" + (e.region_rf || e.city || "-") + "</td><td>" + (e.fleet || "Общий") + "</td><td>" + (e.status === "HOLD_MEAS" || e.measured_ok === 0 || e.measured_ok === false ? "<span style='color:#ef4444;font-weight:800;'>⛔ ЗАДЕРЖАН МК</span>" : "<span style='color:#4ade80;'>✔ ДОПУЩЕН МК</span>") + "</td><td><button class='btn btn-danger btn-xs' onclick=\"apiJson('/api/entries/" + e.id + "',{method:'DELETE'}).then(()=>loadOfficeDataInto('" + targetId + "'))\">✕</button></td></tr>").join("");
         box.innerHTML = navHtml + "<div class='panel-section'><div class='section-header'><h3>📝 Мандатная комиссия и Реестр участников (Участников: " + cEnts.length + ")</h3><button class='btn btn-primary btn-xs' onclick=\"apiJson('/api/regattas/" + activeRegattaId + "/distribute_fleets',{method:'POST',body:JSON.stringify({num_fleets:2})}).then(()=>loadOfficeDataInto('" + targetId + "'))\">🐍 На флоты «змейкой»</button></div>" +
             "<div class='row-inline' style='margin-bottom:8px;flex-wrap:wrap;gap:5px;'>" +
             "<input id='se-sail' class='dark-input' style='width:85px;' placeholder='Парус №'>" +
@@ -88,9 +88,9 @@ async function renderVfpsSecretaryMore(box, targetId, navHtml, full) {
                     return { row_order: idx + 1, sail_number: parts[0].toUpperCase(), finish_time: isTime ? p1 : "", penalty_code: (isTime ? (parts[2] || defPen || "") : (p1 || defPen || "")).toUpperCase() };
                 });
             };
-            await apiJson("/api/races/" + activeVfpsRaceId + "/protocols/FINISH", { method: "POST", body: JSON.stringify({ rows: parseLines(document.getElementById("pr-fin-ta").value, "") }) });
             await apiJson("/api/races/" + activeVfpsRaceId + "/protocols/START", { method: "POST", body: JSON.stringify({ rows: parseLines(document.getElementById("pr-st-ta").value, "") }) });
             await apiJson("/api/races/" + activeVfpsRaceId + "/protocols/PROTEST", { method: "POST", body: JSON.stringify({ rows: parseLines(document.getElementById("pr-pk-ta").value, "") }) });
+            await apiJson("/api/races/" + activeVfpsRaceId + "/protocols/FINISH", { method: "POST", body: JSON.stringify({ rows: parseLines(document.getElementById("pr-fin-ta").value, "") }) });
             loadOfficeDataInto(targetId);
         };
     } else if (activeVfpsSecTab === "standings") {
@@ -101,10 +101,10 @@ async function renderVfpsSecretaryMore(box, targetId, navHtml, full) {
         const trs = rows.map((r, idx) => {
             const tds = (r.cells_2row || new Array()).map(c => {
                 const top = c.disc ? "(" + c.top + ")" : c.top;
-                const pt = c.disc ? "(" + c.pts.toFixed(1).replace(".", ",") + ")" : c.pts.toFixed(1).replace(".", ",");
+                const pt = c.disc ? "(" + Number(c.pts || 0).toFixed(1).replace(".", ",") + ")" : Number(c.pts || 0).toFixed(1).replace(".", ",");
                 return "<td style='text-align:center;'>" + top + "<br><b>" + pt + "</b></td>";
             }).join("");
-            return "<tr><td>" + (idx + 1) + "</td><td><b>" + r.sail_number + "</b></td><td><b>" + r.helm_name + "</b>" + (r.division ? "<br><span style='font-size:9px;color:#f472b6;'>параллельно: " + r.division + "</span>" : "") + "</td><td>" + (r.birth_date || "-") + "</td><td>" + (r.rank_title || "б/р") + "</td>" + tds + "<td><b>" + r.net_points.toFixed(1).replace(".", ",") + "</b></td><td><b>" + r.place + "</b></td><td>" + (r.coach_name || "-") + "<br><span class='hint-lbl'>" + (r.club_name || "") + "</span></td><td>" + (r.region_rf || "-") + "</td></tr>";
+            return "<tr><td>" + (idx + 1) + "</td><td><b>" + r.sail_number + "</b></td><td><b>" + r.helm_name + "</b>" + (r.division ? "<br><span style='font-size:9px;color:#f472b6;'>параллельно: " + r.division + "</span>" : "") + "</td><td>" + (r.birth_date || "-") + "</td><td>" + (r.rank_title || "б/р") + "</td>" + tds + "<td><b>" + Number(r.net_points || 0).toFixed(1).replace(".", ",") + "</b></td><td><b>" + r.place + "</b></td><td>" + (r.coach_name || "-") + "<br><span class='hint-lbl'>" + (r.club_name || "") + "</span></td><td>" + (r.region_rf || "-") + "</td></tr>";
         }).join("");
         box.innerHTML = navHtml + "<div class='panel-section'><div class='section-header'><h3>🏆 Официальные результаты ВФПС</h3><select class='dark-input' style='width:185px;font-size:11px;' onchange=\"window._vfpsDivFilter=this.value;loadOfficeDataInto('" + targetId + "')\"><option value='ALL' " + ((!window._vfpsDivFilter || window._vfpsDivFilter === 'ALL') ? "selected" : "") + ">Все зачёты (Общий)</option><option value='Младшие девочки' " + (window._vfpsDivFilter === 'Младшие девочки' ? "selected" : "") + ">Младшие девочки (1–2)</option></select><div class='row-inline'>" +
             "<a class='btn btn-primary btn-xs' target='_blank' href='/api/regattas/" + activeRegattaId + "/export/" + activeVfpsClassId + "?fmt=html&division=" + encodeURIComponent(window._vfpsDivFilter || 'ALL') + "'>🖨 Печать бланка ВФПС</a>" +
@@ -114,7 +114,7 @@ async function renderVfpsSecretaryMore(box, targetId, navHtml, full) {
     } else {
         const tm = await apiJson("/api/v5/secretary/team_standings/" + activeRegattaId + "/" + activeVfpsClassId).catch(() => ({ teams: new Array() }));
         const sw = await apiJson("/api/regattas/" + activeRegattaId + "/swap_table?num_races=6").catch(() => ({ swaps: new Array() }));
-        const tRows = (tm.teams || new Array()).map(t => "<tr><td><b>" + t.place + "</b></td><td><b>" + t.team + "</b></td><td>" + t.best_sails + "</td><td><b>" + t.points.toFixed(1).replace(".", ",") + "</b></td></tr>").join("");
+        const tRows = (tm.teams || new Array()).map(t => "<tr><td><b>" + t.place + "</b></td><td><b>" + t.team + "</b></td><td>" + t.best_sails + "</td><td><b>" + Number(t.points || 0).toFixed(1).replace(".", ",") + "</b></td></tr>").join("");
         const sRows = (sw.swaps || new Array()).map(s => "<tr><td>Гонка " + s.race + "</td><td>" + (s.assignments || new Array()).join(" → ") + "</td></tr>").join("");
         box.innerHTML = navHtml + "<div style='display:grid;grid-template-columns:1.2fr 1fr;gap:12px;'>" +
             "<div class='panel-section'><h3>🏅 Командный зачёт (Субъекты РФ / СШОР · 2 лучших экипажа)</h3><table class='sr-table'><thead><tr><th>Место</th><th>Субъект РФ / Школа</th><th>Зачётные паруса</th><th>Сумма очков</th></tr></thead><tbody>" + (tRows || "<tr><td colspan='4' class='hint-lbl'>Нет данных для командного зачёта</td></tr>") + "</tbody></table></div>" +
@@ -125,7 +125,7 @@ async function renderVfpsSecretaryMore(box, targetId, navHtml, full) {
 async function printVfpsMandateProtocol() {
     const d = await apiJson("/api/v5/docs/mandate_report/" + activeRegattaId);
     const reg = d.regatta || {}, ents = d.entries || new Array();
-    const w = window.open("", "_blank", "width=850,height=700"), doc = w.document;
+    const w = window.open("", "_blank", "width=850,height=700"); if (!w) return alert("Применить видТрек устройства ▾ — — — —!"); const doc = w.document;
     doc.body.style.cssText = "font-family:Times New Roman,serif;padding:28px;color:#000;";
     const add = (t, s, c) => { const e = doc.createElement(t); e.textContent = s; if (c) e.style.cssText = c; doc.body.appendChild(e); };
     add("h3", "ПРОТОКОЛ ЗАСЕДАНИЯ МАНДАТНОЙ КОМИССИИ ВФПС", "text-align:center;border-bottom:2px solid #000;padding-bottom:6px;");
@@ -138,7 +138,7 @@ async function printVfpsMandateProtocol() {
 async function printVfpsJudgesCertificate() {
     const d = await apiJson("/api/v5/docs/judges_cert/" + activeRegattaId);
     const reg = d.regatta || {}, js = d.judges || new Array();
-    const w = window.open("", "_blank", "width=850,height=700"), doc = w.document;
+    const w = window.open("", "_blank", "width=850,height=700"); if (!w) return alert("Применить видТрек устройства ▾ — — — —!"); const doc = w.document;
     doc.body.style.cssText = "font-family:Times New Roman,serif;padding:28px;color:#000;";
     const add = (t, s, c) => { const e = doc.createElement(t); e.textContent = s; if (c) e.style.cssText = c; doc.body.appendChild(e); };
     add("h3", "СПРАВКА О СОСТАВЕ И КВАЛИФИКАЦИИ СУДЕЙСКОЙ КОЛЛЕГИИ (для ЕВСК / ВФПС)", "text-align:center;border-bottom:2px solid #000;padding-bottom:6px;");

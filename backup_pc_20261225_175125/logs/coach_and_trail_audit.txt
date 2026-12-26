@@ -1,0 +1,152 @@
+=== openUnifiedCoachModal (4) ===
+_audit_dump\pc\server_backend\v5_pro_analytics.js:23: window.openUnifiedCoachModal = function() {
+audit_bundle\pc\v5_pro_analytics.js:23: window.openUnifiedCoachModal = function() {
+server_backend\coach_analytics.js:40: btn.onclick = function () { if (window.openUnifiedCoachModal) { window.openUnifiedCoachModal(); } else { switchTab("coach"); refreshCoachSou
+server_backend\v5_pro_analytics.js:23: window.openUnifiedCoachModal = function() {
+=== mountCoachTabUI (6) ===
+_audit_dump\pc\server_backend\coach_analytics.js:30: function mountCoachTabUI() {
+_audit_dump\pc\server_backend\coach_analytics.js:201: setTimeout(mountCoachTabUI, 600);
+audit_bundle\pc\coach_analytics.js:30: function mountCoachTabUI() {
+audit_bundle\pc\coach_analytics.js:201: setTimeout(mountCoachTabUI, 600);
+server_backend\coach_analytics.js:30: function mountCoachTabUI() {
+server_backend\coach_analytics.js:201: setTimeout(mountCoachTabUI, 600);
+=== renderV5CoachZone (25) ===
+_audit_dump\pc\server_backend\v5_coach_edu.js:64: const _origCoachForEdu = renderV5CoachZone;
+_audit_dump\pc\server_backend\v5_coach_edu.js:65: renderV5CoachZone = async function () {
+_audit_dump\pc\server_backend\v5_nav_fix.js:56: else if (zoneId === "coach") renderV5CoachZone();
+_audit_dump\pc\server_backend\v5_pro_analytics.js:9: window.renderV5CoachZone = async function() {
+_audit_dump\pc\server_backend\v5_pro_analytics.js:57: await window.renderV5CoachZone();
+_audit_dump\pc\server_backend\v5_pro_analytics.js:65: await window.renderV5CoachZone();
+_audit_dump\pc\server_backend\v5_workspace.js:490: else if (activeOfficeZone === "coach") renderV5CoachZone();
+_audit_dump\pc\server_backend\v5_workspace.js:1078: async function renderV5CoachZone() {
+_audit_dump\pc\server_backend\v5_workspace.js:1138: "<div class='panel-section'><div class='section-header'><h3>📊 Дебрифинг и Аналитика (Sail Tactician Engine)</h3><button class='btn btn-dange
+_audit_dump\pc\server_backend\v5_workspace.js:1214: renderV5CoachZone();
+_audit_dump\pc\server_backend\v5_workspace.js:1292: renderV5CoachZone();
+_audit_dump\pc\server_backend\v5_workspace.js:2092: else if (curZ === 'coach' && typeof renderV5CoachZoneIn === 'function') renderV5CoachZoneIn(ob);
+audit_bundle\pc\v5_coach_edu.js:64: const _origCoachForEdu = renderV5CoachZone;
+audit_bundle\pc\v5_coach_edu.js:65: renderV5CoachZone = async function () {
+audit_bundle\pc\v5_nav_fix.js:56: else if (zoneId === "coach") renderV5CoachZone();
+audit_bundle\pc\v5_pro_analytics.js:9: window.renderV5CoachZone = async function() {
+audit_bundle\pc\v5_pro_analytics.js:57: await window.renderV5CoachZone();
+audit_bundle\pc\v5_pro_analytics.js:65: await window.renderV5CoachZone();
+audit_bundle\pc\v5_workspace.js:490: else if (activeOfficeZone === "coach") renderV5CoachZone();
+audit_bundle\pc\v5_workspace.js:1078: async function renderV5CoachZone() {
+audit_bundle\pc\v5_workspace.js:1138: "<div class='panel-section'><div class='section-header'><h3>📊 Дебрифинг и Аналитика (Sail Tactician Engine)</h3><button class='btn btn-dange
+audit_bundle\pc\v5_workspace.js:1214: renderV5CoachZone();
+audit_bundle\pc\v5_workspace.js:1292: renderV5CoachZone();
+audit_bundle\pc\v5_workspace.js:2092: else if (curZ === 'coach' && typeof renderV5CoachZoneIn === 'function') renderV5CoachZoneIn(ob);
+server_backend\v5_coach_edu.js:64: const _origCoachForEdu = renderV5CoachZone;
+=== /api/v5/coach/students (9) ===
+_audit_dump\pc\server_backend\v5_coach_edu.js:97: const stData = await apiJson("/api/v5/coach/students").catch(() => ({ students: new Array() }));
+_audit_dump\pc\server_backend\v5_workspace.js:1120: const stData = await apiJson("/api/v5/coach/students");
+_audit_dump\pc\server_backend\v5_workspace.js:1212: await apiJson("/api/v5/coach/students", { method: "POST", body: JSON.stringify({ full_name: fn, sail_number: document.getElementById("ch-st-
+audit_bundle\pc\v5_coach_edu.js:97: const stData = await apiJson("/api/v5/coach/students").catch(() => ({ students: new Array() }));
+audit_bundle\pc\v5_workspace.js:1120: const stData = await apiJson("/api/v5/coach/students");
+audit_bundle\pc\v5_workspace.js:1212: await apiJson("/api/v5/coach/students", { method: "POST", body: JSON.stringify({ full_name: fn, sail_number: document.getElementById("ch-st-
+server_backend\v5_coach_edu.js:97: const stData = await apiJson("/api/v5/coach/students").catch(() => ({ students: new Array() }));
+server_backend\v5_workspace.js:1027: const stData = await apiJson("/api/v5/coach/students");
+server_backend\v5_workspace.js:1119: await apiJson("/api/v5/coach/students", { method: "POST", body: JSON.stringify({ full_name: fn, sail_number: document.getElementById("ch-st-
+=== live_trail_history (25) ===
+_audit_dump\pc\apply_parus_v3_upgrade.py:265: c.execute("""CREATE TABLE IF NOT EXISTS live_trail_history (
+_audit_dump\pc\apply_parus_v3_upgrade.py:769: h_rows = conn.execute("SELECT client_id, lat, lon FROM live_trail_history ORDER BY id ASC").fetchall()
+_audit_dump\pc\apply_parus_v3_upgrade.py:1260: conn.execute("INSERT INTO live_trail_history (client_id, lat, lon, sog, ts) VALUES (?, ?, ?, ?, ?)", (client_id, lat, lon, sog, ts))
+_audit_dump\pc\apply_parus_v3_upgrade.py:1261: conn.execute("DELETE FROM live_trail_history WHERE client_id = ? AND id NOT IN (SELECT id FROM live_trail_history WHERE client_id = ? ORDER 
+_audit_dump\pc\apply_parus_v3_upgrade.py:1306: conn.execute("DELETE FROM live_trail_history")
+_audit_dump\pc\apply_parus_v3_upgrade.py:1425: conn.execute("INSERT INTO live_trail_history (client_id, lat, lon, sog, ts) VALUES (?, ?, ?, ?, ?)", (client_id, lat, lon, sog, time.time())
+_audit_dump\pc\apply_parus_v3_upgrade.py:1426: conn.execute("DELETE FROM live_trail_history WHERE client_id = ? AND id NOT IN (SELECT id FROM live_trail_history WHERE client_id = ? ORDER 
+_audit_dump\pc\server_backend\_archive_trash\fix_step1.py:281: c.execute("""CREATE TABLE IF NOT EXISTS live_trail_history (
+_audit_dump\pc\server_backend\_archive_trash\fix_step1.py:336: _ensure_column(conn, "live_trail_history", "sog REAL DEFAULT 0.0")
+_audit_dump\pc\server_backend\_archive_trash\fix_step1_map_and_speed.py:10: conn.execute("INSERT INTO live_trail_history (client_id, lat, lon, sog, ts) VALUES (?, ?, ?, ?, ?)", (client_id, lat, lon, sog, time.time())
+_audit_dump\pc\server_backend\_archive_trash\fix_step1_map_and_speed.py:11: conn.execute("DELETE FROM live_trail_history WHERE client_id = ? AND id NOT IN (SELECT id FROM live_trail_history WHERE client_id = ? ORDER 
+_audit_dump\pc\server_backend\_archive_trash\live_regatta_efir.py:73: for tbl in ("live_telemetry", "live_trail_history"):
+_audit_dump\pc\server_backend\_archive_trash\repair.py:43: conn.execute("DELETE FROM live_trail_history")
+_audit_dump\pc\server_backend\database.py:261: c.execute("CREATE TABLE IF NOT EXISTS live_trail_history (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id TEXT NOT NULL, lat REAL NOT NULL, 
+_audit_dump\pc\server_backend\server.py:305: conn.executemany("INSERT INTO live_trail_history (client_id, lat, lon, sog, ts) VALUES (?, ?, ?, ?, ?)", batch)
+_audit_dump\pc\server_backend\server.py:308: conn.execute("DELETE FROM live_trail_history WHERE client_id = ? AND id NOT IN (SELECT id FROM live_trail_history WHERE client_id = ? ORDER 
+_audit_dump\pc\server_backend\server.py:445: conn.execute("DELETE FROM live_trail_history")
+_audit_dump\pc\server_backend\server.py:641: conn.execute("DELETE FROM live_trail_history")
+_audit_dump\pc\server_backend\server.py:881: rows = conn.execute("SELECT lat, lon, sog, ts FROM live_trail_history WHERE client_id = ? ORDER BY id ASC", (client_id,)).fetchall()
+_audit_dump\pc\server_backend\SIMULATION\ORIGINAL.py:20: for t in ("race_protocols", "races", "entries", "regatta_classes", "regattas", "live_telemetry", "live_trail_history"):
+_audit_dump\pc\server_backend\SIMULATION\Simulation_1.py:111: for t in ("race_protocols", "races", "entries", "regatta_classes", "regattas", "live_telemetry", "live_trail_history"):
+_audit_dump\pc\server_backend\v5_pro_analytics.py:31: rows = conn.execute("SELECT lat, lon, sog, ts FROM live_trail_history WHERE client_id = ? ORDER BY id ASC", (client_id,)).fetchall()
+_audit_dump\pc\server_backend\v5_pro_analytics.py:32: cmp_rows = conn.execute("SELECT lat, lon, sog, ts FROM live_trail_history WHERE client_id = ? ORDER BY id ASC", (compare_id,)).fetchall() if
+apply_parus_v3_upgrade.py:265: c.execute("""CREATE TABLE IF NOT EXISTS live_trail_history (
+apply_parus_v3_upgrade.py:769: h_rows = conn.execute("SELECT client_id, lat, lon FROM live_trail_history ORDER BY id ASC").fetchall()
+=== coach_telemetry_logs (25) ===
+_audit_dump\pc\server_backend\database.py:384: "CREATE INDEX IF NOT EXISTS idx_coach_logs_sail ON coach_telemetry_logs(sail_number, race_num)",
+_audit_dump\pc\server_backend\SIMULATION\Simulation_1.py:244: safe_insert(c_log, "coach_telemetry_logs", {"race_num": r_num, "sail_number": bt["sail"], "coach_id": bt["coach_id"], "athlete_name": bt["he
+_audit_dump\pc\server_backend\v5_coaches_db.py:30: conn.execute("""CREATE TABLE IF NOT EXISTS coach_telemetry_logs (
+_audit_dump\pc\server_backend\v5_missing_routes.py:46: rows = [dict(x) for x in conn.execute("SELECT * FROM coach_telemetry_logs ORDER BY id DESC LIMIT 60").fetchall()]
+_audit_dump\pc\server_backend\v5_trener_docs.py:35: logs = [dict(x) for x in conn.execute("SELECT sail_number, avg_sog, avg_heel FROM coach_telemetry_logs").fetchall()]
+_audit_dump\pc\server_backend\v5_trener_docs.py:61: rows = [dict(r) for r in conn.execute("SELECT * FROM coach_telemetry_logs ORDER BY id DESC LIMIT 200").fetchall() if str(r["sail_number"]).u
+_audit_dump\pc\server_backend\v5_trener_docs.py:84: rows = [dict(r) for r in conn.execute("SELECT sail_number, avg_sog, avg_vmg, avg_heel, heel_std, avg_tack_loss_m FROM coach_telemetry_logs")
+_audit_dump\pc\server_backend\v5_trener_docs.py:185: rows = [dict(r) for r in conn.execute("SELECT race_num, sail_number, athlete_name, avg_sog, avg_vmg, avg_heel, heel_std, avg_rudder, avg_tac
+_audit_dump\pc\server_backend\v5_trener_docs.py:273: rows = [dict(r) for r in conn.execute("SELECT race_num, avg_vmg, avg_heel, heel_std, avg_rudder FROM coach_telemetry_logs WHERE UPPER(sail_n
+audit_bundle\infinix\data\data\com.termux\files\home\.parus_fast\server_backend\database.py:384: "CREATE INDEX IF NOT EXISTS idx_coach_logs_sail ON coach_telemetry_logs(sail_number, race_num)",
+audit_bundle\infinix\data\data\com.termux\files\home\.parus_fast\server_backend\v5_coaches_db.py:30: conn.execute("""CREATE TABLE IF NOT EXISTS coach_telemetry_logs (
+audit_bundle\infinix\data\data\com.termux\files\home\.parus_fast\server_backend\v5_missing_routes.py:46: rows = [dict(x) for x in conn.execute("SELECT * FROM coach_telemetry_logs ORDER BY id DESC LIMIT 60").fetchall()]
+audit_bundle\infinix\data\data\com.termux\files\home\.parus_fast\server_backend\v5_trener_docs.py:35: logs = [dict(x) for x in conn.execute("SELECT sail_number, avg_sog, avg_heel FROM coach_telemetry_logs").fetchall()]
+audit_bundle\infinix\data\data\com.termux\files\home\.parus_fast\server_backend\v5_trener_docs.py:61: rows = [dict(r) for r in conn.execute("SELECT * FROM coach_telemetry_logs ORDER BY id DESC LIMIT 200").fetchall() if str(r["sail_number"]).u
+audit_bundle\infinix\data\data\com.termux\files\home\.parus_fast\server_backend\v5_trener_docs.py:84: rows = [dict(r) for r in conn.execute("SELECT sail_number, avg_sog, avg_vmg, avg_heel, heel_std, avg_tack_loss_m FROM coach_telemetry_logs")
+audit_bundle\infinix\data\data\com.termux\files\home\.parus_fast\server_backend\v5_trener_docs.py:185: rows = [dict(r) for r in conn.execute("SELECT race_num, sail_number, athlete_name, avg_sog, avg_vmg, avg_heel, heel_std, avg_rudder, avg_tac
+audit_bundle\infinix\data\data\com.termux\files\home\.parus_fast\server_backend\v5_trener_docs.py:273: rows = [dict(r) for r in conn.execute("SELECT race_num, avg_vmg, avg_heel, heel_std, avg_rudder FROM coach_telemetry_logs WHERE UPPER(sail_n
+audit_bundle\pc\database.py:384: "CREATE INDEX IF NOT EXISTS idx_coach_logs_sail ON coach_telemetry_logs(sail_number, race_num)",
+audit_bundle\pc\v5_coaches_db.py:30: conn.execute("""CREATE TABLE IF NOT EXISTS coach_telemetry_logs (
+audit_bundle\pc\v5_missing_routes.py:46: rows = [dict(x) for x in conn.execute("SELECT * FROM coach_telemetry_logs ORDER BY id DESC LIMIT 60").fetchall()]
+audit_bundle\pc\v5_trener_docs.py:35: logs = [dict(x) for x in conn.execute("SELECT sail_number, avg_sog, avg_heel FROM coach_telemetry_logs").fetchall()]
+audit_bundle\pc\v5_trener_docs.py:61: rows = [dict(r) for r in conn.execute("SELECT * FROM coach_telemetry_logs ORDER BY id DESC LIMIT 200").fetchall() if str(r["sail_number"]).u
+audit_bundle\pc\v5_trener_docs.py:84: rows = [dict(r) for r in conn.execute("SELECT sail_number, avg_sog, avg_vmg, avg_heel, heel_std, avg_tack_loss_m FROM coach_telemetry_logs")
+audit_bundle\pc\v5_trener_docs.py:185: rows = [dict(r) for r in conn.execute("SELECT race_num, sail_number, athlete_name, avg_sog, avg_vmg, avg_heel, heel_std, avg_rudder, avg_tac
+audit_bundle\pc\v5_trener_docs.py:273: rows = [dict(r) for r in conn.execute("SELECT race_num, avg_vmg, avg_heel, heel_std, avg_rudder FROM coach_telemetry_logs WHERE UPPER(sail_n
+=== Ebobo (25) ===
+_audit_dump\pc\server_backend\apk_selftest.py:31: "/api/v5/trener_docs/debrief_journal?coach=Ebobo",
+_audit_dump\pc\server_backend\apk_selftest.py:32: "/api/v5/trener_docs/roster?coach=Ebobo",
+_audit_dump\pc\server_backend\apk_selftest.py:48: "coach_name": "Ebobo",
+_audit_dump\pc\server_backend\coach_learning_engine.py:7: safe = "".join(c for c in (coach or "Ebobo") if c.isalnum() or c in ("_", "-")) or "Ebobo"
+_audit_dump\pc\server_backend\coach_learning_engine.py:24: def load_learning_state(coach: str = "Ebobo") -> dict:
+_audit_dump\pc\server_backend\coach_learning_engine.py:28: def apply_experience_to_fleet(fleet: list, coach: str = "Ebobo") -> list:
+_audit_dump\pc\server_backend\server.py:777: ce.execute("INSERT INTO entries (regatta_id, class_id, sail_number, helm_name, birth_year, rank_title, vfps_id, coach_name, city, club_name,
+_audit_dump\pc\server_backend\SIMULATION\ORIGINAL.py:59: cle.record_post_race_learning("Ebobo", r_idx, [{"cid": f"OPTI_{101+i}", "sail": crews[i][0], "helm": crews[i][1], "coach_name": "Ebobo", "bo
+_audit_dump\pc\server_backend\SIMULATION\Simulation_1.py:96: d = {"boat_class": "Оптимист", "boats_count": 10, "races_count": 5, "prep_flag": "P", "age_min": 9, "age_max": 14, "coach": "Ebobo"}
+_audit_dump\pc\server_backend\SIMULATION\Simulation_1.py:127: fleet.append({"cid": f"OPTI_{num}", "sail": sail, "helm": helm, "coach_id": "Ebobo", "coach_name": _sc["coach"], "weight_kg": round(20.0 + 3
+_audit_dump\pc\server_backend\SIMULATION\Simulation_1.py:130: _rp = r"C:\PaRUS_Clean\trener_Docs\Ebobo\roster.json"
+_audit_dump\pc\server_backend\v5_missing_routes.py:106: _DEFAULT_SIM_CFG = {"boat_class": "Оптимист", "boats_count": 10, "races_count": 5, "prep_flag": "P", "age_min": 9, "age_max": 14, "coach": "
+_audit_dump\pc\server_backend\v5_missing_routes.py:116: return names or ["Ebobo"]
+_audit_dump\pc\server_backend\v5_trener_docs.py:10: DEFAULT_COACH = {"nick": "Ebobo", "city": "Далекий", "team": "Неутомимые", "region": "УРФО"}
+_audit_dump\pc\server_backend\v5_trener_docs.py:14: safe = "".join(c for c in (nick or "Ebobo") if c.isalnum() or c in ("_", "-")) or "Ebobo"
+_audit_dump\pc\server_backend\v5_trener_docs.py:20: d = _coach_dir("Ebobo")
+_audit_dump\pc\server_backend\v5_trener_docs.py:29: async def get_trener_roster(coach: str = "Ebobo"):
+_audit_dump\pc\server_backend\v5_trener_docs.py:48: coach = str(payload.get("coach") or "Ebobo")
+_audit_dump\pc\server_backend\v5_trener_docs.py:58: async def compare_trener_tracks(coach: str = "Ebobo", sails: str = "RUS 101"):
+_audit_dump\pc\server_backend\v5_trener_docs.py:74: coach = str(payload.get("coach") or "Ebobo")
+_audit_dump\pc\server_backend\v5_trener_docs.py:153: async def list_trener_plans(coach: str = "Ebobo"):
+_audit_dump\pc\server_backend\v5_trener_docs.py:178: async def get_debrief_journal(coach: str = "Ebobo", boat_class: str = ""):
+_audit_dump\pc\server_backend\v5_trener_docs.py:216: coach = str(payload.get("coach") or "Ebobo")
+_audit_dump\pc\server_backend\v5_trener_docs.py:227: async def get_athlete_evolution(coach: str = "Ebobo", sail: str = "RUS 101", date_from: str = "", date_to: str = ""):
+_audit_dump\pc\server_backend\v5_trener_docs.py:297: coach = str(payload.get("coach") or "Ebobo")
+=== create_regatta (25) ===
+_audit_dump\pc\apply_parus_v3_upgrade.py:973: async def api_create_regatta(payload: dict):
+_audit_dump\pc\server_backend\_archive_trash\e2e_regatta_test.py:18: r1 = api("/api/v5/judge/create_regatta", "POST", {
+_audit_dump\pc\server_backend\_archive_trash\e2e_regatta_test.py:45: r2 = api("/api/v5/judge/create_regatta", "POST", {
+_audit_dump\pc\server_backend\_archive_trash\e2e_regatta_test.py:81: r3 = api("/api/v5/judge/create_regatta", "POST", {
+_audit_dump\pc\server_backend\_archive_trash\internal_core_sim.py:52: reg = api("/api/v5/judge/create_regatta", "POST", {"pin_id": 1, "name": "Тест-Регата 2 Оптимиста (5 гонок)"})
+_audit_dump\pc\server_backend\_archive_trash\live_regatta_efir.py:78: reg = _post("/api/v5/judge/create_regatta", {
+_audit_dump\pc\server_backend\_archive_trash\multi_format_e2e_test.py:18: r1 = api("/api/v5/judge/create_regatta", "POST", {
+_audit_dump\pc\server_backend\_archive_trash\multi_format_e2e_test.py:45: r2 = api("/api/v5/judge/create_regatta", "POST", {
+_audit_dump\pc\server_backend\_archive_trash\multi_format_e2e_test.py:81: r3 = api("/api/v5/judge/create_regatta", "POST", {
+_audit_dump\pc\server_backend\_archive_trash\multi_format_e2e_test.py:101: r4 = api("/api/v5/judge/create_regatta", "POST", {
+_audit_dump\pc\server_backend\_archive_trash\multi_format_e2e_test.py:126: r5 = api("/api/v5/judge/create_regatta", "POST", {
+_audit_dump\pc\server_backend\_archive_trash\sim_5classes_and_team.py:19: reg = api("/api/v5/judge/create_regatta", "POST", {
+_audit_dump\pc\server_backend\_archive_trash\sim_6classes_15races.py:80: def create_regatta_db(fleet):
+_audit_dump\pc\server_backend\_archive_trash\sim_6classes_15races.py:88: res = api("/api/v5/judge/create_regatta", "POST", {"pin_id": 1, "name": "Большая Регата оз. Синара — 6 классов (15 гонок)"})
+_audit_dump\pc\server_backend\_archive_trash\sim_6classes_15races.py:143: reg_id, cls_map = create_regatta_db(fleet)
+_audit_dump\pc\server_backend\_archive_trash\sim_boat.py:74: def create_regatta_series(series_num):
+_audit_dump\pc\server_backend\_archive_trash\sim_boat.py:126: reg_id = create_regatta_series(series_num)
+_audit_dump\pc\server_backend\_archive_trash\ui_deep_audit.py:16: print("[DB OK] Схема БД дополнена недостающими столбцами для v5_create_regatta!")
+_audit_dump\pc\server_backend\_archive_trash\ui_deep_audit.py:35: reg_res = req_json("/api/v5/judge/create_regatta", "POST", {
+_audit_dump\pc\server_backend\full_rules_audit_e2e.py:55: reg_res = api("/api/v5/judge/create_regatta", "POST", {
+_audit_dump\pc\server_backend\server.py:470: async def api_create_regatta(payload: dict):
+_audit_dump\pc\server_backend\SIMULATION\ORIGINAL.py:24: rid = int(_post("/api/v5/judge/create_regatta", {"pin_id": 1, "name": "Декабрьская регата (ORIGINAL)"})["regatta_id"])
+_audit_dump\pc\server_backend\SIMULATION\Simulation_1.py:114: rid = int(_post("/api/v5/judge/create_regatta", {"pin_id": 1, "name": 'Новая регата Симуляция "*"'}).get("regatta_id") or 1)
+_audit_dump\pc\server_backend\v5_office_api.py:102: @router.post("/judge/create_regatta")
+_audit_dump\pc\server_backend\v5_office_api.py:103: async def v5_create_regatta(payload: dict):

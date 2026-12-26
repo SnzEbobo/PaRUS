@@ -1,0 +1,201 @@
+{
+  "coach_ui_buttons_and_links": [
+    {
+      "file": "coach_analytics.js",
+      "label": "↻",
+      "wired": true
+    },
+    {
+      "file": "coach_analytics.js",
+      "label": "Разбор",
+      "wired": true
+    },
+    {
+      "file": "coach_analytics.js",
+      "label": "Очистить слой трека",
+      "wired": true
+    },
+    {
+      "file": "v5_coach_edu.js",
+      "label": "📖 Программа и конспект (12 тем)",
+      "wired": true
+    },
+    {
+      "file": "v5_coach_edu.js",
+      "label": "📝 ТЕСТЫ (Квалификационный экзамен)",
+      "wired": true
+    },
+    {
+      "file": "v5_docs_hub.js",
+      "label": "\" + (obj.doc_title || fn).slice(0, 38) + \" \" + (pgs ? pgs + ",
+      "wired": true
+    },
+    {
+      "file": "v5_slesarka_sim.js",
+      "label": "????????",
+      "wired": true
+    },
+    {
+      "file": "v5_trener_cabinet.js",
+      "label": "По датам",
+      "wired": true
+    },
+    {
+      "file": "v5_trener_cabinet.js",
+      "label": "Весь период",
+      "wired": true
+    }
+  ],
+  "coach_api_endpoints_called": [
+    "/api/v5/coach/students",
+    "/api/v5/coach/training",
+    "/api/v5/coach/drills",
+    "/api/analytics/live/",
+    "/api/analytics/track/"
+  ],
+  "coach_api_endpoints_defined": [
+    "/api/v5/coach/group_debrief",
+    "/api/analytics/live/{client_id}",
+    "/api/analytics/track/{filename}",
+    "/api/v5/pro_analytics/{client_id}",
+    "/api/v5/coach/drills",
+    "/api/v5/coach/entries/{regatta_id}"
+  ],
+  "ebobo_files": {
+    "debrief_journal.json": {
+      "size_bytes": 188300,
+      "entries_count": 49,
+      "latest": {
+        "ts": "24.12.2026 04:33",
+        "note": "Авто-обучение Гн#1 · план plan_1798010799.json",
+        "trends": []
+      }
+    },
+    "learning_state.json": {
+      "size_bytes": 6887,
+      "boats_learned": 10,
+      "sample": [
+        {
+          "sail": "RUS 101",
+          "athlete": "Соколов Егор",
+          "xp": 300,
+          "level": 4,
+          "races": 12,
+          "skill_bonus": 0.036,
+          "opt_twa": 45.0,
+          "heel_trim": 1.0,
+          "start_frac": 0.1,
+          "last_vmg": 1.68,
+          "last_heel": 11.8,
+          "active_plan_mode": "auto",
+          "active_plan_file": "plan_1798010799.json",
+          "smart_interpretation": "Перекос линии (Bias): -7.9° (-1.9 м) · Выгоднее: Старт. буй. План: auto (plan_1798010799.json). Опт. TWA 45.0° · крен 11.8° · Уровень 6 (XP 540).",
+          "verdict": "РОСТ ЭФФЕКТИВНОСТИ"
+        },
+        {
+          "sail": "RUS 102",
+          "athlete": "Иванов Иван",
+          "xp": 540,
+          "level": 6,
+          "races": 12,
+          "skill_bonus": 0.066,
+          "opt_twa": 45.0,
+          "heel_trim": 1.0,
+          "start_frac": 0.122,
+          "last_vmg": 1.45,
+          "last_heel": 11.9,
+          "active_plan_mode": "auto",
+          "active_plan_file": "plan_1798010799.json",
+          "smart_interpretation": "Перекос линии (Bias): -7.9° (-1.9 м) · Выгоднее: Старт. буй. План: auto (plan_1798010799.json). Опт. TWA 45.0° · крен 11.9° · Уровень 6 (XP 540).",
+          "verdict": "РОСТ ЭФФЕКТИВНОСТИ"
+        },
+        {
+          "sail": "RUS 103",
+          "athlete": "Смирнова Анна",
+          "xp": 540,
+          "level": 6,
+          "races": 12,
+          "skill_bonus": 0.066,
+          "opt_twa": 45.0,
+          "heel_trim": 1.0,
+          "start_frac": 0.167,
+          "last_vmg": 1.46,
+          "last_heel": 11.6,
+          "active_plan_mode": "auto",
+          "active_plan_file": "plan_1798010799.json",
+          "smart_interpretation": "Перекос линии (Bias): -7.9° (-1.9 м) · Выгоднее: Старт. буй. План: auto (plan_1798010799.json). Опт. TWA 45.0° · крен 11.6° · Уровень 6 (XP 540).",
+          "verdict": "РОСТ ЭФФЕКТИВНОСТИ"
+        }
+      ]
+    },
+    "plans\\plan_1797988179.json": {
+      "size_bytes": 726
+    },
+    "plans\\plan_1797988181.json": {
+      "size_bytes": 726
+    },
+    "plans\\plan_1797988182.json": {
+      "size_bytes": 726
+    },
+    "plans\\plan_1797988183.json": {
+      "size_bytes": 726
+    },
+    "plans\\plan_1797988222.json": {
+      "size_bytes": 726
+    },
+    "plans\\plan_1797988223.json": {
+      "size_bytes": 726
+    },
+    "plans\\plan_1797988224.json": {
+      "size_bytes": 726
+    },
+    "plans\\plan_1797988290.json": {
+      "size_bytes": 726
+    },
+    "plans\\plan_1797988336.json": {
+      "size_bytes": 758
+    },
+    "plans\\plan_1797989078.json": {
+      "size_bytes": 726
+    },
+    "plans\\plan_1797991519.json": {
+      "size_bytes": 784
+    },
+    "plans\\plan_1797991659.json": {
+      "size_bytes": 779
+    },
+    "plans\\plan_1797993891.json": {
+      "size_bytes": 965
+    },
+    "plans\\plan_1797993911.json": {
+      "size_bytes": 789
+    },
+    "plans\\plan_1797996622.json": {
+      "size_bytes": 3429
+    },
+    "plans\\plan_1797999824.json": {
+      "size_bytes": 2083
+    },
+    "plans\\plan_1797999833.json": {
+      "size_bytes": 2084
+    },
+    "plans\\plan_1798010799.json": {
+      "size_bytes": 3526
+    },
+    "roster.json": {
+      "size_bytes": 3169,
+      "athletes_count": 10
+    }
+  },
+  "sqlite_ebobo_stats": {
+    "parus.db": {
+      "entries_ebobo": 100,
+      "telemetry_rows_ebobo": 504,
+      "telemetry_distinct_races": 5
+    },
+    "parus_regatta.db": {
+      "entries_ebobo": 0
+    }
+  },
+  "fleet_brain_count": 10
+}

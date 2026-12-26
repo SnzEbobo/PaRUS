@@ -1,0 +1,110 @@
+/* === PaRUS v5.0 CLEAN PRO THEME === */
+:root {
+  --bg-main: #070b14;
+  --bg-panel: #0f172a;
+  --bg-input: #1e293b;
+  --border-subtle: #334155;
+  --accent-cyan: #38bdf8;
+  --accent-green: #22c55e;
+  --accent-red: #ef4444;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+
+body {
+  padding-top: 48px !important;
+  padding-bottom: 28px !important;
+  background: var(--bg-main) !important;
+  color: var(--text-main) !important;
+}
+
+/* Единая чистая верхняя панель */
+#v5-topbar {
+  height: 48px !important;
+  background: #090d16 !important;
+  border-bottom: 1px solid #1e293b !important;
+  z-index: 3000 !important;
+  padding: 0 14px !important;
+}
+
+/* Компактная вторая панель управления гонкой */
+header.topbar {
+  height: 44px !important;
+  background: #0f172a !important;
+  border-bottom: 1px solid #1e293b !important;
+  padding: 0 12px !important;
+}
+header.topbar .nav-tabs { display: none !important; }
+
+.workspace {
+  height: calc(100vh - 48px - 44px - 28px) !important;
+}
+
+/* Контрастность всех форм, селектов и плейсхолдеров */
+input, select, textarea {
+  background-color: var(--bg-input) !important;
+  color: var(--text-main) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 6px !important;
+  padding: 6px 10px !important;
+  font-size: 13px !important;
+}
+input::placeholder, textarea::placeholder {
+  color: #94a3b8 !important;
+  opacity: 1 !important;
+}
+input:focus, select:focus, textarea:focus {
+  outline: none !important;
+  border-color: var(--accent-cyan) !important;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25) !important;
+}
+
+/* Исправление модальных окон (Офис регаты / Кабинеты) */
+#v5-modal-overlay {
+  background: rgba(2, 6, 23, 0.88) !important;
+  backdrop-filter: blur(6px) !important;
+  z-index: 4000 !important;
+}
+#v5-modal-overlay > div {
+  background: #0f172a !important;
+  border: 1px solid #475569 !important;
+  color: var(--text-main) !important;
+}
+#v5-modal-body {
+  background: #0b1120 !important;
+  color: var(--text-main) !important;
+}
+
+/* Убираем дублирующий нижний лидерборд, оставляем плавающий HUD на карте */
+#v5-bottom-ribbon { display: none !important; }
+
+/* Аккуратный компактный футер статуса */
+#v5-footer {
+  height: 28px !important;
+  background: #090d16 !important;
+  border-top: 1px solid #1e293b !important;
+  font-size: 11px !important;
+  color: #94a3b8 !important;
+  z-index: 2500 !important;
+}
+
+/* Плавающий лидерборд SailGP в левом верхнем углу карты */
+.sailgp-hud-top {
+  top: 12px !important;
+  left: 12px !important;
+  background: rgba(9, 13, 22, 0.92) !important;
+  border: 1px solid rgba(56, 189, 248, 0.4) !important;
+  border-radius: 10px !important;
+}
+
+/* PaRUS contrast fix for white/light buttons */
+button[style*='background:#fff'], button[style*='background: #fff'], button[style*='background:#ffffff'], button[style*='background: #ffffff'], button[style*='background:white'], button[style*='background: white'], button[style*='#f8fafc'], button[style*='#f1f5f9'], button[style*='#e2e8f0'] {
+  color: #0f172a !important;
+}
+
+/* PaRUS Step 1: full contrast for Bootstrap-style button classes */
+.btn-primary { background: #0284c7 !important; color: #ffffff !important; border: 1px solid #38bdf8 !important; }
+.btn-secondary { background: #1e293b !important; color: #f8fafc !important; border: 1px solid #475569 !important; }
+.btn-success { background: #16a34a !important; color: #ffffff !important; border: 1px solid #4ade80 !important; }
+.btn-danger { background: #dc2626 !important; color: #ffffff !important; border: 1px solid #f87171 !important; }
+.btn-warning { background: #d97706 !important; color: #ffffff !important; border: 1px solid #fbbf24 !important; }

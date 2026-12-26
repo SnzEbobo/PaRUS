@@ -1,3 +1,7 @@
+import os as _os, sys as _sys
+_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+if _ROOT not in _sys.path:
+    _sys.path.insert(0, _ROOT)
 import os, json, time, random, asyncio, urllib.request, websockets
 from database import get_db, new_uuid, now_ms, safe_insert
 
@@ -17,8 +21,12 @@ def _post(path, payload):
 
 def setup_december_regatta():
     conn = get_db()
-    for t in ("race_protocols", "races", "entries", "regatta_classes", "regattas", "live_telemetry", "live_trail_history"):
-        conn.execute(f"DELETE FROM {t}")
+    if os.environ.get("PARUS_SIM_RESET_DB") == "1":
+        for t in ("race_protocols", "races", "entries", "regatta_classes", "regattas", "live_telemetry", "live_trail_history"):
+            conn.execute(f"DELETE FROM {t}")
+    else:
+        for t in ("live_telemetry", "live_trail_history"):
+            conn.execute(f"DELETE FROM {t}")
     conn.execute("UPDATE regatta_state SET marks_json=?, wind_dir_deg=0, wind_speed_kts=9.5, prep_flag='I', prep_duration_sec=30 WHERE id=1", (json.dumps(MARKS, ensure_ascii=False),))
     conn.commit(); conn.close()
     rid = int(_post("/api/v5/judge/create_regatta", {"pin_id": 1, "name": "Декабрьская регата (ORIGINAL)"})["regatta_id"])

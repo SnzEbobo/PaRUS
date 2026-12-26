@@ -1,6 +1,7 @@
-import json, os
+import json
+import os
 
-RULES_DIR = r"C:\PaRUS_Clean\rules_base"
+RULES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "rules_base"))
 SPECS_JSON = os.path.join(RULES_DIR, "class_specs_v5.json")
 
 DEFAULT_SPECS = {
@@ -42,15 +43,20 @@ DEFAULT_SPECS = {
     }
 }
 
-def load_all_class_specs() -> dict:
+_SPECS_CACHE = None
+
+def load_all_class_specs(force_reload: bool = False) -> dict:
+    global _SPECS_CACHE
+    if _SPECS_CACHE is not None and not force_reload:
+        return _SPECS_CACHE
     specs = {k: dict(v) for k, v in DEFAULT_SPECS.items()}
     if os.path.isdir(RULES_DIR):
-        for cname, info in specs.items():
-            doc_path = os.path.join(RULES_DIR, info["source_doc"])
-            info["doc_verified"] = os.path.exists(doc_path)
+        for info in specs.values():
+            info["doc_verified"] = os.path.exists(os.path.join(RULES_DIR, info["source_doc"]))
     os.makedirs(RULES_DIR, exist_ok=True)
     with open(SPECS_JSON, "w", encoding="utf-8") as f:
         json.dump(specs, f, ensure_ascii=False, indent=2)
+    _SPECS_CACHE = specs
     return specs
 
 def get_class_spec(boat_class: str) -> dict:

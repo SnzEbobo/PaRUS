@@ -1,3 +1,7 @@
+import os as _os, sys as _sys
+_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+if _ROOT not in _sys.path:
+    _sys.path.insert(0, _ROOT)
 import os, json, time, math, asyncio, urllib.request, statistics, websockets
 from database import get_db, new_uuid, now_ms, safe_insert
 import v5_coaches_db as vcd
@@ -6,7 +10,8 @@ import wind_shadow as wsh
 import coach_learning_engine as cle
 from SIMULATION import fleet_ai as fai
 
-BASE_HTTP, WS_BASE = "http://localhost:8000", "ws://localhost:8000/ws/racer"
+BASE_HTTP = os.environ.get("PARUS_BASE_HTTP", "http://127.0.0.1:8000")
+WS_BASE = os.environ.get("PARUS_WS_BASE", "ws://127.0.0.1:8000/ws/racer")
 
 def _post(path, payload):
     try:
@@ -44,20 +49,47 @@ def _intersect(p1, p2, q1, q2):
     return (ccw(p1, q1, q2) != ccw(p2, q1, q2)) and (ccw(p1, p2, q1) != ccw(p1, p2, q2))
 
 
+
+def _safe_jload(path, default):
+    if not os.path.exists(path):
+        return default
+    try:
+        with open(path, encoding='utf-8') as _f:
+            _t = _f.read().strip()
+            return json.loads(_t) if _t else default
+    except Exception:
+        return default
+
+def _safe_jdump(path, obj, indent=None):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as _f:
+        json.dump(obj, _f, ensure_ascii=False, indent=indent)
+    os.replace(tmp, path)
+
 _LAST_MARKS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "last_marks.json")
 def read_live_course():
     conn = get_db()
     rs = conn.execute("SELECT marks_json, wind_dir_deg, wind_speed_kts FROM regatta_state WHERE id=1").fetchone()
     conn.close()
     raw = json.loads(rs["marks_json"]) if (rs and rs["marks_json"]) else {}
-    saved = json.load(open(_LAST_MARKS_FILE, encoding="utf-8")) if os.path.exists(_LAST_MARKS_FILE) else {}
+    saved = {}
+    if os.path.exists(_LAST_MARKS_FILE):
+        try:
+            with open(_LAST_MARKS_FILE, encoding="utf-8") as _mf:
+                _txt = _mf.read().strip()
+                if _txt:
+                    saved = json.loads(_txt)
+        except Exception:
+            saved = {}
     pick = lambda *ks: next((raw[k] for k in ks if isinstance(raw.get(k), dict) and raw[k].get("lat") and raw[k].get("lon")), None)
     cur = {"rc": pick("rc_boat", "rc") or saved.get("rc") or {"lat": 56.088736, "lon": 60.73066}, "sp": pick("start_pin", "pin") or saved.get("sp") or {"lat": 56.088727, "lon": 60.729962}, "m1": pick("mark_1", "m1") or saved.get("m1") or {"lat": 56.089526, "lon": 60.730222}, "m2": pick("mark_2", "m2") or saved.get("m2") or {"lat": 56.087467, "lon": 60.73018}}
-    cur["frc"] = pick("finish_rc", "frc") or saved.get("frc") or cur["rc"]
-    cur["fpin"] = pick("finish_pin", "fpin") or saved.get("fpin") or cur["sp"]
-    json.dump(cur, open(_LAST_MARKS_FILE, "w", encoding="utf-8"), ensure_ascii=False)
+    cur["frc"] = pick("finish_rc", "frc") or saved.get("frc") or {"lat": round(float(cur["rc"]["lat"]) + 0.00045, 6), "lon": float(cur["rc"]["lon"])}
+    cur["fpin"] = pick("finish_pin", "fpin") or saved.get("fpin") or {"lat": round(float(cur["sp"]["lat"]) + 0.00045, 6), "lon": float(cur["sp"]["lon"])}
+    with open(_LAST_MARKS_FILE, "w", encoding="utf-8") as _wf:
+        json.dump(cur, _wf, ensure_ascii=False)
     _wp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wind_config.json")
-    _wc = json.load(open(_wp, encoding="utf-8")) if os.path.exists(_wp) else {}
+    _wc = _safe_jload(_wp, {})
     _wd = float(_wc["wind_dir_deg"]) if "wind_dir_deg" in _wc else float(rs["wind_dir_deg"] or 0.0)
     _ws = float(_wc["wind_speed_kts"]) if "wind_speed_kts" in _wc else float(rs["wind_speed_kts"] or 12.0)
     cur["_gust_pct"] = float(_wc.get("gust_pct", 15.0))
@@ -78,7 +110,7 @@ def _compute_line_bias(m, wd):
     return round(bias_deg, 1), gain_m, fav_frac
 
 def _update_fleet_brain(boats, m, wd):
-    brain = json.load(open(_BRAIN_FILE, encoding="utf-8")) if os.path.exists(_BRAIN_FILE) else {}
+    brain = _safe_jload(_BRAIN_FILE, {})
     bdeg, bgain, bfrac = _compute_line_bias(m, wd)
     for bt in boats:
         ah = round(statistics.mean(bt["heel_log"]), 1) if bt.get("heel_log") else 10.0
@@ -88,14 +120,14 @@ def _update_fleet_brain(boats, m, wd):
         next_frac = max(0.10, min(0.90, round(0.50 + span + (int(bt["cid"].split("_")[-1]) - 105.5) * 0.045, 3)))
         brain[bt["cid"]] = {"sail": bt["sail"], "opt_twa": opt_twa, "heel_trim": trim_k, "start_frac": next_frac, "bias_deg": bdeg, "bias_m": bgain, "avg_heel": ah}
         bt["frac"] = next_frac
-    json.dump(brain, open(_BRAIN_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    _safe_jdump(_BRAIN_FILE, brain, indent=2)
     return brain
 
 def _load_sim_cfg():
     cp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sim_config.json")
     d = {"boat_class": "Оптимист", "boats_count": 10, "races_count": 5, "prep_flag": "P", "age_min": 9, "age_max": 14, "coach": "Ebobo"}
     if os.path.exists(cp):
-        d.update(json.load(open(cp, encoding="utf-8")))
+        d.update(_safe_jload(cp, {}))
     return d
 
 def setup_opti_regatta():
@@ -104,12 +136,19 @@ def setup_opti_regatta():
         _c = sqlite3.connect(_db)
         _row = _c.execute("SELECT id FROM regattas ORDER BY id DESC LIMIT 1").fetchone()
         _c.close()
-        if _row:
+        if _row and False:
             return _row[0], []
     vcd.init_coaches_tables()
     conn = get_db()
-    for t in ("race_protocols", "races", "entries", "regatta_classes", "regattas", "live_telemetry", "live_trail_history"):
-        conn.execute(f"DELETE FROM {t}")
+    if os.environ.get("PARUS_SIM_RESET_DB") == "1":
+        for t in ("race_protocols", "races", "entries", "regatta_classes", "regattas", "live_telemetry", "live_trail_history"):
+            conn.execute(f"DELETE FROM {t}")
+    else:
+        for t in ("live_telemetry", "live_trail_history"):
+            try:
+                conn.execute(f"DELETE FROM {t}")
+            except Exception:
+                pass
     conn.commit(); conn.close()
     rid = int(_post("/api/v5/judge/create_regatta", {"pin_id": 1, "name": 'Новая регата Симуляция "*"'}).get("regatta_id") or 1)
     conn = get_db()
@@ -127,14 +166,14 @@ def setup_opti_regatta():
         fleet.append({"cid": f"OPTI_{num}", "sail": sail, "helm": helm, "coach_id": "Ebobo", "coach_name": _sc["coach"], "weight_kg": round(20.0 + 30.0 * i / 9.0, 1), "heel_cur": 8.0, "skill": 0.94 + 0.013 * i})
     conn.execute("UPDATE entries SET division='Младшие девочки' WHERE regatta_id=? AND sail_number IN ('RUS 107', 'RUS 105')", (rid,))
     conn.commit(); conn.close()
-    _rp = r"C:\PaRUS_Clean\trener_Docs\Ebobo\roster.json"
+    _rp = os.path.abspath(os.path.join(_ROOT, "..", "trener_Docs", "Ebobo", "roster.json"))
     if os.path.exists(_rp):
         _wmap = {a["sail_number"]: float(a.get("weight_kg") or 35.0) for a in json.load(open(_rp, encoding="utf-8")).get("athletes", [])}
         for _fl in fleet:
             if _fl["sail"] in _wmap:
                 _fl["weight_kg"] = _wmap[_fl["sail"]]
     if os.path.exists(_BRAIN_FILE):
-        _old_b = json.load(open(_BRAIN_FILE, encoding="utf-8"))
+        _old_b = _safe_jload(_BRAIN_FILE, {})
         for _fl in fleet:
             if _fl["cid"] in _old_b and isinstance(_old_b[_fl["cid"]], dict):
                 _fl["advice"] = _old_b[_fl["cid"]]
@@ -148,6 +187,9 @@ async def run_simulation():
     _pol = sm.build_polar_from_logs(())
     while True:
         rid, fleet = setup_opti_regatta()
+        if not fleet:
+            await asyncio.sleep(2.0)
+            continue
         sockets = {b["cid"]: await websockets.connect(f"{WS_BASE}/{b['cid']}", ping_interval=None) for b in fleet}
         for r_num in range(1, max(1, min(15, int(_load_sim_cfg()['races_count']))) + 1):
             conn = get_db()
@@ -207,9 +249,16 @@ async def run_simulation():
                     max_t = 34.0 * dt if b["stage"] in ("LEG1_BEAT", "LEG3_FINISH") else 22.0 * dt
                     turn = max(-max_t, min(max_t, _adiff(dcog, b["hdg"]))); b["hdg"] = (b["hdg"] + turn + 360.0) % 360.0
                     twa_s = _adiff(b["hdg"], wd); twa = abs(twa_s); ws_eff = min(26.0, max(2.0, ws)); v_hull = 2.43 * math.sqrt(2.31); sa_disp = 3.3 / ((35.0 + 42.0) / 1000.0) ** (2.0 / 3.0); loc_gust = 1.0 + 0.14 * math.sin((b["lat"] - float(m["sp"]["lat"])) * 18000.0 + elapsed * 0.23) * math.cos((b["lon"] - float(m["sp"]["lon"])) * 14000.0 - elapsed * 0.19)
-                    _fstates = [wsh.BoatState(x["cid"], "optimist", (x["lon"] - float(m["sp"]["lon"])) * 62000.0, (x["lat"] - float(m["sp"]["lat"])) * 111132.0, x["sog"] * 0.5144 * math.sin(math.radians(x["hdg"])), x["sog"] * 0.5144 * math.cos(math.radians(x["hdg"])), x["tack"]) for x in boats]
-                    _me = next(fs for fs in _fstates if fs.boat_id == b["cid"])
-                    _, _eta, _bw = wsh.evaluate_wind_shadow(_me, _fstates, (-ws_eff * 0.5144 * math.sin(math.radians(wd)), -ws_eff * 0.5144 * math.cos(math.radians(wd))), "rss")
+                    _bs_cls = getattr(wsh, "BoatState", None)
+                    if _bs_cls is None:
+                        import types as _types
+                        _bs_cls = lambda bid, bc, px, py, vx, vy, tk: _types.SimpleNamespace(boat_id=bid, boat_class=bc, x=px, y=py, vx=vx, vy=vy, tack=tk)
+                    try:
+                        _fstates = [_bs_cls(x["cid"], "optimist", (x["lon"] - float(m["sp"]["lon"])) * 62000.0, (x["lat"] - float(m["sp"]["lat"])) * 111132.0, x["sog"] * 0.5144 * math.sin(math.radians(x["hdg"])), x["sog"] * 0.5144 * math.cos(math.radians(x["hdg"])), x["tack"]) for x in boats]
+                        _me = next(fs for fs in _fstates if fs.boat_id == b["cid"])
+                        _, _eta, _bw = wsh.evaluate_wind_shadow(_me, _fstates, (-ws_eff * 0.5144 * math.sin(math.radians(wd)), -ws_eff * 0.5144 * math.cos(math.radians(wd))), "rss")
+                    except Exception:
+                        _eta, _bw = 1.0, 0.0
                     base_v = sm.bilinear_polar_speed(ws_eff * loc_gust, max(35.0, min(175.0, twa + _bw * 0.4)), _pol["tws_grid"], _pol["twa_grid"], _pol["speed_matrix"]) * 0.68 * b["skill"] * max(0.55, _eta)
                     tv = -0.45 if b["sail_mode"] == "BACKING" else ((0.25 if b["sail_mode"] == "IRONS" else 0.55) if (b["sail_mode"] == "IRONS" or (twa < 28.0 and not b["fin"])) else (base_v * 0.38 if b["sail_mode"] == "EASED" else base_v * (0.82 if twa < 50.0 else (1.02 if twa < 115.0 else 0.90)) * max(0.68, 1.0 - abs(turn) * 0.025)))
                     b["sog"] += ((1.2 if b["fin"] else tv) - b["sog"]) * (0.16 if tv > b["sog"] else 0.24); lw_deg = round(max(0.8, min(9.5, (9.5 * abs(b.get("heel_cur", 8.0))) / max(1.6, abs(b["sog"]) ** 2))) if twa < 95.0 else 0.9, 1)
@@ -254,3 +303,5 @@ async def run_simulation():
             try: await ws_c.close()
             except Exception: pass
 
+if __name__ == "__main__":
+    asyncio.run(run_simulation())

@@ -1,0 +1,108 @@
+{
+  "mode": "vmg",
+  "coach": "Ebobo",
+  "created_at": "2026-12-24 20:29:08",
+  "course_marks_checked": true,
+  "per_boat": [
+    {
+      "sail": "RUS 101",
+      "athlete": "Соколов Егор",
+      "level": 4,
+      "xp": 300,
+      "last_vmg_kts": 1.68,
+      "last_heel_deg": 11.8,
+      "start_frac": 0.1,
+      "next_water_task": "Удержание VMG и поворот строго на заходе (Header)"
+    },
+    {
+      "sail": "RUS 102",
+      "athlete": "Иванов Иван",
+      "level": 6,
+      "xp": 540,
+      "last_vmg_kts": 1.45,
+      "last_heel_deg": 11.9,
+      "start_frac": 0.122,
+      "next_water_task": "Удержание VMG и поворот строго на заходе (Header)"
+    },
+    {
+      "sail": "RUS 103",
+      "athlete": "Смирнова Анна",
+      "level": 6,
+      "xp": 540,
+      "last_vmg_kts": 1.46,
+      "last_heel_deg": 11.6,
+      "start_frac": 0.167,
+      "next_water_task": "Удержание VMG и поворот строго на заходе (Header)"
+    },
+    {
+      "sail": "RUS 104",
+      "athlete": "Орлов Лев",
+      "level": 6,
+      "xp": 540,
+      "last_vmg_kts": 1.71,
+      "last_heel_deg": 11.0,
+      "start_frac": 0.212,
+      "next_water_task": "Удержание VMG и поворот строго на заходе (Header)"
+    },
+    {
+      "sail": "RUS 105",
+      "athlete": "Волкова Дарья",
+      "level": 6,
+      "xp": 540,
+      "last_vmg_kts": 1.19,
+      "last_heel_deg": 10.5,
+      "start_frac": 0.257,
+      "next_water_task": "Разгон после поворота и чистый ветер на старте"
+    },
+    {
+      "sail": "RUS 106",
+      "athlete": "Белов Артём",
+      "level": 6,
+      "xp": 540,
+      "last_vmg_kts": 1.37,
+      "last_heel_deg": 10.4,
+      "start_frac": 0.302,
+      "next_water_task": "Удержание VMG и поворот строго на заходе (Header)"
+    },
+    {
+      "sail": "RUS 107",
+      "athlete": "Козлова Мария",
+      "level": 6,
+      "xp": 540,
+      "last_vmg_kts": 1.7,
+      "last_heel_deg": 10.1,
+      "start_frac": 0.347,
+      "next_water_task": "Удержание VMG и поворот строго на заходе (Header)"
+    },
+    {
+      "sail": "RUS 108",
+      "athlete": "Новиков Марк",
+      "level": 6,
+      "xp": 540,
+      "last_vmg_kts": 1.32,
+      "last_heel_deg": 8.5,
+      "start_frac": 0.392,
+      "next_water_task": "Разгон после поворота и чистый ветер на старте"
+    },
+    {
+      "sail": "RUS 109",
+      "athlete": "Зайцев Глеб",
+      "level": 6,
+      "xp": 540,
+      "last_vmg_kts": 1.3,
+      "last_heel_deg": 8.6,
+      "start_frac": 0.436,
+      "next_water_task": "Разгон после поворота и чистый ветер на старте"
+    },
+    {
+      "sail": "RUS 110",
+      "athlete": "Попова Алиса",
+      "level": 6,
+      "xp": 540,
+      "last_vmg_kts": 1.75,
+      "last_heel_deg": 8.5,
+      "start_frac": 0.482,
+      "next_water_task": "Удержание VMG и поворот строго на заходе (Header)"
+    }
+  ]
+}

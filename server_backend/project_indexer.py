@@ -1,3 +1,12 @@
+
+def _atomic_json_dump(path, obj, indent=2):
+    import json as _j, os as _o
+    _o.makedirs(_o.path.dirname(_o.path.abspath(path)), exist_ok=True)
+    _tmp = str(path) + '.tmp'
+    with open(_tmp, 'w', encoding='utf-8') as _f:
+        _j.dump(obj, _f, ensure_ascii=False, indent=indent)
+    _o.replace(_tmp, path)
+
 import os
 import ast
 import re
@@ -91,7 +100,7 @@ def run_full_project_index() -> dict:
         "rules_docs": rules_docs,
     }
     out_path = os.path.join(ROOT_DIR, "project_index.json")
-    json.dump(report, open(out_path, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    _atomic_json_dump(out_path, report, indent=2)
     return report
 
 if __name__ == "__main__":

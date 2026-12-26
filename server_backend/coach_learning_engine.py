@@ -1,6 +1,15 @@
-﻿import os, json, time, statistics
 
-TRENER_ROOT = r"C:\PaRUS_Clean\trener_Docs"
+def _atomic_json_dump(path, obj, indent=2):
+    import json as _j, os as _o
+    _o.makedirs(_o.path.dirname(_o.path.abspath(path)), exist_ok=True)
+    _tmp = str(path) + '.tmp'
+    with open(_tmp, 'w', encoding='utf-8') as _f:
+        _j.dump(obj, _f, ensure_ascii=False, indent=indent)
+    _o.replace(_tmp, path)
+
+import os, json, time, statistics
+
+TRENER_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "trener_Docs"))
 BRAIN_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "SIMULATION", "fleet_brain.json")
 
 def _coach_dir(coach: str) -> str:
@@ -39,7 +48,9 @@ def apply_experience_to_fleet(fleet: list, coach: str = "Ebobo") -> list:
         b["skill"] = round(min(1.22, float(b.get("skill") or 0.96) + bonus), 4)
         b["frac"] = float(rec.get("start_frac") or br.get("start_frac") or b.get("frac") or 0.5)
         b["advice"] = {
-            "opt_twa": float(rec.get("opt_twa") or br.get("opt_twa") or 45.0),
+            "opt_twa": round(max(43.2, 46.5 - 0.35 * (int(rec.get("level") or 1) - 1)), 1),
+            "header_sens_deg": round(max(1.6, 3.4 - 0.18 * (int(rec.get("level") or 1) - 1)), 2),
+            "tack_loss_k": round(max(0.014, 0.028 - 0.0014 * (int(rec.get("level") or 1) - 1)), 4),
             "heel_trim": float(rec.get("heel_trim") or br.get("heel_trim") or 1.0),
             "start_frac": b["frac"],
             "level": int(rec.get("level") or 1),
@@ -85,9 +96,9 @@ def record_post_race_learning(coach: str, race_num: int, boats: list, bias_deg: 
         if cid:
             brain[cid] = {"sail": sail, "opt_twa": opt_twa, "heel_trim": heel_trim, "start_frac": next_frac, "bias_deg": bias_deg, "bias_m": bias_m, "avg_heel": avg_h, "level": lvl, "plan_mode": p_mode}
         trends.append({"sail_number": sail, "boat_class": bt.get("boat_class") or "Оптимист", "athlete": bt.get("helm") or sail, "races": bmap[sail]["races"], "vmg_first": prev.get("last_vmg", avg_vmg), "vmg_last": avg_vmg, "delta_vmg": dvmg, "heel_last": avg_h, "level": lvl, "xp": xp, "plan_file": p_file, "verdict": verdict, "smart_interpretation": smart})
-    json.dump(state, open(state_p, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-    json.dump(brain, open(BRAIN_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    _atomic_json_dump(state_p, state, indent=2)
+    _atomic_json_dump(BRAIN_PATH, brain, indent=2)
     hist = json.load(open(jrn_p, encoding="utf-8")) if os.path.exists(jrn_p) else []
     hist.append({"ts": time.strftime("%d.%m.%Y %H:%M"), "note": f"Авто-обучение Гн#{race_num} · план {p_file}", "trends": trends})
-    json.dump(hist[-120:], open(jrn_p, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    _atomic_json_dump(jrn_p, hist[-120:], indent=2)
     return state

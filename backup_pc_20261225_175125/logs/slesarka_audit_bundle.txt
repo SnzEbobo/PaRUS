@@ -1,0 +1,63 @@
+
+=== v5_slesarka_sim.js (lines=58, btns=10, apis=7) ===
+  L41: [⚡ Симулятор и Флот] | class="btn btn-blue btn-sm" id="sl-t-sim"
+  L41: [📟 17 приборов] | class="btn btn-dark btn-sm" id="sl-t-17"
+  L41: [⚙️ Состав бригады] | class="btn btn-dark btn-sm" id="sl-t-pins"
+  L41: [🗄️ БД и Бэкапы] | class="btn btn-dark btn-sm" id="sl-t-db"
+  L41: [🩺 Автопроверка вкладок] | class="btn btn-green btn-sm" id="sl-t-smoke"
+  L49: [????????? ???] | class='btn btn-primary btn-xs' onclick='window._applySlTheme()'
+  L49: [????????] | class='btn btn-primary btn-xs' onclick='window._tunStart()'
+  L49: [??????????] | id='sl-tun-copy-btn' class='btn btn-secondary btn-xs' onclick='window._tunCopy()'
+  L49: [▶ Сохранить и запустить] | class="btn btn-green btn-sm" onclick="window._simAction('START')"
+  L49: [⏹ Стоп] | class="btn btn-red btn-sm" onclick="window._simAction('STOP')"
+  API: /api/v5/sim/config
+  API: /api/v5/sim/profiles
+  API: /api/v5/sim/select_and_run
+  API: /api/v5/slesarka/backups
+  API: /api/v5/slesarka/pins
+  API: /api/v5/tunnel/start
+  API: /api/v5/tunnel/status
+
+=== v5_workspace.js (lines=2243, btns=16, apis=12) ===
+  L320: [" + it.lbl + "] | class='btn btn-sm " + (activeSlesarkaTab === it.id ? "btn-primary" : "btn-secondary") + "' style='width:100%;t
+  L346: [ВКЛ" + (p.is_online_now ? " · В СЕТИ" : "") + "] | class='btn btn-success btn-xs " + clsBlink + "' onclick=\"onSlesarkaPinStatusClick(" + p.id + ", " + (p.is_onl
+  L346: [ВЫКЛ] | class='btn btn-danger btn-xs' onclick='toggleSlesarkaPin(" + p.id + ")'
+  L348: [Kick] | class='btn btn-warning btn-xs' onclick='kickSlesarkaPin(" + p.id + ")'
+  L350: [Стоп] | class='btn btn-secondary btn-xs' onclick='toggleSlesarkaPin(" + p.id + ")'
+  L358: [+ Выдать] | class='btn btn-success btn-sm' id='sl-add-btn'
+  L358: [openV5SlesarkaModal('access'))\">🔄 Перевыпустить мандат] | class='btn btn-primary btn-xs' onclick=\"apiJson('/api/regatta/rotate_pins',{method:'POST'}).then(()=
+  L380: [✋ Включить перетаскивание плашек в Эфире] | class='btn btn-warning btn-sm' id='sl-drag-hud-btn' onclick='toggleHudDragMode()'
+  L380: [↺ Сбросить позиции] | class='btn btn-secondary btn-xs' onclick='resetHudPositions()'
+  L504: [{if(r&&r.ok){v5AuthSession.verified=true;v5AuthSession.] | class='btn btn-secondary' onclick='(function(){const pin=prompt('??????? PIN-??? ????? ????????? ???????:');if
+  L712: [🔄 Перегенерировать PIN-коды бригады] | class='btn btn-primary btn-xs' id='cj-regen-pins'
+  L972: [Общий отзыв (1-й зам.)] | class='btn btn-danger btn-sm' onclick=\"(window.logAndSendSignal?logAndSendSignal('1-? ??????????','2 ????? ? 
+  L1045: [Выйти из PIN] | class='btn btn-danger btn-xs' onclick='v5AuthSession.verified=false;v5AuthSession.role='';renderV5CoachZone()'
+  L1405: [⏪ Восстановить] | class='btn btn-warning btn-xs' onclick=\"restoreV5Backup('" + b.name + "')\"
+  L1411: [openV5SlesarkaModal('db'))\">+ Создать снимок БД сейчас] | class='btn btn-success btn-xs' style='margin-bottom:6px;' onclick=\"apiJson('/api/v5/slesarka/backup',{method:
+  L1413: [+] | class='btn btn-primary btn-xs' onclick='addV5Todo()'
+  API: /api/v5/slesarka/alerts
+  API: /api/v5/slesarka/alerts/
+  API: /api/v5/slesarka/backup
+  API: /api/v5/slesarka/backups
+  API: /api/v5/slesarka/backups/restore
+  API: /api/v5/slesarka/db/
+  API: /api/v5/slesarka/kick/
+  API: /api/v5/slesarka/pins
+  API: /api/v5/slesarka/pins/${id}/toggle
+  API: /api/v5/slesarka/settings
+  API: /api/v5/slesarka/settings/
+  API: /api/v5/slesarka/todo
+
+=== v5_office_api.py (lines=504, btns=0, apis=0) ===
+
+=== v5_missing_routes.py (lines=302, btns=0, apis=7) ===
+  API: /api/v5/opti101/log
+  API: /api/v5/sim/config
+  API: /api/v5/sim/profiles
+  API: /api/v5/sim/select_and_run
+  API: /api/v5/tunnel/start
+  API: /api/v5/tunnel/status
+  API: /api/v5/tunnel/stop
+
+=== v5_admin_tools_api.py (lines=27, btns=0, apis=0) ===
+MISSING: project_index.py

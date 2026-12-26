@@ -1,0 +1,3 @@
+Warning: Permanently added '[free.pinggy.io]:443' (RSA) to the list of known hosts.
+Allocated port 1 for remote forward to 127.0.0.1:8000
+client_loop: send disconnect: Connection reset

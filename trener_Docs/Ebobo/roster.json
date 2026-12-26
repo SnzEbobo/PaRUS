@@ -1,0 +1,120 @@
+{
+  "coach": {
+    "nick": "Ebobo",
+    "city": "Далекий",
+    "team": "Неутомимые",
+    "region": "УРФО"
+  },
+  "athletes": [
+    {
+      "sail_number": "RUS 101",
+      "full_name": "Гонщик-101",
+      "group": "ГНП-1",
+      "age": 9,
+      "weight_kg": 20.0,
+      "boat_class": "Оптимист",
+      "city": "Далекий",
+      "team": "Неутомимые",
+      "region": "УРФО"
+    },
+    {
+      "sail_number": "RUS 102",
+      "full_name": "Гонщик-102",
+      "group": "ГНП-1",
+      "age": 10,
+      "weight_kg": 23.3,
+      "boat_class": "Оптимист",
+      "city": "Далекий",
+      "team": "Неутомимые",
+      "region": "УРФО"
+    },
+    {
+      "sail_number": "RUS 103",
+      "full_name": "Гонщик-103",
+      "group": "ГНП-1",
+      "age": 11,
+      "weight_kg": 26.7,
+      "boat_class": "Оптимист",
+      "city": "Далекий",
+      "team": "Неутомимые",
+      "region": "УРФО"
+    },
+    {
+      "sail_number": "RUS 104",
+      "full_name": "Гонщик-104",
+      "group": "ГНП-1",
+      "age": 12,
+      "weight_kg": 30.0,
+      "boat_class": "Оптимист",
+      "city": "Далекий",
+      "team": "Неутомимые",
+      "region": "УРФО"
+    },
+    {
+      "sail_number": "RUS 105",
+      "full_name": "Гонщик-105",
+      "group": "ГНП-1",
+      "age": 13,
+      "weight_kg": 33.3,
+      "boat_class": "Оптимист",
+      "city": "Далекий",
+      "team": "Неутомимые",
+      "region": "УРФО"
+    },
+    {
+      "sail_number": "RUS 106",
+      "full_name": "Гонщик-106",
+      "group": "УТГ-1",
+      "age": 14,
+      "weight_kg": 36.7,
+      "boat_class": "Оптимист",
+      "city": "Далекий",
+      "team": "Неутомимые",
+      "region": "УРФО"
+    },
+    {
+      "sail_number": "RUS 107",
+      "full_name": "Гонщик-107",
+      "group": "УТГ-1",
+      "age": 9,
+      "weight_kg": 40.0,
+      "boat_class": "Оптимист",
+      "city": "Далекий",
+      "team": "Неутомимые",
+      "region": "УРФО"
+    },
+    {
+      "sail_number": "RUS 108",
+      "full_name": "Гонщик-108",
+      "group": "УТГ-1",
+      "age": 10,
+      "weight_kg": 43.3,
+      "boat_class": "Оптимист",
+      "city": "Далекий",
+      "team": "Неутомимые",
+      "region": "УРФО"
+    },
+    {
+      "sail_number": "RUS 109",
+      "full_name": "Гонщик-109",
+      "group": "УТГ-1",
+      "age": 11,
+      "weight_kg": 46.7,
+      "boat_class": "Оптимист",
+      "city": "Далекий",
+      "team": "Неутомимые",
+      "region": "УРФО"
+    },
+    {
+      "sail_number": "RUS 110",
+      "full_name": "Гонщик-110",
+      "group": "УТГ-1",
+      "age": 12,
+      "weight_kg": 50.0,
+      "boat_class": "Оптимист",
+      "city": "Далекий",
+      "team": "Неутомимые",
+      "region": "УРФО"
+    }
+  ]
+}

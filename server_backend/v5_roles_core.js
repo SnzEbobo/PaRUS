@@ -112,7 +112,7 @@ function buildPolarChartSvg(res) {
 
     const _origSles = window.openSlesarka;
 
-    window.openSlesarka = function() {
+    window._legacyOpenSlesarka_roles = function() {
 
         if (_origSles) _origSles();
 
@@ -130,7 +130,7 @@ function buildPolarChartSvg(res) {
 
                 b.textContent = "\ud83c\udf9b 7. \u0421\u0442\u0435\u043d\u0434 17 \u043f\u0440\u0438\u0431\u043e\u0440\u043e\u0432";
 
-                b.onclick = () => { if (typeof window.openSlesarkaGaugesBench === "function") { window.openSlesarkaGaugesBench(); setTimeout(() => { if(window.updSl17) window.updSl17(); }, 50); } };
+                b.onclick = () => { if (typeof window._legacyOpenSlesarkaGaugesBench_roles === "function") { window.openSlesarkaGaugesBench(); setTimeout(() => { if(window.updSl17) window.updSl17(); }, 50); } };
 
                 tabs.appendChild(b);
 
@@ -189,7 +189,3 @@ function buildPolarChartSvg(res) {
     };
 
 })();
-
-
-
-(function(){ const _o = window.openSlesarka; window.openSlesarka = function(t){ const ov = document.getElementById("v5-modal-overlay"); if(ov){ ov.classList.add("hidden"); ov.style.display="none"; } if(typeof openV5SlesarkaModal==="function") openV5SlesarkaModal(t); else if(typeof _o==="function") _o(t); }; })();

@@ -1,0 +1,203 @@
+
+==================== v5_secretary_vfps.js (lines=150, btns=10, apis=9) ====================
+BUTTONS:
+  L12: [" + l + "] | class='btn btn-xs " + (activeVfpsSecTab === k ? "btn-primary" : "btn-secondary") + "' onclick=\"activeVfpsSecTab='" + k 
+  L23: [💾 Сохранить реквизиты бланка ВФПС] | class='btn btn-success btn-sm' id='sc-save-reg'
+  L23: [+ Класс] | class='btn btn-primary btn-sm' id='sc-add-cls'
+  L36: [loadOfficeDataInto('" + targetId + "'))\">✕] | class='btn btn-danger btn-xs' onclick=\"apiJson('/api/entries/" + e.id + "',{method:'DELETE'}).then(()=
+  L37: [loadOfficeDataInto('" + targetId + "'))\">🐍 На флоты «змейко] | class='btn btn-primary btn-xs' onclick=\"apiJson('/api/regattas/" + activeRegattaId + "/distribute_fleets',{method:'POST
+  L46: [+ Допустить] | class='btn btn-success btn-sm' id='se-add-btn'
+  L73: [loadOfficeDataInto('" + targetId + "'))\">+ Гонка] | class='btn btn-success btn-xs' onclick=\"apiJson('/api/regattas/" + activeRegattaId + "/races',{method:'POST'}).then(()=
+  L75: [💾 Сохранить протоколы] | class='btn btn-primary btn-sm' id='sc-save-protos'
+  L121: [🖨 Протокол мандатной комиссии] | class='btn btn-primary btn-xs' onclick='printVfpsMandateProtocol()'
+  L121: [🖨 Справка о составе судейской коллегии] | class='btn btn-success btn-xs' onclick='printVfpsJudgesCertificate()'
+API ENDPOINTS:
+  /api/entries/
+  /api/races/
+  /api/regattas/
+  /api/v5/docs/judges_cert/
+  /api/v5/docs/mandate_report/
+  /api/v5/secretary/entries/
+  /api/v5/secretary/races/
+  /api/v5/secretary/regatta/
+  /api/v5/secretary/team_standings/
+
+==================== v5_measurer.js (lines=132, btns=7, apis=3) ====================
+BUTTONS:
+  L44: [🖨 Декларация] | class='btn btn-secondary btn-xs' onclick='printMeasDeclaration(" + idx + ")'
+  L46: [✔] | class='btn btn-success btn-xs' onclick='decideMeasRep(" + r.id + ",\"APPROVED\")'
+  L46: [✕] | class='btn btn-danger btn-xs' onclick='decideMeasRep(" + r.id + ",\"REJECTED\")'
+  L48: [📄 Отчёт Председателя МК] | class='btn btn-secondary btn-xs' onclick='printMeasSummaryReport()'
+  L64: [✔ Допущен (в Мандатную)] | class='btn btn-success btn-sm' id='ms-save-ok'
+  L65: [⚠ Нарушение (в ПК Пр.78)] | class='btn btn-danger btn-sm' id='ms-save-fail'
+  L123: [Отправить Мерителю] | class='btn btn-warning btn-sm' id='lk-rep-btn'
+API ENDPOINTS:
+  /api/v5/measurer/full/
+  /api/v5/measurer/replacements/
+  /api/v5/measurer/save/
+
+==================== v5_docs_hub.js (lines=322, btns=6, apis=4) ====================
+BUTTONS:
+  L30: [🖨 Печать] | class='btn btn-primary btn-xs' onclick=\"printVfpsOfficialForm('" + f.id + "')\"
+  L128: [Отправить заявку в Мандатную] | class='btn btn-success btn-sm' onclick='submitLockerOnlineEntry()'
+  L159: [Применить Арбитраж 30% (ARB) и закрыть дело] | class='btn btn-warning btn-sm' onclick='applyPkArbitration30()'
+  L190: [Проверить по Прил. H] | class='btn btn-primary btn-xs' onclick='checkAppHWeight()'
+  L244: [Проверить по ORC 2026] | class='btn btn-primary btn-xs' onclick='runOrc2026Audit()'
+  L285: [" + (obj.doc_title || fn).slice(0, 38) + " " + (pgs ? pgs + ] | class='btn btn-secondary btn-xs' style='text-align:left;justify-content:space-between;display:flex;' onclick=\"openSecAr
+API ENDPOINTS:
+  /api/v5/docs/audit/
+  /api/v5/entries/
+  /api/v5/pk/arbitration/
+  /api/v5/rules_base/all
+
+==================== v5_su_panel.js (lines=253, btns=15, apis=11) ====================
+BUTTONS:
+  L36: [✔ Оправдалась (Пр.29.1)] | class='btn btn-success btn-xs' onclick='exonerateStartOcs(" + i + ")'
+  L42: [▶ Старт 5 мин (5-4-1-0)] | class='btn btn-success btn-sm' onclick=\"runStartProc(300)\"
+  L43: [▶ Старт 3 мин] | class='btn btn-primary btn-sm' onclick=\"runStartProc(180)\"
+  L44: [🚩 Флаг X (Отзыв)] | class='btn btn-warning btn-sm' onclick=\"logAndSendSignal('X','1 звук · Индив. отзыв','INDIVIDUAL_RECALL')\"
+  L45: [⚠️ Общий отзыв] | class='btn btn-danger btn-sm' onclick=\"logAndSendSignal('1-й заменитель','2 звука · Общий отзыв','GENERAL_RECALL')\"
+  L49: [+ Внести заступ] | class='btn btn-danger btn-xs' id='st-add-ocs-btn'
+  L50: [✅ Передать в Протокол №2 Секретаря] | class='btn btn-primary btn-sm' id='st-send-sec-btn'
+  L79: [renderChiefJudgeTab(document.getElementById('v5-judge-subbod] | class='btn btn-warning btn-xs' onclick=\"logAndSendSignal('AP','2 звука · Откладывание старта','').then(()=
+  L80: [renderChiefJudgeTab(document.getElementById('v5-judge-subbod] | class='btn btn-danger btn-xs' onclick=\"logAndSendSignal('N','3 звука · Прекращение гонки','').then(()=
+  L81: [renderChiefJudgeTab(document.getElementById('v5-judge-subbod] | class='btn btn-primary btn-xs' onclick=\"logAndSendSignal('S','2 звука · Сокращение дистанции','').then(()=
+  L82: [🖨 Печать журнала ГК] | class='btn btn-secondary btn-xs' onclick='printGkSignalLog()'
+  L130: [" + (isW ? "⛵ На воде" : "🏖 На берегу") + "] | class='btn btn-xs " + (isW ? "btn-warning" : "btn-success") + "' onclick=\"toggleEntryShoreState(" + e.id + ",'" + (isW 
+  L135: [✔ Все вернулись на берег] | class='btn btn-success btn-xs' onclick=\"toggleEntryShoreState(0,'ASHORE')\"
+  L230: [📢 Вывесить лист пересадок в Раздевалку] | class='btn btn-primary btn-xs' onclick='publishSwapsToLocker()'
+  L244: [📁 Завершить регату и сформировать пакет в папку] | class='btn btn-danger btn-sm' onclick='archiveAndCloseCurrentRegatta()'
+API ENDPOINTS:
+  /api/races/
+  /api/regattas/
+  /api/tracks/verify_string/
+  /api/v5/finish/mobile_taps
+  /api/v5/gk/signals/
+  /api/v5/measurer/sync_entry/
+  /api/v5/notices/
+  /api/v5/regattas/archive_close/
+  /api/v5/shore/board/
+  /api/v5/shore/state/
+  /api/v5/steward/swaps/
+
+==================== v5_form_editor.js (lines=97, btns=2, apis=2) ====================
+BUTTONS:
+  L47: [🖨 Распечатать / PDF (А4)] | class='btn btn-success btn-sm' onclick='executeA4SheetPrint()'
+  L48: [✕ Закрыть] | class='btn btn-danger btn-sm' onclick=\"document.getElementById('vfps-form-editor-ov').remove()\"
+API ENDPOINTS:
+  /api/v5/docs/audit/
+  /api/v5/docs/render_form/
+
+==================== v5_mark_layer_ui.js (lines=203, btns=9, apis=4) ====================
+BUTTONS:
+  L32: [💾 Сохранить знаки и синхронизировать с ГИ] | class='btn btn-success btn-sm' onclick='saveMarkLayerAll()'
+  L33: [📄 Бланк-образец ГИ] | class='btn btn-primary btn-sm' onclick='openSampleSIBooklet()'
+  L34: [📜 Распоряжение ГК об изм. ГИ] | class='btn btn-warning btn-sm' onclick='openGkDirectiveModal()'
+  L37: [+ Добавить знак дистанции] | class='btn btn-secondary btn-xs' style='margin-top:6px;' onclick='addMarkRowUI()'
+  L39: [+ Добавить дистанцию для класса / группы классов] | class='btn btn-secondary btn-xs' style='margin-top:6px;' onclick='addClassCourseRowUI()'
+  L41: [📦 Выгрузить все документы в C:\\PaRUS_Clean\\Results_All_Reg] | class='btn btn-success btn-sm' onclick='exportAllRegattaFolderUI()'
+  L45: [⬆ Подгрузить файл в регату] | class='btn btn-primary btn-sm' onclick='uploadOfficialRegattaFile()'
+  L150: [💾 Зарегистрировать распоряжение и напечатать А4] | class='btn btn-success btn-sm' onclick='saveAndPrintGkDirective()'
+  L151: [Закрыть] | class='btn btn-danger btn-sm' onclick=\"document.getElementById('gk-dir-ov').remove()\"
+API ENDPOINTS:
+  /api/v5/course/marks/
+  /api/v5/docs/directive/
+  /api/v5/docs/upload/
+  /api/v5/regattas/export_all_folder/
+
+==================== v5_workspace.js (lines=2243, btns=45, apis=29) ====================
+BUTTONS:
+  L274: [📺 Слесарка-ЭФИР] | class='btn btn-secondary btn-xs' onclick='toggleMiniEfirShade()'
+  L274: [Закрыть ✕] | class='btn btn-danger btn-xs' onclick=\"switchV5MainSection('efir')\"
+  L320: [" + it.lbl + "] | class='btn btn-sm " + (activeSlesarkaTab === it.id ? "btn-primary" : "btn-secondary") + "' style='width:100%;text-align:
+  L346: [ВКЛ" + (p.is_online_now ? " · В СЕТИ" : "") + "] | class='btn btn-success btn-xs " + clsBlink + "' onclick=\"onSlesarkaPinStatusClick(" + p.id + ", " + (p.is_online_now ? 
+  L346: [ВЫКЛ] | class='btn btn-danger btn-xs' onclick='toggleSlesarkaPin(" + p.id + ")'
+  L348: [Kick] | class='btn btn-warning btn-xs' onclick='kickSlesarkaPin(" + p.id + ")'
+  L350: [Стоп] | class='btn btn-secondary btn-xs' onclick='toggleSlesarkaPin(" + p.id + ")'
+  L358: [+ Выдать] | class='btn btn-success btn-sm' id='sl-add-btn'
+  L358: [openV5SlesarkaModal('access'))\">🔄 Перевыпустить мандаты] | class='btn btn-primary btn-xs' onclick=\"apiJson('/api/regatta/rotate_pins',{method:'POST'}).then(()=
+  L380: [✋ Включить перетаскивание плашек в Эфире] | class='btn btn-warning btn-sm' id='sl-drag-hud-btn' onclick='toggleHudDragMode()'
+  L380: [↺ Сбросить позиции] | class='btn btn-secondary btn-xs' onclick='resetHudPositions()'
+  L465: [В Эфир ✕] | class="btn btn-danger btn-xs" onclick="switchV5MainSection('efir')"
+  L504: [Перейти в «Тренерскую»] | class='btn btn-primary' onclick=\"openV5OfficeModal('coach')\"
+  L504: [Ввести PIN судьи] | class='btn btn-secondary' onclick='v5AuthSession.verified=true;renderV5JudgeZone()'
+  L600: [${t.label}] | class="btn btn-sm ${activeJudgeRoleTab === t.id ? 'btn-primary' : 'btn-secondary'}" onclick="activeJudgeRoleTab='${t.id}
+  L692: [+ Начать регату] | class='btn btn-success btn-sm' id='cj-create-btn'
+  L712: [🔄 Перегенерировать PIN-коды бригады] | class='btn btn-primary btn-xs' id='cj-regen-pins'
+  L762: [🖨 Бланк] | class='btn btn-secondary btn-xs' onclick='printPkCaseForm(" + i + ")'
+  L762: [🗺 Трек] | class='btn btn-primary btn-xs' onclick=\"showIncidentOnMainMap('" + p.protestor_sail + "','" + p.protestee_sail + "')\"
+  L768: [⏱ Протест. время (Пр.61.3)] | class='btn btn-warning btn-xs' id='pk-dl-btn'
+  L768: [📄 Отчёт ПК ВФПС] | class='btn btn-secondary btn-xs' onclick='printPkSummaryReport()'
+  L792: [⚖️ Решение в протокол] | class='btn btn-danger btn-sm' id='pk-save-btn'
+  L802: [🟨 Выдать жёлтый флаг] | class='btn btn-warning btn-xs' id='r42-add-btn'
+  L882: [✔ Допущен (ОК)] | class='btn btn-success btn-sm' id='ms-add-btn'
+  L884: [⚠ Нарушение (в ПК Пр. 78)] | class='btn btn-danger btn-sm' id='ms-fail-btn'
+  L918: [🖨 Печать / Бланк] | class='btn btn-secondary btn-xs' onclick='printOfficialNotice(" + idx + ")'
+  L932: [👁 Предпросмотр бланка] | class='btn btn-secondary btn-sm' id='nt-prev-btn'
+  L932: [📢 Опубликовать на Доску и в Раздевалку] | class='btn btn-success btn-sm' id='nt-add-btn'
+  L972: [Старт 5 мин (Пр. 26)] | class='btn btn-success btn-sm' onclick=\"sendRaceCmd('START_TIMER',{seconds:300})\"
+  L972: [Старт 3 мин] | class='btn btn-primary btn-sm' onclick=\"sendRaceCmd('START_TIMER',{seconds:180})\"
+  L972: [Общий отзыв (1-й зам.)] | class='btn btn-danger btn-sm' onclick=\"sendRaceCmd('GENERAL_RECALL')\"
+  L1039: [+ Трен.] | class='btn btn-primary btn-xs' onclick='logCoachSess(" + s.id + ")'
+  L1045: [Выйти из PIN] | class='btn btn-danger btn-xs' onclick='v5AuthSession.verified=true;renderV5CoachZone()'
+  L1047: [Разобрать трек] | class='btn btn-success btn-sm' id='cz-run-btn'
+  L1063: [+] | class='btn btn-success btn-xs' id='ch-st-add'
+  L1217: [Найти] | class='btn btn-primary btn-sm' id='lk-search-btn'
+  L1237: [📨 Отправить в Протестовый комитет] | class='btn btn-danger btn-sm' id='lk-pr-send'
+  L1405: [⏪ Восстановить] | class='btn btn-warning btn-xs' onclick=\"restoreV5Backup('" + b.name + "')\"
+  L1409: [Открыть таблицу] | class='btn btn-primary btn-xs' onclick='inspectV5DbTable()'
+  L1411: [openV5SlesarkaModal('db'))\">+ Создать снимок БД сейчас] | class='btn btn-success btn-xs' style='margin-bottom:6px;' onclick=\"apiJson('/api/v5/slesarka/backup',{method:'POST'}).t
+  L1413: [+] | class='btn btn-primary btn-xs' onclick='addV5Todo()'
+  L1477: [—] | class='btn btn-secondary btn-xs' onclick='toggleMiniEfirShade()' title='Свернуть/Развернуть'
+  L1987: [✕] | class='btn btn-danger btn-xs' style='float:right;' onclick='closeOfficePanel()'
+  L1993: [" + z.label + '] | class='otab-btn " + (curZ === z.id ? 'active' : '') + "' onclick='openV5OfficeAsPanel(\"" + z.id + "\")'
+  L2115: [Закрыть и перейти к карте] | style='margin-top:10px;padding:8px 20px;background:#1e293b;border:1px solid #475569;color:#cbd5e1;border-radius:6px;curs
+API ENDPOINTS:
+  /api/analytics/live/
+  /api/analytics/track/
+  /api/regatta/rotate_pins
+  /api/regattas/
+  /api/tracks
+  /api/v5/auth/verify_pin
+  /api/v5/coach/students
+  /api/v5/coach/training
+  /api/v5/judge/create_regatta
+  /api/v5/judge/regenerate_pins/
+  /api/v5/locker/search
+  /api/v5/notices/
+  /api/v5/pk/apply_verdict/
+  /api/v5/pk/deadline/
+  /api/v5/pk/full/
+  /api/v5/pk/protests/
+  /api/v5/pk/rule42/
+  /api/v5/slesarka/alerts
+  /api/v5/slesarka/alerts/
+  /api/v5/slesarka/backup
+  /api/v5/slesarka/backups
+  /api/v5/slesarka/backups/restore
+  /api/v5/slesarka/db/
+  /api/v5/slesarka/kick/
+  /api/v5/slesarka/pins
+  /api/v5/slesarka/pins/${id}/toggle
+  /api/v5/slesarka/settings
+  /api/v5/slesarka/settings/
+  /api/v5/slesarka/todo
+
+==================== v5_compliance.py (lines=59, btns=0, apis=0) ====================
+BUTTONS:
+  (no static <button> tags)
+API ENDPOINTS:
+
+==================== scoring_engine.py (lines=201, btns=0, apis=0) ====================
+BUTTONS:
+  (no static <button> tags)
+API ENDPOINTS:
+
+==================== v5_mark_layer_api.py (lines=81, btns=0, apis=1) ====================
+BUTTONS:
+  (no static <button> tags)
+API ENDPOINTS:
+  /api/v5
+
+==================== COURSE MARKS DUPLICATES ====================
+[]

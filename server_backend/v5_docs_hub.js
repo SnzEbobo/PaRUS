@@ -1,3 +1,12 @@
+function _normalizeKbMap(raw) {
+    if (!raw || typeof raw !== 'object') return {};
+    if (Array.isArray(raw.items)) {
+        const out = {};
+        raw.items.forEach(it => { if (it && it.file) out[it.file] = it.data || {}; });
+        return out;
+    }
+    return raw;
+}
 
 function renderFormsLibraryWidget(parentBox, roleFilter, titleText) {
     if (!parentBox || parentBox.querySelector(".vfps-lib-widget")) return;
@@ -24,11 +33,11 @@ async function renderVfpsSmartAssistant(parentBox) {
     if (!parentBox || parentBox.querySelector(".vfps-smart-ast")) return;
     const aud = await apiJson("/api/v5/docs/audit/" + activeRegattaId).catch(() => ({ checks: new Array() }));
     const kbAll = await apiJson("/api/v5/rules_base/all").catch(() => ({}));
-    window._vfpsKbCache = kbAll;
+    window._vfpsKbCache = _normalizeKbMap(kbAll);
     const ast = document.createElement("div");
     ast.className = "panel-section vfps-smart-ast";
     ast.style.marginTop = "12px";
-    const wSpd = (typeof lastState !== "undefined" && lastState && lastState.wind_speed_kts) ? Number(lastState.wind_speed_kts) : 0;
+    const wSpd = (typeof lastState !== "undefined" && lastState) ? Number((lastState.race && lastState.race.wind_speed_kts) ?? lastState.wind_speed_kts ?? 0) : 0;
     if (wSpd > 13) (aud.checks || new Array()).push({ level: "WARN", msg: "Ветер " + wSpd.toFixed(1) + " уз (> 13 уз): для класса 420 разрешён подъём флага O (Прил. P5)!" });
     if (wSpd >= 10) (aud.checks || new Array()).push({ level: "WARN", msg: "Ветер " + wSpd.toFixed(1) + " уз (>= 10 уз): для классов 29-й/49-й проверьте подъём флага O (Прил. P5 ППГ-25)!" });
     else if (wSpd >= 4 && wSpd <= 8) (aud.checks || new Array()).push({ level: "OK", msg: "Ветер " + wSpd.toFixed(1) + " уз (зона риска Пр. 42): ампайрам усилить контроль скаллинга/краббинга на старте и рокинга на финише." });
@@ -40,7 +49,7 @@ async function renderVfpsSmartAssistant(parentBox) {
     ast.innerHTML = "<div class='section-header'><h3>🤖 Умный Помощник ВФПС / ППГ-25 и Аудитор документов</h3>" +
         "<input id='vfps-kb-q' class='dark-input' style='width:240px;' placeholder='Поиск по правилам (30.1, конфликт, взнос)...' oninput='searchVfpsKbLive()'></div>" +
         "<div style='display:grid;grid-template-columns:1fr 1fr;gap:10px;'><div><b>Авто-аудит пакета документов регаты:</b>" + chkHtml + "</div>" +
-        "<div id='vfps-kb-hits' class='rrs-box' style='font-size:11px;max-height:140px;overflow-y:auto;'>Введите запрос для мгновенного поиска по вшитой базе C:\\PaRUS_Clean\\rules_base (ППГ-25, Приказ №644, Предписания 2025, Положение о мерителях).</div></div>";
+        "<div id='vfps-kb-hits' class='rrs-box' style='font-size:11px;max-height:140px;overflow-y:auto;'>Введите запрос для мгновенного поиска по вшитой базе rules_base (ППГ-25, Приказ №644, Предписания 2025, Положение о мерителях).</div></div>";
     parentBox.appendChild(ast);
 }
 function searchVfpsKbLive() {
@@ -188,7 +197,9 @@ function checkAppHWeight() {
     const att = document.getElementById("apph-attempt").value;
     const tot = (w1 + w2).toFixed(2);
     const out = document.getElementById("apph-out");
-    const ok = Number(tot) <= 8.0;
+    const suit = (document.getElementById('apph-suit') && document.getElementById('apph-suit').value) || 'STD';
+    const lim = suit === 'DRY_H3' ? 10.0 : 8.0;
+    const ok = Number(tot) <= lim;
     if (out) out.innerHTML = "<b>Попытка №" + att + " · Итоговый вес: " + tot + " кг</b> — " +
         (ok ? "<span style='color:#4ade80;'>ДОПУСК (<= 8.0 кг по Пр. 50.1)</span>" : "<span style='color:#f87171;'>ПЕРЕВЕС (> 8.0 кг)! " + (att !== "3" ? "Разрешено переразместить на вешалке и перевзвесить (Прил. H2)." : "Лимит попыток исчерпан — представление в ПК по Пр. 60.4(c)(3)!") + "</span>");
 }
@@ -255,7 +266,7 @@ renderVfpsSecretaryMore = async function (box, targetId, navHtml, full) {
     await _origSecForFullArch(box, targetId, navHtml, full);
     if (activeVfpsSecTab !== "teams" || !box || box.querySelector(".vfps-sec-full-archive")) return;
     const kbAll = window._vfpsKbCache || await apiJson("/api/v5/rules_base/all").catch(() => ({}));
-    window._vfpsKbCache = kbAll;
+    window._vfpsKbCache = _normalizeKbMap(kbAll);
     const files = Object.keys(kbAll).sort();
     const wrap = document.createElement("div");
     wrap.className = "panel-section vfps-sec-full-archive";
@@ -308,3 +319,20 @@ function searchSecFullArchive() {
     });
     view.innerHTML = hits.slice(0, 15).join("<hr style='border-color:#334155;margin:4px 0;'>") || "Совпадений в полных текстах не найдено.";
 }
+
+window.lockerApplyWithDeclaration = async function() {
+  const rid = (typeof activeRegattaId !== 'undefined' && activeRegattaId) ? activeRegattaId : 1;
+  const sail = ((document.getElementById('lk-sail') || document.getElementById('ms-sail') || {}).value || '').trim() || prompt('Трек устройства ▾?:', 'RUS 101');
+  if (!sail) return;
+  const boat_class = ((document.getElementById('lk-cls') || {}).value || '').trim() || prompt('(/ / — / ILCA / 4720 / 470):', '—') || '—';
+  const helm_name = ((document.getElementById('lk-helm') || {}).value || '').trim() || prompt('— —:', '') || '';
+  const suit_type = confirm('—Применить вид?? DRY_H3 (10.0 ?? 8.0 ??)?') ? 'DRY_H3' : 'STD';
+  const r = await apiJson('/api/v5/registration/apply/' + rid, {
+    method: 'POST',
+    body: JSON.stringify({ boat_class, sail_number: sail, helm_name, coach_id: 'Ebobo', suit_type })
+  });
+  if (r && r.ok) {
+    const d = r.declaration;
+    alert('— ??: ' + r.ticket_no + ' (— ' + r.stream + ', — ' + r.slot_time + ')\n—: ' + d.declaration_id + '\n— — —. H: ' + d.clothing_limit_kg + ' ??' + (d.class_flag_note ? '\n— ??: ' + d.class_flag_note : ''));
+  }
+};

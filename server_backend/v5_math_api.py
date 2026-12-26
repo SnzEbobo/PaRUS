@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 import sailing_math_engine as sm
 
 math_router = APIRouter(prefix="/api/v5/math", tags=["SailingMath"])
@@ -26,6 +26,9 @@ async def api_maneuver_loss(p: dict):
 
 @math_router.post("/routing")
 async def api_routing(p: dict):
+    for req_k in ("start_lat", "start_lon", "finish_lat", "finish_lon"):
+        if req_k not in p:
+            raise HTTPException(status_code=400, detail=f"Отсутствует поле {req_k}")
     pol = sm.build_polar_from_logs(p.get("samples") or ())
     return sm.isochrone_weather_routing(
         float(p["start_lat"]), float(p["start_lon"]), float(p["finish_lat"]), float(p["finish_lon"]),
@@ -36,6 +39,8 @@ async def api_routing(p: dict):
 @math_router.post("/efir_tactics")
 async def api_efir_tactics(p: dict):
     boats = p.get("boats") or ()
+    if "mark_lat" not in p or "mark_lon" not in p:
+        raise HTTPException(status_code=400, detail="Недостаточно координат трека")
     mlat, mlon, twd = float(p["mark_lat"]), float(p["mark_lon"]), float(p.get("twd_deg", 0.0))
     leg = str(p.get("leg_type", "UPWIND"))
     ladder = sm.compute_distance_ladder(boats, mlat, mlon, twd, leg)

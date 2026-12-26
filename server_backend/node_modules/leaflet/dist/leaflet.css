@@ -659,3 +659,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
 		print-color-adjust: exact;
 		}
 	}
+
+/* PaRUS contrast fix for white/light buttons */
+button[style*='background:#fff'], button[style*='background: #fff'], button[style*='background:#ffffff'], button[style*='background: #ffffff'], button[style*='background:white'], button[style*='background: white'], button[style*='#f8fafc'], button[style*='#f1f5f9'], button[style*='#e2e8f0'] {
+  color: #0f172a !important;
+}

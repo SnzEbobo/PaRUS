@@ -1,4 +1,4 @@
-﻿import os, sqlite3, time
+import os, sqlite3, time
 
 ROOT = r"C:\PaRUS_Clean"
 SRV = os.path.join(ROOT, "server_backend")

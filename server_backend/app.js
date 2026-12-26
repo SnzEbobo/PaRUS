@@ -293,7 +293,7 @@ window.openRoleZone = function (zone) {
     }
 };
 
-window.openSlesarka = function () {
+window._legacyOpenSlesarka_app = function () {
     document.getElementById("v5-modal-overlay").classList.remove("hidden");
     if (typeof openV5SlesarkaModal === "function") {
         openV5SlesarkaModal();
@@ -358,3 +358,24 @@ setInterval(function () {
     boats.sort((a, b) => Number(a.telemetry.dist_m1_m || 9999) - Number(b.telemetry.dist_m1_m || 9999));
     window.map.panTo(new Array(Number(boats[0].telemetry.lat), Number(boats[0].telemetry.lon)), { animate: true, duration: 0.45 });
 }, 700);
+
+window.trimTrailByLoa = function(pts, loaM) {
+  const maxM = (Number(loaM) || 2.31) * 1.5;
+  if (!Array.isArray(pts) || pts.length < 2) return pts || [];
+  const out = [pts[pts.length - 1]];
+  let acc = 0;
+  for (let i = pts.length - 2; i >= 0; i--) {
+    const a = pts[i + 1], b = pts[i];
+    const dl = (b[0] - a[0]) * 111132;
+    const dn = (b[1] - a[1]) * 111320 * Math.cos((a[0] + b[0]) * Math.PI / 360);
+    const d = Math.hypot(dl, dn);
+    if (acc + d >= maxM) {
+      const f = Math.max(0, (maxM - acc) / Math.max(1e-6, d));
+      out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+      break;
+    }
+    acc += d;
+    out.push(b);
+  }
+  return out.reverse();
+};

@@ -96,3 +96,15 @@ input:focus, select:focus, textarea:focus {
   border: 1px solid rgba(56, 189, 248, 0.4) !important;
   border-radius: 10px !important;
 }
+
+/* PaRUS contrast fix for white/light buttons */
+button[style*='background:#fff'], button[style*='background: #fff'], button[style*='background:#ffffff'], button[style*='background: #ffffff'], button[style*='background:white'], button[style*='background: white'], button[style*='#f8fafc'], button[style*='#f1f5f9'], button[style*='#e2e8f0'] {
+  color: #0f172a !important;
+}
+
+/* PaRUS Step 1: full contrast for Bootstrap-style button classes */
+.btn-primary { background: #0284c7 !important; color: #ffffff !important; border: 1px solid #38bdf8 !important; }
+.btn-secondary { background: #1e293b !important; color: #f8fafc !important; border: 1px solid #475569 !important; }
+.btn-success { background: #16a34a !important; color: #ffffff !important; border: 1px solid #4ade80 !important; }
+.btn-danger { background: #dc2626 !important; color: #ffffff !important; border: 1px solid #f87171 !important; }
+.btn-warning { background: #d97706 !important; color: #ffffff !important; border: 1px solid #fbbf24 !important; }

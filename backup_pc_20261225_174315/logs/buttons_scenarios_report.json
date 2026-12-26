@@ -1,0 +1,1207 @@
+{
+  "buttons_total": 164,
+  "buttons_without_id_or_onclick": [],
+  "api_refs_matched": 19,
+  "api_refs_missing": [
+    {
+      "file": "v5_coach_edu.js",
+      "url": "/api/v5/coach/students",
+      "normalized": "/api/v5/coach/students"
+    },
+    {
+      "file": "v5_coach_edu.js",
+      "url": "/api/v5/coach/training",
+      "normalized": "/api/v5/coach/training"
+    },
+    {
+      "file": "v5_docs_hub.js",
+      "url": "/api/v5/docs/audit/",
+      "normalized": "/api/v5/docs/audit"
+    },
+    {
+      "file": "v5_docs_hub.js",
+      "url": "/api/v5/entries/",
+      "normalized": "/api/v5/entries"
+    },
+    {
+      "file": "v5_docs_hub.js",
+      "url": "/api/v5/pk/arbitration/",
+      "normalized": "/api/v5/pk/arbitration"
+    },
+    {
+      "file": "v5_docs_hub.js",
+      "url": "/api/v5/rules_base/all",
+      "normalized": "/api/v5/rules_base/all"
+    },
+    {
+      "file": "v5_form_editor.js",
+      "url": "/api/v5/docs/audit/",
+      "normalized": "/api/v5/docs/audit"
+    },
+    {
+      "file": "v5_form_editor.js",
+      "url": "/api/v5/docs/render_form/",
+      "normalized": "/api/v5/docs/render_form"
+    },
+    {
+      "file": "v5_mark_layer_ui.js",
+      "url": "/api/v5/course/marks/",
+      "normalized": "/api/v5/course/marks"
+    },
+    {
+      "file": "v5_mark_layer_ui.js",
+      "url": "/api/v5/docs/directive/",
+      "normalized": "/api/v5/docs/directive"
+    },
+    {
+      "file": "v5_mark_layer_ui.js",
+      "url": "/api/v5/docs/upload/",
+      "normalized": "/api/v5/docs/upload"
+    },
+    {
+      "file": "v5_mark_layer_ui.js",
+      "url": "/api/v5/regattas/export_all_folder/",
+      "normalized": "/api/v5/regattas/export_all_folder"
+    },
+    {
+      "file": "v5_measurer.js",
+      "url": "/api/v5/measurer/full/",
+      "normalized": "/api/v5/measurer/full"
+    },
+    {
+      "file": "v5_measurer.js",
+      "url": "/api/v5/measurer/replacements/",
+      "normalized": "/api/v5/measurer/replacements"
+    },
+    {
+      "file": "v5_measurer.js",
+      "url": "/api/v5/measurer/save/",
+      "normalized": "/api/v5/measurer/save"
+    },
+    {
+      "file": "v5_secretary_vfps.js",
+      "url": "/api/entries/",
+      "normalized": "/api/entries"
+    },
+    {
+      "file": "v5_secretary_vfps.js",
+      "url": "/api/races/",
+      "normalized": "/api/races"
+    },
+    {
+      "file": "v5_secretary_vfps.js",
+      "url": "/api/v5/docs/judges_cert/",
+      "normalized": "/api/v5/docs/judges_cert"
+    },
+    {
+      "file": "v5_secretary_vfps.js",
+      "url": "/api/v5/docs/mandate_report/",
+      "normalized": "/api/v5/docs/mandate_report"
+    },
+    {
+      "file": "v5_secretary_vfps.js",
+      "url": "/api/v5/secretary/entries/",
+      "normalized": "/api/v5/secretary/entries"
+    },
+    {
+      "file": "v5_secretary_vfps.js",
+      "url": "/api/v5/secretary/races/",
+      "normalized": "/api/v5/secretary/races"
+    },
+    {
+      "file": "v5_secretary_vfps.js",
+      "url": "/api/v5/secretary/regatta/",
+      "normalized": "/api/v5/secretary/regatta"
+    },
+    {
+      "file": "v5_secretary_vfps.js",
+      "url": "/api/v5/secretary/team_standings/",
+      "normalized": "/api/v5/secretary/team_standings"
+    },
+    {
+      "file": "v5_slesarka_sim.js",
+      "url": "/api/v5/sim/config",
+      "normalized": "/api/v5/sim/config"
+    },
+    {
+      "file": "v5_slesarka_sim.js",
+      "url": "/api/v5/sim/profiles",
+      "normalized": "/api/v5/sim/profiles"
+    },
+    {
+      "file": "v5_slesarka_sim.js",
+      "url": "/api/v5/sim/select_and_run",
+      "normalized": "/api/v5/sim/select_and_run"
+    },
+    {
+      "file": "v5_slesarka_sim.js",
+      "url": "/api/v5/slesarka/backups",
+      "normalized": "/api/v5/slesarka/backups"
+    },
+    {
+      "file": "v5_slesarka_sim.js",
+      "url": "/api/v5/slesarka/pins",
+      "normalized": "/api/v5/slesarka/pins"
+    },
+    {
+      "file": "v5_slesarka_sim.js",
+      "url": "/api/v5/trener_docs/rules_base",
+      "normalized": "/api/v5/trener_docs/rules_base"
+    },
+    {
+      "file": "v5_slesarka_sim.js",
+      "url": "/api/v5/tunnel/start",
+      "normalized": "/api/v5/tunnel/start"
+    },
+    {
+      "file": "v5_slesarka_sim.js",
+      "url": "/api/v5/tunnel/status",
+      "normalized": "/api/v5/tunnel/status"
+    },
+    {
+      "file": "v5_su_panel.js",
+      "url": "/api/races/",
+      "normalized": "/api/races"
+    },
+    {
+      "file": "v5_su_panel.js",
+      "url": "/api/v5/finish/mobile_taps",
+      "normalized": "/api/v5/finish/mobile_taps"
+    },
+    {
+      "file": "v5_su_panel.js",
+      "url": "/api/v5/gk/signals/",
+      "normalized": "/api/v5/gk/signals"
+    },
+    {
+      "file": "v5_su_panel.js",
+      "url": "/api/v5/measurer/sync_entry/",
+      "normalized": "/api/v5/measurer/sync_entry"
+    },
+    {
+      "file": "v5_su_panel.js",
+      "url": "/api/v5/notices/",
+      "normalized": "/api/v5/notices"
+    },
+    {
+      "file": "v5_su_panel.js",
+      "url": "/api/v5/regattas/archive_close/",
+      "normalized": "/api/v5/regattas/archive_close"
+    },
+    {
+      "file": "v5_su_panel.js",
+      "url": "/api/v5/shore/board/",
+      "normalized": "/api/v5/shore/board"
+    },
+    {
+      "file": "v5_su_panel.js",
+      "url": "/api/v5/shore/state/",
+      "normalized": "/api/v5/shore/state"
+    },
+    {
+      "file": "v5_su_panel.js",
+      "url": "/api/v5/steward/swaps/",
+      "normalized": "/api/v5/steward/swaps"
+    },
+    {
+      "file": "v5_trener_cabinet.js",
+      "url": "/api/v5/trener_docs/athlete",
+      "normalized": "/api/v5/trener_docs/athlete"
+    },
+    {
+      "file": "v5_trener_cabinet.js",
+      "url": "/api/v5/trener_docs/athlete_level",
+      "normalized": "/api/v5/trener_docs/athlete_level"
+    },
+    {
+      "file": "v5_trener_cabinet.js",
+      "url": "/api/v5/trener_docs/debrief_journal",
+      "normalized": "/api/v5/trener_docs/debrief_journal"
+    },
+    {
+      "file": "v5_trener_cabinet.js",
+      "url": "/api/v5/trener_docs/plan",
+      "normalized": "/api/v5/trener_docs/plan"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/analytics/live/",
+      "normalized": "/api/analytics/live"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/analytics/track/",
+      "normalized": "/api/analytics/track"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/auth/verify_pin",
+      "normalized": "/api/v5/auth/verify_pin"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/coach/students",
+      "normalized": "/api/v5/coach/students"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/coach/training",
+      "normalized": "/api/v5/coach/training"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/judge/create_regatta",
+      "normalized": "/api/v5/judge/create_regatta"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/judge/regenerate_pins/",
+      "normalized": "/api/v5/judge/regenerate_pins"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/notices/",
+      "normalized": "/api/v5/notices"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/pk/apply_verdict/",
+      "normalized": "/api/v5/pk/apply_verdict"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/pk/deadline/",
+      "normalized": "/api/v5/pk/deadline"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/pk/full/",
+      "normalized": "/api/v5/pk/full"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/pk/protests/",
+      "normalized": "/api/v5/pk/protests"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/pk/rule42/",
+      "normalized": "/api/v5/pk/rule42"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/slesarka/alerts",
+      "normalized": "/api/v5/slesarka/alerts"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/slesarka/alerts/",
+      "normalized": "/api/v5/slesarka/alerts"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/slesarka/backup",
+      "normalized": "/api/v5/slesarka/backup"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/slesarka/backups",
+      "normalized": "/api/v5/slesarka/backups"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/slesarka/backups/restore",
+      "normalized": "/api/v5/slesarka/backups/restore"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/slesarka/db/",
+      "normalized": "/api/v5/slesarka/db"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/slesarka/kick/",
+      "normalized": "/api/v5/slesarka/kick"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/slesarka/pins",
+      "normalized": "/api/v5/slesarka/pins"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/slesarka/pins/${id}/toggle",
+      "normalized": "/api/v5/slesarka/pins/1/toggle"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/slesarka/settings",
+      "normalized": "/api/v5/slesarka/settings"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/slesarka/settings/",
+      "normalized": "/api/v5/slesarka/settings"
+    },
+    {
+      "file": "v5_workspace.js",
+      "url": "/api/v5/slesarka/todo",
+      "normalized": "/api/v5/slesarka/todo"
+    }
+  ],
+  "scenarios": [
+    {
+      "scenario": "Состояние гонки и флота",
+      "method": "GET",
+      "path": "/api/race/state",
+      "status": 200,
+      "bytes": 11877,
+      "ok": true,
+      "sample": ""
+    },
+    {
+      "scenario": "Туннель Tailscale (status)",
+      "method": "GET",
+      "path": "/api/v5/tunnel/status",
+      "status": 200,
+      "bytes": 187,
+      "ok": true,
+      "sample": ""
+    },
+    {
+      "scenario": "Туннель Tailscale (start)",
+      "method": "POST",
+      "path": "/api/v5/tunnel/start",
+      "status": 200,
+      "bytes": 187,
+      "ok": true,
+      "sample": ""
+    },
+    {
+      "scenario": "Судейка: аудит документов",
+      "method": "GET",
+      "path": "/api/v5/docs/audit/1",
+      "status": 200,
+      "bytes": 56,
+      "ok": true,
+      "sample": ""
+    },
+    {
+      "scenario": "Дистанция: знаки и курсы",
+      "method": "GET",
+      "path": "/api/v5/course/marks/1",
+      "status": 200,
+      "bytes": 66,
+      "ok": true,
+      "sample": ""
+    },
+    {
+      "scenario": "Слесарка: PIN-коды бригады",
+      "method": "GET",
+      "path": "/api/v5/slesarka/pins",
+      "status": 200,
+      "bytes": 1547,
+      "ok": true,
+      "sample": ""
+    },
+    {
+      "scenario": "Симулятор: конфиг",
+      "method": "GET",
+      "path": "/api/v5/sim/config",
+      "status": 200,
+      "bytes": 279,
+      "ok": true,
+      "sample": ""
+    },
+    {
+      "scenario": "Симулятор: профили",
+      "method": "GET",
+      "path": "/api/v5/sim/profiles",
+      "status": 200,
+      "bytes": 92,
+      "ok": true,
+      "sample": ""
+    },
+    {
+      "scenario": "Тренерская: состав Ebobo",
+      "method": "GET",
+      "path": "/api/v5/trener_docs/roster?coach=Ebobo",
+      "status": 200,
+      "bytes": 2766,
+      "ok": true,
+      "sample": ""
+    },
+    {
+      "scenario": "Тренерская: разбор группы",
+      "method": "GET",
+      "path": "/api/v5/coach/group_debrief",
+      "status": 200,
+      "bytes": 33125,
+      "ok": true,
+      "sample": ""
+    },
+    {
+      "scenario": "База правил: все JSON",
+      "method": "GET",
+      "path": "/api/v5/rules_base/all",
+      "status": 200,
+      "bytes": 1894032,
+      "ok": true,
+      "sample": ""
+    },
+    {
+      "scenario": "Заявки регаты #1",
+      "method": "GET",
+      "path": "/api/v5/entries/1",
+      "status": 200,
+      "bytes": 8287,
+      "ok": true,
+      "sample": ""
+    },
+    {
+      "scenario": "Арбитраж ПК #1",
+      "method": "GET",
+      "path": "/api/v5/pk/arbitration/1",
+      "status": 200,
+      "bytes": 42,
+      "ok": true,
+      "sample": ""
+    },
+    {
+      "scenario": "Лог OPTI 101",
+      "method": "GET",
+      "path": "/api/v5/opti101/log",
+      "status": 200,
+      "bytes": 3512,
+      "ok": true,
+      "sample": ""
+    }
+  ],
+  "ws": {
+    "boats": 10,
+    "moved_in_2s": 0,
+    "ok": false
+  },
+  "sample_buttons": [
+    {
+      "file": "index.html",
+      "line": 16,
+      "id": "btn-regatta",
+      "class": "btn btn-green btn-sm",
+      "onclick": "toggleRegatta()",
+      "style": "",
+      "label": "▶ Старт"
+    },
+    {
+      "file": "index.html",
+      "line": 33,
+      "id": "",
+      "class": "btn btn-blue btn-sm",
+      "onclick": "startTimer(180)",
+      "style": "",
+      "label": "3м"
+    },
+    {
+      "file": "index.html",
+      "line": 34,
+      "id": "",
+      "class": "btn btn-blue btn-sm",
+      "onclick": "startTimer(300)",
+      "style": "",
+      "label": "5м"
+    },
+    {
+      "file": "index.html",
+      "line": 35,
+      "id": "",
+      "class": "btn btn-red btn-sm",
+      "onclick": "cmd('GENERAL_RECALL')",
+      "style": "",
+      "label": "Отзыв"
+    },
+    {
+      "file": "index.html",
+      "line": 39,
+      "id": "",
+      "class": "btn btn-primary btn-sm",
+      "onclick": "openRoleZone('judge')",
+      "style": "",
+      "label": "⚖️ Судейка"
+    },
+    {
+      "file": "index.html",
+      "line": 40,
+      "id": "",
+      "class": "btn btn-green btn-sm",
+      "onclick": "openRoleZone('coach')",
+      "style": "",
+      "label": "🎓 Тренерская"
+    },
+    {
+      "file": "index.html",
+      "line": 41,
+      "id": "",
+      "class": "btn btn-dark btn-sm",
+      "onclick": "openRoleZone('locker')",
+      "style": "",
+      "label": "🎽 Раздевалка"
+    },
+    {
+      "file": "index.html",
+      "line": 42,
+      "id": "",
+      "class": "btn btn-dark btn-sm",
+      "onclick": "openRoleZone('org')",
+      "style": "",
+      "label": "🏢 Офис"
+    },
+    {
+      "file": "index.html",
+      "line": 43,
+      "id": "",
+      "class": "btn btn-dark btn-sm",
+      "onclick": "openSlesarka()",
+      "style": "",
+      "label": "🔧 Слесарка"
+    },
+    {
+      "file": "index.html",
+      "line": 118,
+      "id": "",
+      "class": "btn btn-dark btn-sm",
+      "onclick": "toggleLayersDrawer()",
+      "style": "",
+      "label": "🎛 Слои и Карта"
+    },
+    {
+      "file": "index.html",
+      "line": 119,
+      "id": "btn-follow-leader",
+      "class": "btn btn-dark btn-sm",
+      "onclick": "toggleFollowLeader()",
+      "style": "",
+      "label": "🧭 За лидером"
+    },
+    {
+      "file": "index.html",
+      "line": 120,
+      "id": "",
+      "class": "btn btn-primary btn-sm",
+      "onclick": "centerCourse()",
+      "style": "",
+      "label": "🎯 Центр"
+    },
+    {
+      "file": "index.html",
+      "line": 130,
+      "id": "",
+      "class": "btn btn-red btn-sm",
+      "onclick": "closeV5Modal()",
+      "style": "",
+      "label": "✕ Закрыть"
+    },
+    {
+      "file": "coach_analytics.js",
+      "line": 50,
+      "id": "coach-refresh-btn",
+      "class": "btn btn-secondary btn-xs",
+      "onclick": "",
+      "style": "",
+      "label": "↻"
+    },
+    {
+      "file": "coach_analytics.js",
+      "line": 55,
+      "id": "coach-run-btn",
+      "class": "btn btn-primary btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "Разбор"
+    },
+    {
+      "file": "coach_analytics.js",
+      "line": 62,
+      "id": "coach-clear-map",
+      "class": "btn btn-secondary btn-xs",
+      "onclick": "",
+      "style": "",
+      "label": "Очистить слой трека"
+    },
+    {
+      "file": "v5_broadcast_fx.js",
+      "line": 17,
+      "id": "v5-pr-MIN",
+      "class": "btn btn-xs",
+      "onclick": "\\\"setV5BroadcastPreset('MIN')\\\"",
+      "style": "background:#1e293b;",
+      "label": "Минимум"
+    },
+    {
+      "file": "v5_broadcast_fx.js",
+      "line": 18,
+      "id": "v5-pr-STANDARD",
+      "class": "btn btn-xs",
+      "onclick": "\\\"setV5BroadcastPreset('STANDARD')\\\"",
+      "style": "background:#0284c7;",
+      "label": "Стандарт (Флагштоки)"
+    },
+    {
+      "file": "v5_broadcast_fx.js",
+      "line": 19,
+      "id": "v5-pr-TACTIC",
+      "class": "btn btn-xs",
+      "onclick": "\\\"setV5BroadcastPreset('TACTIC')\\\"",
+      "style": "background:#1e293b;",
+      "label": "Тактика"
+    },
+    {
+      "file": "v5_coach_edu.js",
+      "line": 74,
+      "id": "ce-btn-course",
+      "class": "btn btn-primary btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "📖 Программа и конспект (12 тем)"
+    },
+    {
+      "file": "v5_coach_edu.js",
+      "line": 75,
+      "id": "ce-btn-test",
+      "class": "btn btn-warning btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "📝 ТЕСТЫ (Квалификационный экзамен)"
+    },
+    {
+      "file": "v5_coach_edu.js",
+      "line": 117,
+      "id": "",
+      "class": "btn btn-success btn-sm",
+      "onclick": "gradeSkipperExamTest()",
+      "style": "",
+      "label": "✔ Проверить ответы и записать в журнал"
+    },
+    {
+      "file": "v5_docs_hub.js",
+      "line": 21,
+      "id": "",
+      "class": "btn btn-primary btn-xs",
+      "onclick": "\\\"printVfpsOfficialForm('\"",
+      "style": "",
+      "label": "🖨 Печать"
+    },
+    {
+      "file": "v5_docs_hub.js",
+      "line": 119,
+      "id": "",
+      "class": "btn btn-success btn-sm",
+      "onclick": "submitLockerOnlineEntry()",
+      "style": "",
+      "label": "Отправить заявку в Мандатную"
+    },
+    {
+      "file": "v5_docs_hub.js",
+      "line": 150,
+      "id": "",
+      "class": "btn btn-warning btn-sm",
+      "onclick": "applyPkArbitration30()",
+      "style": "",
+      "label": "Применить Арбитраж 30% (ARB) и закрыть дело"
+    },
+    {
+      "file": "v5_docs_hub.js",
+      "line": 181,
+      "id": "",
+      "class": "btn btn-primary btn-xs",
+      "onclick": "checkAppHWeight()",
+      "style": "",
+      "label": "Проверить по Прил. H"
+    },
+    {
+      "file": "v5_docs_hub.js",
+      "line": 233,
+      "id": "",
+      "class": "btn btn-primary btn-xs",
+      "onclick": "runOrc2026Audit()",
+      "style": "",
+      "label": "Проверить по ORC 2026"
+    },
+    {
+      "file": "v5_docs_hub.js",
+      "line": 274,
+      "id": "",
+      "class": "btn btn-secondary btn-xs",
+      "onclick": "\\\"openSecArchiveDoc('\"",
+      "style": "text-align:left;justify-content:space-between;display:flex;",
+      "label": "\" + (obj.doc_title || fn).slice(0, 38) + \" \" + (pgs ? pgs + "
+    },
+    {
+      "file": "v5_form_editor.js",
+      "line": 47,
+      "id": "",
+      "class": "btn btn-success btn-sm",
+      "onclick": "executeA4SheetPrint()",
+      "style": "",
+      "label": "🖨 Распечатать / PDF (А4)"
+    },
+    {
+      "file": "v5_form_editor.js",
+      "line": 48,
+      "id": "",
+      "class": "btn btn-danger btn-sm",
+      "onclick": "\\\"document.getElementById('vfps-form-editor-ov').remove()\\\"",
+      "style": "",
+      "label": "✕ Закрыть"
+    },
+    {
+      "file": "v5_mark_layer_ui.js",
+      "line": 32,
+      "id": "",
+      "class": "btn btn-success btn-sm",
+      "onclick": "saveMarkLayerAll()",
+      "style": "",
+      "label": "💾 Сохранить знаки и синхронизировать с ГИ"
+    },
+    {
+      "file": "v5_mark_layer_ui.js",
+      "line": 33,
+      "id": "",
+      "class": "btn btn-primary btn-sm",
+      "onclick": "openSampleSIBooklet()",
+      "style": "",
+      "label": "📄 Бланк-образец ГИ"
+    },
+    {
+      "file": "v5_mark_layer_ui.js",
+      "line": 34,
+      "id": "",
+      "class": "btn btn-warning btn-sm",
+      "onclick": "openGkDirectiveModal()",
+      "style": "",
+      "label": "📜 Распоряжение ГК об изм. ГИ"
+    },
+    {
+      "file": "v5_mark_layer_ui.js",
+      "line": 37,
+      "id": "",
+      "class": "btn btn-secondary btn-xs",
+      "onclick": "addMarkRowUI()",
+      "style": "margin-top:6px;",
+      "label": "+ Добавить знак дистанции"
+    },
+    {
+      "file": "v5_mark_layer_ui.js",
+      "line": 39,
+      "id": "",
+      "class": "btn btn-secondary btn-xs",
+      "onclick": "addClassCourseRowUI()",
+      "style": "margin-top:6px;",
+      "label": "+ Добавить дистанцию для класса / группы классов"
+    },
+    {
+      "file": "v5_mark_layer_ui.js",
+      "line": 41,
+      "id": "",
+      "class": "btn btn-success btn-sm",
+      "onclick": "exportAllRegattaFolderUI()",
+      "style": "",
+      "label": "📦 Выгрузить все документы в C:\\\\PaRUS_Clean\\\\Results_All_Reg"
+    },
+    {
+      "file": "v5_mark_layer_ui.js",
+      "line": 45,
+      "id": "",
+      "class": "btn btn-primary btn-sm",
+      "onclick": "uploadOfficialRegattaFile()",
+      "style": "",
+      "label": "⬆ Подгрузить файл в регату"
+    },
+    {
+      "file": "v5_mark_layer_ui.js",
+      "line": 150,
+      "id": "",
+      "class": "btn btn-success btn-sm",
+      "onclick": "saveAndPrintGkDirective()",
+      "style": "",
+      "label": "💾 Зарегистрировать распоряжение и напечатать А4"
+    },
+    {
+      "file": "v5_mark_layer_ui.js",
+      "line": 151,
+      "id": "",
+      "class": "btn btn-danger btn-sm",
+      "onclick": "\\\"document.getElementById('gk-dir-ov').remove()\\\"",
+      "style": "",
+      "label": "Закрыть"
+    },
+    {
+      "file": "v5_measurer.js",
+      "line": 44,
+      "id": "",
+      "class": "btn btn-secondary btn-xs",
+      "onclick": "printMeasDeclaration(\" + idx + \")",
+      "style": "",
+      "label": "🖨 Декларация"
+    },
+    {
+      "file": "v5_measurer.js",
+      "line": 46,
+      "id": "",
+      "class": "btn btn-success btn-xs",
+      "onclick": "decideMeasRep(\" + r.id + \",\\\"APPROVED\\\")",
+      "style": "",
+      "label": "✔"
+    },
+    {
+      "file": "v5_measurer.js",
+      "line": 46,
+      "id": "",
+      "class": "btn btn-danger btn-xs",
+      "onclick": "decideMeasRep(\" + r.id + \",\\\"REJECTED\\\")",
+      "style": "",
+      "label": "✕"
+    },
+    {
+      "file": "v5_measurer.js",
+      "line": 48,
+      "id": "",
+      "class": "btn btn-secondary btn-xs",
+      "onclick": "printMeasSummaryReport()",
+      "style": "",
+      "label": "📄 Отчёт Председателя МК"
+    },
+    {
+      "file": "v5_measurer.js",
+      "line": 64,
+      "id": "ms-save-ok",
+      "class": "btn btn-success btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "✔ Допущен (в Мандатную)"
+    },
+    {
+      "file": "v5_measurer.js",
+      "line": 65,
+      "id": "ms-save-fail",
+      "class": "btn btn-danger btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "⚠ Нарушение (в ПК Пр.78)"
+    },
+    {
+      "file": "v5_measurer.js",
+      "line": 123,
+      "id": "lk-rep-btn",
+      "class": "btn btn-warning btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "Отправить Мерителю"
+    },
+    {
+      "file": "v5_nav_fix.js",
+      "line": 45,
+      "id": "",
+      "class": "btn btn-danger btn-sm",
+      "onclick": "\\\"document.getElementById('v5-modal-overlay').style.display='none'\\\"",
+      "style": "",
+      "label": "✕ Закрыть (в Эфир)"
+    },
+    {
+      "file": "v5_pro_analytics.js",
+      "line": 43,
+      "id": "ctab-pro",
+      "class": "btn btn-primary btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "📊 Про-Аналитика & Плеер (H5000)"
+    },
+    {
+      "file": "v5_pro_analytics.js",
+      "line": 45,
+      "id": "ctab-edu",
+      "class": "btn btn-secondary btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "📘 Конспект ВФПС"
+    },
+    {
+      "file": "v5_pro_analytics.js",
+      "line": 47,
+      "id": "ctab-tst",
+      "class": "btn btn-warning btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "📝 Экзамен (10 вопросов)"
+    },
+    {
+      "file": "v5_pro_analytics.js",
+      "line": 83,
+      "id": "pa-run",
+      "class": "btn btn-success btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "▶ Разбор"
+    },
+    {
+      "file": "v5_pro_analytics.js",
+      "line": 83,
+      "id": "pa-export",
+      "class": "btn btn-primary btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "📄 Скачать отчёт"
+    },
+    {
+      "file": "v5_pro_analytics.js",
+      "line": 151,
+      "id": "pa-play-btn",
+      "class": "btn btn-primary btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "▶ Play"
+    },
+    {
+      "file": "v5_roles_core.js",
+      "line": 31,
+      "id": "",
+      "class": "btn btn-primary btn-xs",
+      "onclick": "if(window.centerCourse)centerCourse()",
+      "style": "",
+      "label": "\\ud83c\\udfaf \\u0412\\u0435\\u0441\\u044c \\u0444\\u043b\\u043e\\u04"
+    },
+    {
+      "file": "v5_roles_core.js",
+      "line": 33,
+      "id": "",
+      "class": "btn btn-dark btn-xs",
+      "onclick": "if(window.map&&window.lastState?.race?.marks?.mark_1)map.setView([lastState.race.marks.mark_1.lat,lastState.race.marks.mark_1.lon],18)",
+      "style": "",
+      "label": "\\ud83d\\udea9 \\u0417\\u043d\\u0430\\u043a 1 (\\u0417\\u0443\\u043c)"
+    },
+    {
+      "file": "v5_roles_core.js",
+      "line": 35,
+      "id": "",
+      "class": "btn btn-dark btn-xs",
+      "onclick": "if(window.map&&window.lastState?.race?.marks?.rc_boat)map.setView([lastState.race.marks.rc_boat.lat,lastState.race.marks.rc_boat.lon],18)",
+      "style": "",
+      "label": "\\ud83c\\udfc1 \\u041b\\u0438\\u043d\\u0438\\u044f \\u0441\\u0442\\u04"
+    },
+    {
+      "file": "v5_roles_core.js",
+      "line": 37,
+      "id": "",
+      "class": "btn btn-green btn-xs",
+      "onclick": "const m=document.getElementById('map');if(m)m.style.background=m.style.background==='rgb(0, 255, 0)'?'#0a2540':'#00ff00'",
+      "style": "",
+      "label": "\\ud83d\\udfe9 \\u0425\\u0440\\u043e\\u043c\\u0430\\u043a\\u0435\\u043"
+    },
+    {
+      "file": "v5_roles_core.js",
+      "line": 79,
+      "id": "ct-1",
+      "class": "btn btn-primary btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "\\ud83d\\udcca \\u0420\\u0430\\u0437\\u0431\\u043e\\u0440 \\u0433\\u04"
+    },
+    {
+      "file": "v5_roles_core.js",
+      "line": 81,
+      "id": "ct-2",
+      "class": "btn btn-dark btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "\\ud83c\\udf9b 17 \\u041f\\u0440\\u0438\\u0431\\u043e\\u0440\\u043e\\u"
+    },
+    {
+      "file": "v5_roles_core.js",
+      "line": 83,
+      "id": "ct-3",
+      "class": "btn btn-dark btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "\\ud83d\\udcd0 \\u041f\\u043e\\u043b\\u044f\\u0440\\u044b VMG"
+    },
+    {
+      "file": "v5_roles_core.js",
+      "line": 85,
+      "id": "ct-4",
+      "class": "btn btn-dark btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "\\ud83d\\udcda \\u041c\\u0435\\u0442\\u043e\\u0434\\u0438\\u043a\\u043"
+    },
+    {
+      "file": "v5_roles_core.js",
+      "line": 87,
+      "id": "ct-5",
+      "class": "btn btn-dark btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "\\ud83d\\udcd8 \\u0422\\u0435\\u0441\\u0442\\u044b \\u0412\\u0424\\u04"
+    },
+    {
+      "file": "v5_roles_core.js",
+      "line": 187,
+      "id": "",
+      "class": "btn btn-dark btn-xs",
+      "onclick": "window._drillFmt='all';window.renderCoachDrillsTab(document.getElementById('v5-modal-body'))",
+      "style": "",
+      "label": "Все форматы"
+    },
+    {
+      "file": "v5_roles_core.js",
+      "line": 187,
+      "id": "",
+      "class": "btn btn-dark btn-xs",
+      "onclick": "window._drillFmt='fleet';window.renderCoachDrillsTab(document.getElementById('v5-modal-body'))",
+      "style": "",
+      "label": "Флот"
+    },
+    {
+      "file": "v5_roles_core.js",
+      "line": 187,
+      "id": "",
+      "class": "btn btn-dark btn-xs",
+      "onclick": "window._drillFmt='team';window.renderCoachDrillsTab(document.getElementById('v5-modal-body'))",
+      "style": "",
+      "label": "Командная"
+    },
+    {
+      "file": "v5_roles_core.js",
+      "line": 187,
+      "id": "",
+      "class": "btn btn-dark btn-xs",
+      "onclick": "window._drillFmt='match';window.renderCoachDrillsTab(document.getElementById('v5-modal-body'))",
+      "style": "",
+      "label": "Матч-рейс"
+    },
+    {
+      "file": "v5_roles_core.js",
+      "line": 187,
+      "id": "",
+      "class": "btn btn-dark btn-xs",
+      "onclick": "window._drillFmt='swap';window.renderCoachDrillsTab(document.getElementById('v5-modal-body'))",
+      "style": "",
+      "label": "Пересадка"
+    },
+    {
+      "file": "v5_secretary_vfps.js",
+      "line": 12,
+      "id": "",
+      "class": "btn btn-xs \" + (activeVfpsSecTab === k ? \"btn-primary\" : \"btn-secondary\") + \"",
+      "onclick": "\\\"activeVfpsSecTab='\"",
+      "style": "",
+      "label": "\" + l + \""
+    },
+    {
+      "file": "v5_secretary_vfps.js",
+      "line": 23,
+      "id": "sc-save-reg",
+      "class": "btn btn-success btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "💾 Сохранить реквизиты бланка ВФПС"
+    },
+    {
+      "file": "v5_secretary_vfps.js",
+      "line": 23,
+      "id": "sc-add-cls",
+      "class": "btn btn-primary btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "+ Класс"
+    },
+    {
+      "file": "v5_secretary_vfps.js",
+      "line": 36,
+      "id": "",
+      "class": "btn btn-danger btn-xs",
+      "onclick": "\\\"apiJson('/api/entries/\"",
+      "style": "",
+      "label": "loadOfficeDataInto('\" + targetId + \"'))\\\">✕"
+    },
+    {
+      "file": "v5_secretary_vfps.js",
+      "line": 37,
+      "id": "",
+      "class": "btn btn-primary btn-xs",
+      "onclick": "\\\"apiJson('/api/regattas/\"",
+      "style": "",
+      "label": "loadOfficeDataInto('\" + targetId + \"'))\\\">🐍 На флоты «змейко"
+    },
+    {
+      "file": "v5_secretary_vfps.js",
+      "line": 46,
+      "id": "se-add-btn",
+      "class": "btn btn-success btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "+ Допустить"
+    },
+    {
+      "file": "v5_secretary_vfps.js",
+      "line": 73,
+      "id": "",
+      "class": "btn btn-success btn-xs",
+      "onclick": "\\\"apiJson('/api/regattas/\"",
+      "style": "",
+      "label": "loadOfficeDataInto('\" + targetId + \"'))\\\">+ Гонка"
+    },
+    {
+      "file": "v5_secretary_vfps.js",
+      "line": 75,
+      "id": "sc-save-protos",
+      "class": "btn btn-primary btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "💾 Сохранить протоколы"
+    },
+    {
+      "file": "v5_secretary_vfps.js",
+      "line": 121,
+      "id": "",
+      "class": "btn btn-primary btn-xs",
+      "onclick": "printVfpsMandateProtocol()",
+      "style": "",
+      "label": "🖨 Протокол мандатной комиссии"
+    },
+    {
+      "file": "v5_secretary_vfps.js",
+      "line": 121,
+      "id": "",
+      "class": "btn btn-success btn-xs",
+      "onclick": "printVfpsJudgesCertificate()",
+      "style": "",
+      "label": "🖨 Справка о составе судейской коллегии"
+    },
+    {
+      "file": "v5_slesarka_sim.js",
+      "line": 41,
+      "id": "sl-t-sim",
+      "class": "btn btn-blue btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "⚡ Симулятор и Флот"
+    },
+    {
+      "file": "v5_slesarka_sim.js",
+      "line": 41,
+      "id": "sl-t-17",
+      "class": "btn btn-dark btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "📟 17 приборов"
+    },
+    {
+      "file": "v5_slesarka_sim.js",
+      "line": 41,
+      "id": "sl-t-pins",
+      "class": "btn btn-dark btn-sm",
+      "onclick": "",
+      "style": "",
+      "label": "⚙️ Состав бригады"
+    }
+  ]
+}

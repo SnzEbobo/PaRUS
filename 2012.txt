@@ -1,0 +1,39 @@
+$endFix = @'
+import os
+
+u = chr(95) * 2
+part_protocols = f"""
+        _post(f"/api/races/{{race_id}}/protocols/FINISH", {{"rows": finish_order}})
+        if zone_order:
+            _post(f"/api/races/{{race_id}}/protocols/ZONE", {{"rows": zone_order}})
+        conn = get_db()
+        for b in boats:
+            if b["sog_log"]:
+                conn.execute("INSERT INTO coach_telemetry_logs (race_num, sail_number, coach_id, athlete_name, avg_sog, max_sog, avg_vmg, avg_heel, heel_std, avg_rudder, tacks_count, avg_tack_loss_m, avg_hr, max_hr, avg_power_w, stamina_end_pct, pumping_count, sail_camber_pct, sail_twist_deg, compact_track_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (r_num, b["sail"], b["coach_id"], b["helm"], round(statistics.mean(b["sog_log"]), 2), round(max(b["sog_log"]), 2), round(statistics.mean(b["vmg_log"]), 2), round(statistics.mean([abs(x) for x in b["heel_log"]]), 1), round(statistics.pstdev(b["heel_log"]), 2), round(statistics.mean(b["rud_log"]), 1), b["tacks"], 1.9, int(statistics.mean(b["hr_log"])), max(b["hr_log"]), 190, 93.0, 2, 12.5, 10.0, json.dumps(b["track_log"])))
+            conn.execute("UPDATE coach_students SET total_hours = ROUND(total_hours + 0.15, 2), total_km = ROUND(total_km + 0.65, 2) WHERE sail_number = ?", (b["sail"],))
+        conn.commit()
+        conn.close()
+        await asyncio.sleep(2.5)
+
+    _post(f"/api/v5/regattas/archive_close/{{rid}}", {{}})
+    for ws in sockets.values():
+        await ws.close()
+    while True:
+        await asyncio.sleep(10)
+
+if {u}name{u} == "{u}main{u}":
+    asyncio.run(run_simulation())
+"""
+open(os.path.join("SIMULATION", "Simulation_1.py"), "a", encoding="utf-8").write(part_protocols)
+print("[OK] Блок 2: протоколы и запись в БД тренера дописаны.")
+'@
+[System.IO.File]::WriteAllText("$PWD\_b2_fix.py", $endFix, (New-Object System.Text.UTF8Encoding($false)))
+python _b2_fix.py
+Remove-Item _b2_fix.py -ErrorAction SilentlyContinue
+
+python -m py_compile sim_fleet.py "SIMULATION\Simulation_1.py"
+if ($LASTEXITCODE -eq 0) {
+    Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force
+    Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd C:\PaRUS_Clean\server_backend; python server.py"
+    Write-Host "[OK] Компиляция 100%, сервер перезапущен!" -ForegroundColor Green
+}

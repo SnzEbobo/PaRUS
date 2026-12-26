@@ -1,0 +1,241 @@
+{
+  "sailing_math_engine.py": {
+    "lines": 305,
+    "imports": [
+      "math",
+      "rules_class_specs",
+      "sm_routing",
+      "sm_track_kalman",
+      "sm_wind_polar"
+    ],
+    "defs_count": 16,
+    "defs_sample": [
+      "compute_laylines_and_intersection",
+      "compute_distance_ladder",
+      "_norm_pts",
+      "_mm3",
+      "_gauss",
+      "compute_ar_homography_dlt",
+      "project_gps_to_ar_pixel",
+      "calc_full_boat_metrics",
+      "process_boat_telemetry_pipeline",
+      "calc_tactical_layline_matrix",
+      "solve_current_laylines",
+      "calc_dual_winds",
+      "get_rules_class_spec",
+      "_hit",
+      "__init__",
+      "step"
+    ]
+  },
+  "wind_shadow.py": {
+    "lines": 56,
+    "imports": [
+      "dataclasses",
+      "math",
+      "typing"
+    ],
+    "defs_count": 1,
+    "defs_sample": [
+      "evaluate_wind_shadow"
+    ]
+  },
+  "v5_math_api.py": {
+    "lines": 54,
+    "imports": [
+      "fastapi",
+      "sailing_math_engine"
+    ],
+    "defs_count": 5,
+    "defs_sample": [
+      "api_true_wind",
+      "api_polar_vpp",
+      "api_maneuver_loss",
+      "api_routing",
+      "api_efir_tactics"
+    ]
+  },
+  "coach_learning_engine.py": {
+    "lines": 94,
+    "imports": [
+      "json",
+      "os",
+      "statistics",
+      "time"
+    ],
+    "defs_count": 5,
+    "defs_sample": [
+      "_coach_dir",
+      "_latest_plan",
+      "load_learning_state",
+      "apply_experience_to_fleet",
+      "record_post_race_learning"
+    ]
+  },
+  "scoring_engine.py": {
+    "lines": 201,
+    "imports": [
+      "csv",
+      "database",
+      "docx",
+      "docx.enum.section",
+      "html",
+      "io",
+      "math",
+      "v5_compliance"
+    ],
+    "defs_count": 13,
+    "defs_sample": [
+      "round_half_up_tenth",
+      "_place_pts",
+      "check_string_rule",
+      "validate_race_protocols",
+      "calculate_class_standings",
+      "_fmt_pt",
+      "export_standings_csv",
+      "export_standings_html",
+      "export_standings_docx",
+      "export_sailingraces_lists",
+      "generate_crew_swap_table",
+      "distribute_fleets_snake",
+      "calc_py_corrected_sec"
+    ]
+  },
+  "SIMULATION/Simulation_1.py": {
+    "lines": 298,
+    "imports": [
+      "SIMULATION",
+      "asyncio",
+      "coach_learning_engine",
+      "database",
+      "glob",
+      "json",
+      "math",
+      "os",
+      "sailing_math_engine",
+      "sqlite3",
+      "statistics",
+      "sys",
+      "time",
+      "urllib.request",
+      "v5_coaches_db",
+      "websockets",
+      "wind_shadow"
+    ],
+    "defs_count": 14,
+    "defs_sample": [
+      "_post",
+      "_move_ll",
+      "_dist_brg",
+      "calc_dynamic_heel",
+      "_adiff",
+      "_intersect",
+      "_safe_jload",
+      "_safe_jdump",
+      "read_live_course",
+      "_compute_line_bias",
+      "_update_fleet_brain",
+      "_load_sim_cfg",
+      "setup_opti_regatta",
+      "run_simulation"
+    ]
+  },
+  "SIMULATION/ORIGINAL.py": {
+    "lines": 73,
+    "imports": [
+      "asyncio",
+      "coach_learning_engine",
+      "database",
+      "json",
+      "os",
+      "random",
+      "sys",
+      "time",
+      "urllib.request",
+      "websockets"
+    ],
+    "defs_count": 3,
+    "defs_sample": [
+      "_post",
+      "setup_december_regatta",
+      "run_simulation"
+    ]
+  },
+  "sim_fleet.py": {
+    "lines": 27,
+    "imports": [
+      "asyncio",
+      "importlib.util",
+      "json",
+      "os",
+      "sys"
+    ],
+    "defs_count": 1,
+    "defs_sample": [
+      "get_active_profile"
+    ]
+  },
+  "server.py": {
+    "lines": 1005,
+    "imports": [
+      "asyncio",
+      "collections",
+      "csv",
+      "database",
+      "datetime",
+      "fastapi",
+      "fastapi.middleware.cors",
+      "fastapi.middleware.gzip",
+      "fastapi.responses",
+      "gzip",
+      "io",
+      "json",
+      "math",
+      "os",
+      "pydantic",
+      "rules_class_specs",
+      "sailing_math_engine",
+      "scoring_engine",
+      "socket",
+      "subprocess",
+      "sys",
+      "time",
+      "track_analytics",
+      "typing",
+      "uvicorn",
+      "v5_admin_tools_api",
+      "v5_compliance",
+      "v5_esp32_nmea",
+      "v5_mark_layer_api",
+      "v5_math_api",
+      "v5_missing_routes",
+      "v5_office_api",
+      "v5_polar_builder",
+      "v5_pro_analytics",
+      "v5_rules_export_ext",
+      "v5_team_match_ops",
+      "v5_trener_docs"
+    ],
+    "defs_count": 82,
+    "defs_sample": [
+      "api_rotate_pins_manual",
+      "api_get_race_state",
+      "api_v5_get_protocols",
+      "api_v5_race_errors",
+      "api_v5_get_meas",
+      "api_v5_save_meas",
+      "api_v5_get_protests",
+      "api_v5_add_protest",
+      "_read_wind_config",
+      "_write_wind_config",
+      "get_local_lan_ip",
+      "point_in_polygon",
+      "signed_dist_to_line_m",
+      "build_full_state",
+      "broadcast_loop",
+      "flush_telemetry_buffer_loop",
+      "flush_trail_buffer_loop",
+      "on_startup"
+    ]
+  }
+}

@@ -1,3 +1,12 @@
+
+def _atomic_json_dump(path, obj, indent=2):
+    import json as _j, os as _o
+    _o.makedirs(_o.path.dirname(_o.path.abspath(path)), exist_ok=True)
+    _tmp = str(path) + '.tmp'
+    with open(_tmp, 'w', encoding='utf-8') as _f:
+        _j.dump(obj, _f, ensure_ascii=False, indent=indent)
+    _o.replace(_tmp, path)
+
 import os, json, time, random
 
 BRAIN_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fleet_brain.json")
@@ -26,7 +35,7 @@ def learn_after_race(fin_rows, boats):
         g["races"] = g.get("races", 0) + 1
         g["best_place"] = min(g.get("best_place", 10), p)
         br[s] = g
-    json.dump(br, open(BRAIN_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    _atomic_json_dump(BRAIN_PATH, br, indent=2)
 
 def log_opti101_row(pkt_dict):
     need_hdr = not os.path.exists(OPTI101_LOG) or os.path.getsize(OPTI101_LOG) == 0

@@ -1,0 +1,21 @@
+{
+  "devices": [
+    {
+      "name": "Infinix_X6526",
+      "ip": "100.77.86.38",
+      "port": 5555,
+      "usbId": "10978403C5101249",
+      "extra": [
+        "--turn-screen-off",
+        "--stay-awake"
+      ]
+    },
+    {
+      "name": "MEIZU_Note21",
+      "ip": "100.126.31.46",
+      "port": 5555,
+      "usbId": "411H2FF72237M",
+      "extra": []
+    }
+  ]
+}

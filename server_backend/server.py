@@ -1,3 +1,5 @@
+from fastapi import Request
+import hashlib
 from database import ensure_perf_indexes
 ensure_perf_indexes()
 import sailing_math_engine as sm
@@ -38,6 +40,172 @@ os.makedirs(TRACKS_DIR, exist_ok=True)
 init_db()
 
 app = FastAPI(title="PaRUS Regatta & Telemetry Platform v5.0")
+
+
+
+@app.middleware('http')
+async def parus_rules_cache_mw(request, call_next):
+    response = await call_next(request)
+    if request.url.path == '/api/v5/rules_base/all' and response.status_code == 200:
+        response.headers['Cache-Control'] = 'public, max-age=3600'
+        response.headers['ETag'] = '"parus-rules-v1"'
+    return response
+
+@app.get("/api/v5/slesarka/kb_gaps")
+async def api_slesarka_kb_gaps(boat_class: str = ''):
+    import v5_rig_ml_bio as _rmb
+    cls_name, _, gaps = _rmb.resolve_class_physics_and_gaps(boat_class)
+    return {'ok': True, 'boat_class': cls_name, 'gaps': gaps, 'has_gaps': bool(gaps)}
+
+@app.middleware('http')
+async def parus_debrief_enrich_mw(request, call_next):
+    from fastapi.responses import JSONResponse
+    resp = await call_next(request)
+    if request.url.path == '/api/v5/coach/group_debrief' and request.method == 'GET' and resp.status_code == 200:
+        import v5_missing_routes as _vmr
+        chunks = []
+        async for ch in resp.body_iterator:
+            chunks.append(ch)
+        raw = b''.join(chunks)
+        try:
+            data = json.loads(raw.decode('utf-8'))
+        except Exception:
+            return resp
+        if isinstance(data, list):
+            return JSONResponse(content=_vmr._enrich_debrief_rows(data))
+        if isinstance(data, dict):
+            for key in ('logs', 'rows', 'items'):
+                if isinstance(data.get(key), list):
+                    out = dict(data)
+                    out[key] = _vmr._enrich_debrief_rows(data[key])
+                    return JSONResponse(content=out)
+    return resp
+
+@app.middleware('http')
+async def parus_entries_page_mw(request, call_next):
+    from fastapi.responses import JSONResponse
+    resp = await call_next(request)
+    path = request.url.path
+    if path.startswith('/api/v5/entries/') and request.method == 'GET' and resp.status_code == 200:
+        if request.query_params.get('all') == '1':
+            return resp
+        try:
+            page = max(1, int(request.query_params.get('page', '1')))
+            limit = max(1, min(200, int(request.query_params.get('limit', '25'))))
+        except Exception:
+            page, limit = 1, 25
+        chunks = []
+        async for ch in resp.body_iterator:
+            chunks.append(ch)
+        raw = b''.join(chunks)
+        try:
+            data = json.loads(raw.decode('utf-8'))
+        except Exception:
+            return resp
+        start = (page - 1) * limit
+        end = start + limit
+        if isinstance(data, list):
+            total = len(data)
+            sliced = data[start:end]
+            return JSONResponse(
+                content={'items': sliced, 'entries': sliced, 'total': total, 'page': page, 'limit': limit, 'pages': max(1, (total + limit - 1) // limit)},
+                headers={'X-Total-Count': str(total), 'X-Page': str(page), 'X-Limit': str(limit)},
+            )
+        if isinstance(data, dict):
+            for key in ('entries', 'items', 'rows', 'data'):
+                if isinstance(data.get(key), list):
+                    arr = data[key]
+                    total = len(arr)
+                    out = dict(data)
+                    out[key] = arr[start:end]
+                    out['total'] = total
+                    out['page'] = page
+                    out['limit'] = limit
+                    out['pages'] = max(1, (total + limit - 1) // limit)
+                    return JSONResponse(
+                        content=out,
+                        headers={'X-Total-Count': str(total), 'X-Page': str(page), 'X-Limit': str(limit)},
+                    )
+    return resp
+
+@app.get("/api/race/meta")
+async def api_race_meta(request: Request):
+    from fastapi.responses import JSONResponse, Response
+    st = build_full_state()
+    race = st.get("race") or {}
+    meta = {
+        "regatta_id": race.get("active_regatta_id") or 1,
+        "race_number": race.get("race_number") or 1,
+        "prep_flag": race.get("prep_flag") or "P",
+        "marks": race.get("marks") or {},
+    }
+    raw = json.dumps(meta, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    etag = "\"" + hashlib.md5(raw).hexdigest()[:12] + "\""
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers={"ETag": etag, "Cache-Control": "public, max-age=15"})
+    return JSONResponse(content=meta, headers={"ETag": etag, "Cache-Control": "public, max-age=15"})
+
+@app.get("/api/race/delta")
+async def api_race_delta():
+    st = build_full_state()
+    race = st.get("race") or {}
+    boats = st.get("boats") or {}
+    compact = {
+        k: [
+            round(float(v.get("lat") or 0.0), 6),
+            round(float(v.get("lon") or 0.0), 6),
+            round(float(v.get("sog") or 0.0), 2),
+            round(float(v.get("cog") or 0.0), 1),
+            round(float(v.get("hdg") or 0.0), 1),
+            v.get("stage") or "",
+        ]
+        for k, v in boats.items()
+    }
+    return {
+        "r": race.get("race_number") or 1,
+        "st": race.get("status") or "",
+        "wd": race.get("wind_dir_deg") or 0,
+        "ws": race.get("wind_speed_kts") or 0,
+        "b": compact,
+    }
+
+@app.post("/api/v5/infinix/dedupe_procs")
+async def api_v5_infinix_dedupe():
+    import os, signal, subprocess
+    out = subprocess.check_output(["ps", "-eo", "pid,args"], text=True, stderr=subprocess.DEVNULL)
+    my_pid = os.getpid()
+    sims, killed = [], []
+    for ln in out.splitlines():
+        parts = ln.strip().split(None, 1)
+        if len(parts) < 2 or not parts[0].isdigit():
+            continue
+        pid, cmd = int(parts[0]), parts[1]
+        if "server.py" in cmd and "grep" not in cmd and pid != my_pid:
+            try:
+                os.kill(pid, signal.SIGKILL)
+                killed.append(pid)
+            except Exception:
+                pass
+        elif ("sim_fleet.py" in cmd or "Simulation_1.py" in cmd or "Sim_10.py" in cmd) and "grep" not in cmd:
+            sims.append(pid)
+    for extra_pid in sorted(sims)[:-1]:
+        try:
+            os.kill(extra_pid, signal.SIGKILL)
+            killed.append(extra_pid)
+        except Exception:
+            pass
+    return {"ok": True, "killed": killed, "kept_sim": sorted(sims)[-1:]}
+
+@app.get("/api/v5/infinix/health")
+async def api_v5_infinix_health():
+    import v5_missing_routes as _vmr
+    return _vmr.get_infinix_health_snapshot()
+
+@app.post("/api/marks/replace")
+async def api_marks_replace_fast(payload: dict):
+    import mark_replace_api as _mra
+    return _mra.replace_course_mark(payload or {})
+
 from v5_office_api import router as v5_router
 app.include_router(v5_router)
 from v5_mark_layer_api import ml_router
@@ -49,9 +217,20 @@ from v5_admin_tools_api import admin_tools_router
 app.include_router(admin_tools_router)
 
 import v5_missing_routes
+import v5_team_match_ops
+import track_batch_logger
 app.include_router(v5_missing_routes.router)
+v5_team_match_ops.init_team_match_tables()
+app.include_router(v5_team_match_ops.router)
+app.include_router(track_batch_logger.router)
 import v5_trener_docs
 app.include_router(v5_trener_docs.router)
+import v5_stage12_regatta
+v5_stage12_regatta.init_stage12_tables()
+app.include_router(v5_stage12_regatta.router)
+import v5_stage34_ops
+v5_stage34_ops.init_stage34_tables()
+app.include_router(v5_stage34_ops.router)
 
 @app.post("/api/regatta/rotate_pins")
 async def api_rotate_pins_manual():
@@ -121,6 +300,27 @@ async def api_v5_add_protest(regatta_id: int, payload: dict):
     return {"status": "ok"}
 app.add_middleware(GZipMiddleware, minimum_size=512)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+
+
+_WIND_CFG_CACHE = {"mtime": -1.0, "data": {"wind_dir_deg": 0.0, "wind_speed_kts": 12.0, "gust_pct": 15.0, "shift_deg": 6.5, "wind_mode": "MANUAL"}}
+
+def _read_wind_config() -> dict:
+    wp = os.path.join(BASE_DIR, "SIMULATION", "wind_config.json")
+    try:
+        mt = os.path.getmtime(wp)
+        if mt != _WIND_CFG_CACHE["mtime"]:
+            with open(wp, encoding="utf-8") as wf:
+                _WIND_CFG_CACHE["data"] = json.load(wf)
+            _WIND_CFG_CACHE["mtime"] = mt
+    except OSError:
+        pass
+    return dict(_WIND_CFG_CACHE["data"])
+
+def _write_wind_config(wc: dict) -> None:
+    wp = os.path.join(BASE_DIR, "SIMULATION", "wind_config.json")
+    os.makedirs(os.path.dirname(wp), exist_ok=True)
+    with open(wp, "w", encoding="utf-8") as wf:
+        json.dump(wc, wf, ensure_ascii=False, indent=2)
 
 def get_local_lan_ip() -> str:
     try:
@@ -196,10 +396,25 @@ _KNOWN_ENTRIES = set()
 
 def build_full_state() -> Dict[str, Any]:
     conn = get_db()
-    st = conn.execute("SELECT * FROM regatta_state WHERE id = 1").fetchone()
-    reg = conn.execute("SELECT * FROM regattas WHERE id = ?", (st["active_regatta_id"],)).fetchone()
-    _ar = conn.execute("SELECT id FROM races WHERE regatta_id = ? ORDER BY race_order DESC, id DESC LIMIT 1", (st["active_regatta_id"],)).fetchone()
-    active_race_id = int(_ar[0]) if _ar else int(st["race_number"] or 1)
+    _sr = conn.execute("SELECT * FROM regatta_state WHERE id = 1").fetchone(); st = dict(_sr) if _sr is not None else {}
+    st = dict(st) if st is not None else {}
+    for _k, _v in (
+        ("active_regatta_id", None),
+        ("race_number", 1),
+        ("is_running", 0),
+        ("status", "IDLE"),
+        ("race_status", "IDLE"),
+        ("start_timestamp", 0.0),
+        ("prep_duration_sec", 20),
+        ("prep_flag", "P"),
+        ("wind_dir_deg", 0.0),
+        ("wind_speed_kts", 12.0),
+        ("wind_mode", "MANUAL"),
+    ):
+        st.setdefault(_k, _v)
+    reg = conn.execute("SELECT * FROM regattas WHERE id = ?", (st.get("active_regatta_id"),)).fetchone() if st.get("active_regatta_id") is not None else None
+    _ar = conn.execute("SELECT id FROM races WHERE regatta_id = ? ORDER BY race_order DESC, id DESC LIMIT 1", (st.get("active_regatta_id"),)).fetchone()
+    active_race_id = int(_ar[0]) if _ar else int(st.get("race_number") or 1)
     t_rows = conn.execute("SELECT * FROM live_telemetry ORDER BY sail_number ASC").fetchall()
     conn.close()
 
@@ -242,21 +457,21 @@ def build_full_state() -> Dict[str, Any]:
         "lan_ip": get_local_lan_ip(),
         "regatta_meta": dict(reg) if reg else {},
         "race": {
-        "is_running": bool(st["is_running"]),
-        "active_regatta_id": st["active_regatta_id"],
-        "race_number": st["race_number"],
+        "is_running": bool(st.get("is_running")),
+        "active_regatta_id": st.get("active_regatta_id"),
+        "race_number": st.get("race_number"),
         "active_race_id": active_race_id,
-        "status": st["race_status"],
-        "start_timestamp": st["start_timestamp"],
-        "prep_duration_sec": st["prep_duration_sec"],
-        "prep_flag": st["prep_flag"],
-        "wind_dir_deg": st["wind_dir_deg"],
-        "wind_speed_kts": st["wind_speed_kts"],
-        "wind_mode": st["wind_mode"],
-        "wind_config": (json.load(open(os.path.join(BASE_DIR, "SIMULATION", "wind_config.json"), encoding="utf-8")) if os.path.exists(os.path.join(BASE_DIR, "SIMULATION", "wind_config.json")) else {"gust_pct": 15.0, "shift_deg": 6.5}),
-        "pins": json.loads(st["pins_json"] or "{}"),
-        "marks": json.loads(st["marks_json"] or "{}"),
-        "boundary": json.loads(st["boundary_json"] or "[]"),
+        "status": st.get("race_status"),
+        "start_timestamp": st.get("start_timestamp"),
+        "prep_duration_sec": st.get("prep_duration_sec"),
+        "prep_flag": st.get("prep_flag"),
+        "wind_dir_deg": st.get("wind_dir_deg"),
+        "wind_speed_kts": st.get("wind_speed_kts"),
+        "wind_mode": st.get("wind_mode"),
+        "wind_config": _read_wind_config(),
+        "pins": json.loads(st.get("pins_json") or "{}"),
+        "marks": json.loads(st.get("marks_json") or "{}"),
+        "boundary": json.loads(st.get("boundary_json") or "[]"),
         },
         "boats": boats,
         "judges": judges,
@@ -321,7 +536,9 @@ async def on_startup() -> None:
         import subprocess, sys
         if v5_missing_routes.sim_proc and v5_missing_routes.sim_proc.poll() is None:
             v5_missing_routes.sim_proc.terminate()
-        v5_missing_routes.sim_proc = subprocess.Popen([sys.executable, 'sim_fleet.py', 'Simulation_1'], cwd=BASE_DIR)
+        if os.environ.get('PARUS_EXTERNAL_SIM') != '1':
+            if os.environ.get("PARUS_NO_AUTOSTART_SIM") != "1":
+                v5_missing_routes.sim_proc = subprocess.Popen([sys.executable, os.path.join(BASE_DIR, 'sim_fleet.py')], cwd=BASE_DIR)
         open(os.path.join(BASE_DIR, 'SIMULATION', 'sim.pid'), 'w', encoding='utf-8').write(str(v5_missing_routes.sim_proc.pid))
     except Exception as e:
         print("[STARTUP_SIM_WARN]", e)
@@ -411,7 +628,8 @@ async def serve_favicon():
 async def api_auth_pin(payload: dict):
     pin = str(payload.get("pin") or "").strip()
     conn = get_db()
-    st = conn.execute("SELECT * FROM regatta_state WHERE id = 1").fetchone()
+    conn.execute("INSERT OR IGNORE INTO regatta_state (id) VALUES (1)")
+    _sr = conn.execute("SELECT * FROM regatta_state WHERE id = 1").fetchone(); st = dict(_sr) if _sr is not None else {}
     reg = conn.execute("SELECT * FROM regattas WHERE id = ?", (st["active_regatta_id"],)).fetchone()
     conn.close()
     pins = json.loads(st["pins_json"] or "{}")
@@ -539,14 +757,15 @@ async def api_save_protocol(race_id: int, protocol_type: str, payload: dict):
     ptype = protocol_type.upper()
     conn = get_db()
     cols = [r["name"] for r in conn.execute("PRAGMA table_info(race_protocols)").fetchall()]
+    z_sails, s_ocs = set(), set()
     if ptype == "FINISH":
         z_sails = {x[0].upper() for x in conn.execute("SELECT sail_number FROM race_protocols WHERE race_id = ? AND protocol_type = 'ZONE'", (race_id,)).fetchall()}
         s_ocs = {x[0].upper() for x in conn.execute("SELECT sail_number FROM race_protocols WHERE race_id = ? AND protocol_type = 'START' AND penalty_code IN ('OCS','UFD','BFD')", (race_id,)).fetchall()}
     conn.execute("DELETE FROM race_protocols WHERE race_id = ? AND protocol_type = ?", (race_id, ptype))
     for idx, r in enumerate(payload.get("rows") or list(), start=1):
-        sail = (r.get("sail_number") or "").upper()
-        pen = (r.get("penalty_code") or "").upper()
-        ftime = (ftime).strip()
+        sail = str(r.get("sail_number") or "").strip().upper()
+        pen = str(r.get("penalty_code") or "").strip().upper()
+        ftime = str(r.get("finish_time") or "").strip()
         if ptype == "FINISH" and sail and not ftime and not pen:
             ftime = datetime.now().strftime("%H:%M:%S")
         if ptype == "FINISH" and not pen:
@@ -590,8 +809,9 @@ async def broadcast_state_now():
 @app.post("/api/race/command")
 async def api_race_command(cmd: RaceCommand):
     conn = get_db()
-    st = conn.execute("SELECT * FROM regatta_state WHERE id = 1").fetchone()
-    marks = json.loads(st["marks_json"] or "{}")
+    _st_r = conn.execute("SELECT * FROM regatta_state WHERE id = 1").fetchone()
+    st = dict(_st_r) if _st_r is not None else {"active_regatta_id": 1, "race_number": 1, "wind_dir_deg": 0.0, "wind_speed_kts": 12.0, "marks_json": "{}"}
+    marks = json.loads(st.get("marks_json") or "{}")
     now = time.time()
     if cmd.action == "UPDATE_MARK" and cmd.value:
         k = cmd.value.get("key")
@@ -605,27 +825,25 @@ async def api_race_command(cmd: RaceCommand):
     elif cmd.action == "SET_WIND" and cmd.value:
         w_d, w_s, w_m = float(cmd.value.get("dir", 0)) % 360.0, max(0.0, min(60.0, float(cmd.value.get("speed", 12.0)))), str(cmd.value.get("mode", "MANUAL"))
         conn.execute("UPDATE regatta_state SET wind_mode = ?, wind_dir_deg = ?, wind_speed_kts = ? WHERE id = 1", (w_m, w_d, w_s))
-        _wp = os.path.join(BASE_DIR, "SIMULATION", "wind_config.json")
-        _wc = json.load(open(_wp, encoding="utf-8")) if os.path.exists(_wp) else {"gust_pct": 15.0, "shift_deg": 6.5}
+        _wc = _read_wind_config()
         _wc.update({"wind_dir_deg": w_d, "wind_speed_kts": w_s, "wind_mode": w_m})
-        json.dump(_wc, open(_wp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        _write_wind_config(_wc)
         _STATE_CACHE["ts"] = 0.0
     elif cmd.action == "UPDATE_WIND_CONFIG" and cmd.value:
-        _wp = os.path.join(BASE_DIR, "SIMULATION", "wind_config.json")
-        _wc = json.load(open(_wp, encoding="utf-8")) if os.path.exists(_wp) else {"wind_dir_deg": 0.0, "wind_speed_kts": 12.0, "gust_pct": 15.0, "shift_deg": 6.5, "wind_mode": "MANUAL"}
+        _wc = _read_wind_config()
         for _k in ("wind_dir_deg", "wind_speed_kts", "gust_pct", "shift_deg"):
             if _k in cmd.value: _wc[_k] = float(cmd.value[_k])
-        json.dump(_wc, open(_wp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        _write_wind_config(_wc)
         _STATE_CACHE["ts"] = 0.0
     elif cmd.action == "START_TIMER":
         sec = int((cmd.value or {}).get("seconds", 300))
         flag = str((cmd.value or {}).get("prep_flag", "P")).upper()
         conn.execute("UPDATE live_telemetry SET auto_ocs_flag = ''")
         conn.execute("UPDATE regatta_state SET race_status = 'STARTING', start_timestamp = ?, prep_duration_sec = ?, prep_flag = ? WHERE id = 1", (now + sec, sec, flag))
-        conn.execute("INSERT INTO signal_logs (regatta_id, race_num, flag_code, sound_info, wind_info, created_at) VALUES (?, ?, ?, ?, ?, ?)", (st["active_regatta_id"], st["race_number"], f"Предупр. + {flag}", f"Старт {sec//60} мин", f"{round(st['wind_dir_deg'])}° / {st['wind_speed_kts']} уз", datetime.now().strftime("%H:%M:%S")))
+        conn.execute("INSERT INTO signal_logs (regatta_id, race_num, flag_code, sound_info, wind_info, created_at) VALUES (?, ?, ?, ?, ?, ?)", (st["active_regatta_id"], st.get("race_number"), f"Предупр. + {flag}", f"Старт {sec//60} мин", f"{round(st['wind_dir_deg'])}° / {st['wind_speed_kts']} уз", datetime.now().strftime("%H:%M:%S")))
     elif cmd.action == "GENERAL_RECALL":
         conn.execute("UPDATE regatta_state SET race_status = 'GENERAL_RECALL', start_timestamp = 0 WHERE id = 1")
-        conn.execute("INSERT INTO signal_logs (regatta_id, race_num, flag_code, sound_info, wind_info, created_at) VALUES (?, ?, '1-й заменитель', '2 звука · Общий отзыв', ?, ?)", (st["active_regatta_id"], st["race_number"], f"{round(st['wind_dir_deg'])}° / {st['wind_speed_kts']} уз", datetime.now().strftime("%H:%M:%S")))
+        conn.execute("INSERT INTO signal_logs (regatta_id, race_num, flag_code, sound_info, wind_info, created_at) VALUES (?, ?, '1-й заменитель', '2 звука · Общий отзыв', ?, ?)", (st["active_regatta_id"], st.get("race_number"), f"{round(st['wind_dir_deg'])}° / {st['wind_speed_kts']} уз", datetime.now().strftime("%H:%M:%S")))
     elif cmd.action == "CLEAR_OCS" and cmd.value:
         conn.execute("UPDATE live_telemetry SET auto_ocs_flag = '' WHERE client_id = ?", (cmd.value.get("boat_id", ""),))
     elif cmd.action == "REQUEST_ALL_TRACKS":
@@ -705,6 +923,7 @@ async def ws_endpoint(ws: WebSocket, role: str, client_id: str):
         while True:
             data = await ws.receive_json()
             if data.get("type") == "TELEMETRY":
+                track_batch_logger.record_throttled(client_id, data)
                 now_ts = time.time()
                 if (now_ts - _STATE_CACHE["ts"]) >= 1.0 or _STATE_CACHE["st"] is None:
                     c_st = get_db()
@@ -744,9 +963,11 @@ async def ws_endpoint(ws: WebSocket, role: str, client_id: str):
                     sp_cls = rcs.get_class_spec(data.get("boat_class") or "Оптимист"); data["loa_m"] = sp_cls["loa_m"]; data["zone_3loa_m"] = sp_cls["zone_3loa_m"]; data["wake_m"] = sp_cls["wake_m"]; data["wind_limit_ok"] = (float(st["wind_speed_kts"] or 12.0) <= sp_cls["max_wind_kts"]); data["tack_side"] = "PORT" if (((cog_v - cal_w["twd_deg"] + 540.0) % 360.0) - 180.0) >= 0 else "STBD"
                     if m1 and lat != 0.0:
                         ll = sm.compute_laylines_and_intersection(lat, lon, cog_v, max(0.5, sog_v), float(m1["lat"]), float(m1["lon"]), cal_w["twd_deg"], 42.0, "UPWIND")
-                        data["dist_m1_m"] = round(float((ll.get("dist_m") or ll.get("dist_to_mark_m") or 0.0) or 0.0), 1)
-                        data["layline_side"] = ll.get("tack") or ""
-                        if float((ll.get("dist_m") or ll.get("dist_to_mark_m") or 0.0) or 999.0) <= 15.0:
+                        _hs, _hp = ll.get("hit_stbd"), ll.get("hit_port")
+                        _d_m1 = float(pipe.get("dist_nm", 0.0)) * 1852.0
+                        data["dist_m1_m"] = round(_d_m1, 1)
+                        data["layline_side"] = "STBD" if (_hs and (not _hp or _hs["dist_to_layline_m"] <= _hp["dist_to_layline_m"])) else ("PORT" if _hp else "")
+                        if _d_m1 <= float(sp_cls["zone_3loa_m"]):
                             data["in_zone_3loa"] = True
                 except Exception:
                     pass
@@ -789,7 +1010,7 @@ async def ws_endpoint(ws: WebSocket, role: str, client_id: str):
 @app.post("/api/tracks/verify_string/{boat_id}")
 async def api_verify_string_rule(boat_id: str, payload: dict):
     conn = get_db()
-    st = conn.execute("SELECT * FROM regatta_state WHERE id = 1").fetchone()
+    _sr = conn.execute("SELECT * FROM regatta_state WHERE id = 1").fetchone(); st = dict(_sr) if _sr is not None else {}
     conn.close()
     marks = json.loads(st["marks_json"] or "{}")
     seq = payload.get("sequence") or ["mark_1", "mark_2"]

@@ -1,0 +1,2391 @@
+=== SECTION REFRESH 23.12.2026 15:15:31 ===
+regatta_state=(383, 2, 0.0, 12.0, 'MANUAL')
+
+<<<FILE:mobile_flutter\pubspec.yaml>>>
+name: parus
+description: PaRUS v5.0 Sailing Telemetry & Regatta Terminal
+publish_to: 'none'
+version: 5.0.0+2
+
+environment:
+  sdk: '>=3.2.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  geolocator: ^13.0.1
+  sensors_plus: ^6.1.0
+  web_socket_channel: ^3.0.1
+  http: ^1.2.2
+  shared_preferences: ^2.3.2
+  path_provider: ^2.1.4
+  battery_plus: ^6.1.0
+  wakelock_plus: ^1.2.8
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
+  speech_to_text: ^7.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+
+
+<<<FILE:mobile_flutter\lib\main.dart>>>
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'services/telemetry_service.dart';
+import 'ui/judge_coach_screen.dart';
+import 'ui/racer_screen.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp, DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+  runApp(const PaRUSApp());
+}
+
+class PaRUSApp extends StatelessWidget {
+  const PaRUSApp({super.key});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'PaRUS v5.0',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData.dark(useMaterial3: true).copyWith(
+      scaffoldBackgroundColor: const Color(0xFF060A12),
+      colorScheme: const ColorScheme.dark(primary: Color(0xFF0EA5E9), secondary: Color(0xFF22D3EE), surface: Color(0xFF0F172A)),
+      elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(foregroundColor: Colors.white, backgroundColor: const Color(0xFF0284C7), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)))),
+      inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: const Color(0xFF090F1D), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF1E293B))), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF1E293B)))),
+    ),
+    home: const HomeSetupScreen(),
+  );
+}
+
+class HomeSetupScreen extends StatefulWidget {
+  const HomeSetupScreen({super.key});
+  @override
+  State<HomeSetupScreen> createState() => _HomeSetupScreenState();
+}
+
+class _HomeSetupScreenState extends State<HomeSetupScreen> {
+  final _service = TelemetryService();
+  final _hostCtrl = TextEditingController(), _portCtrl = TextEditingController(), _sailCtrl = TextEditingController(), _helmCtrl = TextEditingController(), _pinCtrl = TextEditingController();
+  String _group = 'racer', _judgeRole = 'chief_judge', _boatClass = 'Оптимист';
+  bool _loading = true;
+  static const _classes = ['Оптимист', 'Кадет', 'Луч', '420', 'ILCA 4', 'ILCA 6', 'ILCA 7', '29er', 'Финн', '470', 'Микро', 'SB20', 'MX700', 'Open 800'];
+  static const _judgeRoles = {'chief_judge': 'Главный судья (ГК)', 'course_setter': 'Установщик дистанции', 'start_judge': 'Стартовое судно ГК', 'finish_judge': 'Финишное судно ГК', 'umpire': 'Ампайр на воде', 'measurer': 'Судья-меритель ВФПС', 'shore_judge': 'Береговой судья'};
+
+  @override
+  void initState() { super.initState(); _init(); }
+  Future<void> _init() async {
+    await _service.loadProfile();
+    _hostCtrl.text = _service.serverHost; _portCtrl.text = _service.serverPort;
+    _sailCtrl.text = _service.sailNumber; _helmCtrl.text = _service.helmName; _pinCtrl.text = _service.activePin;
+    if (_classes.contains(_service.boatClass)) _boatClass = _service.boatClass;
+    if (mounted) setState(() => _loading = false);
+  }
+  Future<void> _openWorkspace({required bool raceLock}) async {
+    final role = _group == 'judge' ? _judgeRole : _group;
+    _service.role = role;
+    _service.activePin = _pinCtrl.text.trim();
+    await _service.ensureDeviceBinding();
+    await _service.saveProfile(host: _hostCtrl.text.trim(), port: _portCtrl.text.trim(), helm: _helmCtrl.text.trim(), vfps: '', school: '', coach: '', sail: _sailCtrl.text.trim().toUpperCase(), bClass: _boatClass, mount: 'VERTICAL');
+    await _service.startSession(lockForRace: raceLock && role == 'racer');
+    if (!mounted) return;
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => role == 'racer' ? RacerScreen(service: _service) : JudgeCoachScreen(service: _service)));
+  }
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    return Scaffold(
+      appBar: AppBar(backgroundColor: const Color(0xFF0B1120), title: const Text('PaRUS v5.0 · Терминал', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17))),
+      body: ListView(padding: const EdgeInsets.all(14), children: [
+        _box('Сервер (Интернет HTTPS или Wi-Fi)', Column(children: [
+          TextField(controller: _hostCtrl, decoration: const InputDecoration(labelText: 'Домен туннеля или IP', hintText: 'https://trycloudflare.com', isDense: true)),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: TextField(controller: _portCtrl, decoration: const InputDecoration(labelText: 'Порт (пусто для HTTPS)', isDense: true))),
+            const SizedBox(width: 10),
+            SizedBox(height: 46, child: ElevatedButton(onPressed: () async { _service.serverHost = _hostCtrl.text.trim(); _service.serverPort = _portCtrl.text.trim(); await _service.pingServer(); if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_service.statusMessage))); }, child: const Text('Ping', style: TextStyle(fontWeight: FontWeight.w700)))),
+          ]),
+        ])),
+        const SizedBox(height: 12),
+        _box('Раздел работы', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SegmentedButton<String>(showSelectedIcon: false, segments: const [ButtonSegment(value: 'racer', label: Text('Спортсмен')), ButtonSegment(value: 'coach', label: Text('Тренер')), ButtonSegment(value: 'judge', label: Text('Судья'))], selected: {_group}, onSelectionChanged: (v) => setState(() => _group = v.first)),
+          const SizedBox(height: 10),
+          if (_group == 'judge') DropdownButtonFormField<String>(value: _judgeRole, isExpanded: true, isDense: true, decoration: const InputDecoration(labelText: 'Пост судейской бригады'), items: _judgeRoles.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis))).toList(), onChanged: (v) => setState(() => _judgeRole = v ?? 'chief_judge')),
+          if (_group == 'racer') Row(children: [Expanded(child: TextField(controller: _sailCtrl, decoration: const InputDecoration(labelText: 'Парус', isDense: true))), const SizedBox(width: 8), Expanded(child: DropdownButtonFormField<String>(value: _boatClass, isExpanded: true, isDense: true, decoration: const InputDecoration(labelText: 'Класс'), items: _classes.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(), onChanged: (v) => setState(() => _boatClass = v ?? 'Оптимист')))]),
+          const SizedBox(height: 10),
+          TextField(controller: _helmCtrl, decoration: const InputDecoration(labelText: 'ФИО / Команда', isDense: true)),
+          if (_group == 'racer') ...[const SizedBox(height: 8), TextField(controller: _pinCtrl, keyboardType: TextInputType.number, maxLength: 4, decoration: const InputDecoration(labelText: 'PIN гонщиков (последние 4 цифры для участия)', counterText: '', isDense: true))],
+          const SizedBox(height: 12),
+          if (_group == 'racer') Row(children: [
+            Expanded(child: ElevatedButton(onPressed: () { _service.sessionMode = 'ONLINE'; _openWorkspace(raceLock: false); }, child: const Text('На связи', style: TextStyle(fontSize: 12)))),
+            const SizedBox(width: 6),
+            Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0369A1)), onPressed: () { _service.sessionMode = 'TRAINING'; _openWorkspace(raceLock: false); }, child: const Text('Тренировка', style: TextStyle(fontSize: 12)))),
+            const SizedBox(width: 6),
+            Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A)), onPressed: () { _service.sessionMode = 'RACE'; _openWorkspace(raceLock: true); }, child: const Text('Регата', style: TextStyle(fontSize: 12)))),
+          ]) else SizedBox(height: 48, child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A)), onPressed: () { _service.sessionMode = 'ONLINE'; _openWorkspace(raceLock: false); }, child: const Text('ВОЙТИ В РАЗДЕЛ', style: TextStyle(fontWeight: FontWeight.w800)))),
+        ])),
+      ]),
+    );
+  }
+  Widget _box(String t, Widget c) => Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFF0F172A), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF1E293B))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: const TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.w700, fontSize: 13)), const SizedBox(height: 10), c]));
+}
+
+
+<<<FILE:mobile_flutter\lib\services\telemetry_service.dart>>>
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:battery_plus/battery_plus.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+import 'package:sensors_plus/sensors_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
+
+import '../math/sailing_math.dart';
+
+class TelemetryService extends ChangeNotifier {
+  static const MethodChannel _sensorCtrl = MethodChannel('ru.parus.app/sensors_ctrl');
+  static const EventChannel _sensorStream = EventChannel('ru.parus.app/sensors_stream');
+
+  static const Map<String, Map<String, double>> defaultBoatClasses = {
+    'Оптимист': {'loa': 2.31, 'beam': 1.13, 'opt': 45.0, 'target_kmh': 7.4},
+    'Кадет': {'loa': 3.22, 'beam': 1.27, 'opt': 43.0, 'target_kmh': 8.9},
+    'Луч': {'loa': 4.23, 'beam': 1.37, 'opt': 42.0, 'target_kmh': 10.2},
+    '420': {'loa': 4.20, 'beam': 1.64, 'opt': 41.0, 'target_kmh': 11.1},
+    'ILCA 4': {'loa': 4.23, 'beam': 1.39, 'opt': 43.0, 'target_kmh': 9.6},
+    'ILCA 6': {'loa': 4.23, 'beam': 1.39, 'opt': 42.0, 'target_kmh': 10.1},
+    'ILCA 7': {'loa': 4.23, 'beam': 1.39, 'opt': 42.0, 'target_kmh': 10.6},
+    '29er': {'loa': 4.40, 'beam': 1.70, 'opt': 40.0, 'target_kmh': 13.0},
+    'Финн': {'loa': 4.50, 'beam': 1.49, 'opt': 42.0, 'target_kmh': 11.0},
+    '470': {'loa': 4.70, 'beam': 1.72, 'opt': 40.0, 'target_kmh': 11.8},
+    'Микро': {'loa': 5.50, 'beam': 2.45, 'opt': 41.0, 'target_kmh': 11.5},
+    'SB20': {'loa': 6.15, 'beam': 2.15, 'opt': 38.0, 'target_kmh': 13.5},
+    'MX700': {'loa': 6.93, 'beam': 2.28, 'opt': 38.0, 'target_kmh': 14.2},
+    'Open 800': {'loa': 8.00, 'beam': 2.50, 'opt': 39.0, 'target_kmh': 15.0},
+  };
+
+  Map<String, Map<String, double>> boatClasses = Map.from(defaultBoatClasses);
+
+  // Подключение и PIN-авторизация
+  String serverHost = '10.99.11.136';
+  String serverPort = '8000';
+  String activePin = '';
+  String role = 'racer'; // racer | chief_judge | course_setter | start_judge | finish_judge | umpire | measurer | shore_judge
+  bool regattaLocked = false;
+  String sessionMode = 'ONLINE'; // ONLINE | TRAINING | RACE
+  String regattaName = 'PaRUS Regatta';
+
+  // Профиль спортсмена и ORC
+  String helmName = '';
+  String vfpsId = '';
+  String clubSchool = '';
+  String coachName = 'Ebobo';
+  String birthYear = '2015';
+  String rankTitle = '1 юн.';
+  String regionRf = 'УРФО';
+  String insuranceInfo = 'Полис-2026';
+  String rusadaOk = 'OK';
+  String deviceUuid = '';
+  String staffCategory = 'СС1К / Тренер';
+  String staffCity = 'Снежинск';
+  String staffValidTo = '2028-12-31';
+  double liveWindSpeedKts = 12.0;
+  double liveLeewayDeg = 2.8;
+  double liveVppTargetKts = 4.2;
+  double get deltaVmgKts => vmgKnots - (liveVppTargetKts * 0.68);
+  String sailNumber = 'RUS 101';
+  String boatClass = 'Оптимист';
+  String mountMode = 'VERTICAL'; // VERTICAL | FLAT
+  Map<String, dynamic> orcCert = {};
+
+  // Состояние сессии
+  bool isRunning = false;
+  bool isConnected = false;
+  bool isSleeping = false;
+  int batteryLevel = 100;
+  int recordedPoints = 0;
+  int tackCount = 0;
+  int gybeCount = 0;
+  String statusMessage = 'Готов к работе';
+
+  // Живая телеметрия
+  double lat = 56.0885;
+  double lon = 60.7302;
+  double sogKnots = 0.0;
+  double cogDeg = 0.0;
+  double compassDeg = 0.0;
+  double heelDeg = 0.0;
+  double pitchDeg = 0.0;
+
+  // Датчики бортового контроллера ESP32-S (Signal K / NMEA 0183)
+  double rudderDeg = 0.0;
+  double appWindDeg = 0.0;
+  double appWindKts = 0.0;
+  double sheetLoadKg = 0.0;
+  int engineRpm = 0;
+
+  // Ветер (ручной, галсы, авто по биссектрисе)
+  double targetWindDirDeg = 180.0;
+  double? portTackSampleCog;
+  double? stbdTackSampleCog;
+
+  // Данные гонки с сервера
+  int activeRegattaId = 1;
+  int raceNumber = 1;
+  int activeRaceId = 1;
+  bool sunMode = false;
+  final List<Map<String, dynamic>> offlineRule42Queue = [];
+  String prepFlag = 'P';
+  double startTimestamp = 0.0;
+  Map<String, dynamic> marks = {};
+  List<dynamic> boundary = [];
+  Map<String, dynamic> allBoats = {};
+  String activeAlertBanner = '';
+
+  double distToStartLineM = 0.0;
+  String lineBiasLabel = 'Линия ровная';
+  double timeToLineSec = 0.0;
+  double burnTimeSec = 0.0;
+  int timerSyncOffsetSec = 0;
+  double distToMark1M = 0.0;
+  double vmgKnots = 0.0;
+  double? _prevCog;
+
+  WebSocketChannel? _ws;
+  RawDatagramSocket? _udpSocket;
+  StreamSubscription<Position>? _gpsSub;
+  StreamSubscription<dynamic>? _nativeSensorSub;
+  StreamSubscription<AccelerometerEvent>? _fallbackAccelSub;
+  StreamSubscription<MagnetometerEvent>? _fallbackMagSub;
+  Timer? _tickTimer;
+  Timer? _reconnectTimer;
+  File? _trackFile;
+  final Battery _battery = Battery();
+  final List<String> _offlineQueue = <String>[];
+
+  String get boatId => '${sailNumber.replaceAll(' ', '_')}_${vfpsId.isNotEmpty ? vfpsId : 'BOAT'}';
+  double get sogKmh => sogKnots * 1.852;
+  double get vmgKmh => vmgKnots * 1.852;
+  double get hullLoa => boatClasses[boatClass]?['loa'] ?? 2.31;
+  double get distLineHulls => distToStartLineM / hullLoa;
+  double get distMark1Hulls => distToMark1M / hullLoa;
+
+  String get polarAdvice {
+    final absWind = SailingMath.angleDiffSigned(cogDeg, targetWindDirDeg).abs();
+    final opt = boatClasses[boatClass]?['opt'] ?? 45.0;
+    if (absWind > 130.0) return 'ФОРДЕВИНД';
+    final delta = absWind - opt;
+    if (delta.abs() <= 3.5) return 'ОПТИМАЛЬНО (VMG)';
+    return delta > 0 ? 'ПРИВЕСТИСЬ (+${delta.round()}°)' : 'УВАЛИТЬСЯ (${delta.round()}°)';
+  }
+
+
+  bool get _isPublicDomain {
+    final h = serverHost.replaceAll('https://', '').replaceAll('http://', '').split('/').first.trim();
+    return serverHost.startsWith('https://') || serverPort == '443' || !RegExp(r'^[0-9.]+$').hasMatch(h);
+  }
+  String get _cleanHost => serverHost.replaceAll('https://', '').replaceAll('http://', '').split('/').first.trim();
+  Uri buildHttpUri(String path) => _isPublicDomain
+      ? Uri.parse('https://$_cleanHost$path')
+      : Uri.parse('http://$_cleanHost:${serverPort.isEmpty ? '8000' : serverPort}$path');
+  Uri buildWsUri(String path) => _isPublicDomain
+      ? Uri.parse('wss://$_cleanHost$path')
+      : Uri.parse('ws://$_cleanHost:${serverPort.isEmpty ? '8000' : serverPort}$path');
+
+  Future<bool> pingServer() async {
+    try {
+      final res = await http.get(buildHttpUri('/api/tracks')).timeout(const Duration(seconds: 4));
+      statusMessage = res.statusCode == 200 ? 'Связь с сервером отличная (OK)' : 'Сервер ответил: ${res.statusCode}';
+      notifyListeners();
+      return res.statusCode == 200;
+    } catch (_) {
+      statusMessage = 'Сервер недоступен ($serverHost)';
+      notifyListeners();
+      return false;
+    }
+  }
+
+
+  String get _portfolioPrefix => 'pf_${activePin.isEmpty ? "local" : activePin}_${deviceUuid.isEmpty ? "dev" : deviceUuid}_';
+
+  Future<void> ensureDeviceBinding() async {
+    final p = await SharedPreferences.getInstance();
+    deviceUuid = p.getString('device_uuid') ?? '';
+    if (deviceUuid.isEmpty) {
+      deviceUuid = 'DEV_${DateTime.now().millisecondsSinceEpoch}_${Random().nextInt(9999)}';
+      await p.setString('device_uuid', deviceUuid);
+    }
+    birthYear = p.getString('${_portfolioPrefix}birthYear') ?? birthYear;
+    rankTitle = p.getString('${_portfolioPrefix}rankTitle') ?? rankTitle;
+    regionRf = p.getString('${_portfolioPrefix}regionRf') ?? regionRf;
+    insuranceInfo = p.getString('${_portfolioPrefix}insuranceInfo') ?? insuranceInfo;
+    rusadaOk = p.getString('${_portfolioPrefix}rusadaOk') ?? rusadaOk;
+    staffCategory = p.getString('${_portfolioPrefix}staffCategory') ?? staffCategory;
+    staffCity = p.getString('${_portfolioPrefix}staffCity') ?? staffCity;
+    staffValidTo = p.getString('${_portfolioPrefix}staffValidTo') ?? staffValidTo;
+  }
+
+  Future<void> saveBoundPortfolio({
+    required String bYear,
+    required String rank,
+    required String region,
+    required String insurance,
+    required String rusada,
+  }) async {
+    birthYear = bYear.trim();
+    rankTitle = rank.trim();
+    regionRf = region.trim();
+    insuranceInfo = insurance.trim();
+    rusadaOk = rusada.trim();
+    final p = await SharedPreferences.getInstance();
+    await p.setString('${_portfolioPrefix}birthYear', birthYear);
+    await p.setString('${_portfolioPrefix}rankTitle', rankTitle);
+    await p.setString('${_portfolioPrefix}regionRf', regionRf);
+    await p.setString('${_portfolioPrefix}insuranceInfo', insuranceInfo);
+    await p.setString('${_portfolioPrefix}rusadaOk', rusadaOk);
+    await p.setString('birthYear', birthYear);
+    await p.setString('rankTitle', rankTitle);
+    await p.setString('regionRf', regionRf);
+    await p.setString('insuranceInfo', insuranceInfo);
+    await p.setString('rusadaOk', rusadaOk);
+    notifyListeners();
+  }
+
+
+  Future<void> saveStaffPortfolio({required String category, required String city, required String validTo}) async {
+    staffCategory = category.trim();
+    staffCity = city.trim();
+    staffValidTo = validTo.trim();
+    final p = await SharedPreferences.getInstance();
+    await p.setString('${_portfolioPrefix}staffCategory', staffCategory);
+    await p.setString('${_portfolioPrefix}staffCity', staffCity);
+    await p.setString('${_portfolioPrefix}staffValidTo', staffValidTo);
+    notifyListeners();
+  }
+
+  Future<void> loadProfile() async {
+    final p = await SharedPreferences.getInstance();
+    serverHost = p.getString('serverHost') ?? serverHost;
+    serverPort = p.getString('serverPort') ?? serverPort;
+    helmName = p.getString('helmName') ?? '';
+    vfpsId = p.getString('vfpsId') ?? '';
+    clubSchool = p.getString('clubSchool') ?? '';
+    coachName = p.getString('coachName') ?? '';
+birthYear = p.getString('birthYear') ?? birthYear;
+rankTitle = p.getString('rankTitle') ?? rankTitle;
+regionRf = p.getString('regionRf') ?? regionRf;
+insuranceInfo = p.getString('insuranceInfo') ?? insuranceInfo;
+rusadaOk = p.getString('rusadaOk') ?? rusadaOk;
+    sailNumber = p.getString('sailNumber') ?? sailNumber;
+    boatClass = p.getString('boatClass') ?? boatClass;
+    if (!boatClasses.containsKey(boatClass)) boatClass = 'Оптимист';
+    mountMode = p.getString('mountMode') ?? 'VERTICAL';
+    final orcRaw = p.getString('orcCert') ?? '{}';
+    orcCert = jsonDecode(orcRaw);
+    await ensureDeviceBinding();
+    await applyMountMode(mountMode);
+    notifyListeners();
+  }
+
+  Future<void> saveProfile({
+    required String host,
+    required String port,
+    required String helm,
+    required String vfps,
+    required String school,
+    required String coach,
+    required String sail,
+    required String bClass,
+    required String mount,
+  }) async {
+    serverHost = host.trim();
+    serverPort = port.trim();
+    helmName = helm.trim();
+    vfpsId = vfps.trim();
+    clubSchool = school.trim();
+    coachName = coach.trim();
+    sailNumber = sail.trim().toUpperCase();
+    boatClass = bClass;
+    mountMode = mount;
+
+    final p = await SharedPreferences.getInstance();
+    await p.setString('serverHost', serverHost);
+    await p.setString('serverPort', serverPort);
+    await p.setString('helmName', helmName);
+    await p.setString('vfpsId', vfpsId);
+    await p.setString('clubSchool', clubSchool);
+    await p.setString('coachName', coachName);
+await p.setString('birthYear', birthYear);
+await p.setString('rankTitle', rankTitle);
+await p.setString('regionRf', regionRf);
+await p.setString('insuranceInfo', insuranceInfo);
+await p.setString('rusadaOk', rusadaOk);
+    await p.setString('sailNumber', sailNumber);
+    await p.setString('boatClass', boatClass);
+    await p.setString('mountMode', mountMode);
+    await applyMountMode(mountMode);
+    notifyListeners();
+  }
+
+  Future<void> applyMountMode(String mode) async {
+    mountMode = mode;
+    try {
+      await _sensorCtrl.invokeMethod('setMountMode', {'mode': mode});
+    } catch (_) {}
+  }
+
+
+  void toggleSunMode() {
+    sunMode = !sunMode;
+    HapticFeedback.selectionClick();
+    notifyListeners();
+  }
+
+  Future<void> flushRule42Queue() async {
+    while (offlineRule42Queue.isNotEmpty) {
+      final item = offlineRule42Queue.first;
+      try {
+        final res = await http.post(
+          buildHttpUri('/api/v5/pk/rule42/$activeRegattaId'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode(item),
+        ).timeout(const Duration(seconds: 4));
+        if (res.statusCode == 200) {
+          offlineRule42Queue.removeAt(0);
+        } else {
+          break;
+        }
+      } catch (_) {
+        break;
+      }
+    }
+    notifyListeners();
+  }
+
+  Future<void> calibrateZeroHeel() async {
+    try {
+      await _sensorCtrl.invokeMethod('calibrateZero');
+    } catch (_) {}
+    heelDeg = 0.0;
+    pitchDeg = 0.0;
+    statusMessage = 'Ноль крена откалиброван';
+    notifyListeners();
+  }
+
+  /// Подключение по 4-значному PIN-коду регаты или судейской роли
+  Future<bool> loginWithPin(String pin, {String? customHost}) async {
+    if (customHost != null && customHost.trim().isNotEmpty) {
+      serverHost = customHost.trim();
+    }
+    try {
+      final v5Res = await http
+          .post(buildHttpUri('/api/v5/auth/verify_pin'),
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({'pin': pin.trim()}))
+          .timeout(const Duration(seconds: 6));
+      if (v5Res.statusCode == 200) {
+        final v5 = jsonDecode(v5Res.body);
+        activePin = pin.trim();
+        role = (v5['role'] ?? 'racer').toString();
+        final usr = v5['user'] as Map<String, dynamic>?;
+        if (usr != null && (usr['full_name'] ?? '').toString().isNotEmpty) {
+          helmName = usr['full_name'].toString();
+        }
+        final areg = v5['active_regatta'] as Map<String, dynamic>?;
+        if (areg != null && (areg['name'] ?? '').toString().isNotEmpty) {
+          regattaName = areg['name'].toString();
+          activeRegattaId = (areg['id'] as num?)?.toInt() ?? activeRegattaId;
+        }
+        await ensureDeviceBinding();
+        regattaLocked = (role == 'racer');
+        notifyListeners();
+        return true;
+      }
+      final uri = buildHttpUri('/api/auth/pin');
+      final res = await http
+          .post(uri, headers: {'Content-Type': 'application/json'}, body: jsonEncode({'pin': pin.trim()}))
+          .timeout(const Duration(seconds: 6));
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body);
+        activePin = pin.trim();
+        role = data['role'] ?? 'racer';
+        regattaName = data['regatta_name'] ?? 'PaRUS Regatta';
+        regattaLocked = (role == 'racer' && (data['is_running'] == true));
+        final r = data['race'] ?? {};
+        raceNumber = r['race_number'] ?? 1;
+        prepFlag = r['prep_flag'] ?? 'P';
+        marks = Map<String, dynamic>.from(r['marks'] ?? {});
+        boundary = List<dynamic>.from(r['boundary'] ?? []);
+        notifyListeners();
+        return true;
+      }
+      statusMessage = 'Неверный PIN-код';
+    } catch (e) {
+      statusMessage = 'Нет связи с сервером ($serverHost)';
+    }
+    notifyListeners();
+    return false;
+  }
+
+  /// Загрузка обмерного сертификата ORC по номеру паруса
+  Future<bool> fetchOrcCertificate() async {
+    try {
+      final cleanSail = Uri.encodeComponent(sailNumber);
+      final uri = Uri.parse('https://orc.org');
+      final res = await http.get(uri).timeout(const Duration(seconds: 8));
+      if (res.statusCode == 200 && res.body.contains('{')) {
+        orcCert = {'sail_number': sailNumber, 'raw_source': 'orc.org', 'loaded_at': DateTime.now().toIso8601String()};
+        final p = await SharedPreferences.getInstance();
+        await p.setString('orcCert', jsonEncode(orcCert));
+        statusMessage = 'Сертификат ORC загружен';
+        notifyListeners();
+        return true;
+      }
+    } catch (_) {}
+    statusMessage = 'Сертификат ORC не найден в сети — проверьте номер паруса';
+    notifyListeners();
+    return false;
+  }
+
+  void recordTackSample(bool isPortTack) {
+    if (isPortTack) {
+      portTackSampleCog = cogDeg;
+    } else {
+      stbdTackSampleCog = cogDeg;
+    }
+    if (portTackSampleCog != null && stbdTackSampleCog != null) {
+      targetWindDirDeg = SailingMath.bisectWindDirection(portTackSampleCog!, stbdTackSampleCog!);
+    }
+    notifyListeners();
+  }
+
+  void syncStartTimerToNearestMinute() {
+  if (startTimestamp <= 0) return;
+  final now = DateTime.now().millisecondsSinceEpoch / 1000.0;
+  final rem = (startTimestamp + timerSyncOffsetSec) - now;
+  final targetRem = (rem / 60.0).round() * 60.0;
+  timerSyncOffsetSec += (targetRem - rem).round();
+  notifyListeners();
+}
+
+Future<Map<String, dynamic>?> fetchPostRaceDebrief() async {
+  try {
+    final res = await http.get(buildHttpUri('/api/v5/pro_analytics/$boatId')).timeout(const Duration(seconds: 6));
+    if (res.statusCode == 200) return jsonDecode(res.body) as Map<String, dynamic>;
+  } catch (_) {}
+  return null;
+}
+
+void adjustWindDir(double delta) { targetWindDirDeg = SailingMath.normalizeAngle(targetWindDirDeg + delta); sendRaceCommand('SET_WIND', {'mode': 'MANUAL', 'dir': targetWindDirDeg, 'speed': liveWindSpeedKts}); notifyListeners(); }
+Future startSession({required bool lockForRace}) async {
+if (isRunning) return;
+isRunning = true;
+isSleeping = false;
+regattaLocked = lockForRace && role == 'racer';
+recordedPoints = 0;
+tackCount = 0;
+gybeCount = 0;
+await WakelockPlus.enable();
+final dir = await getApplicationDocumentsDirectory();
+_trackFile = File('${dir.path}/parus${boatId}_${DateTime.now().millisecondsSinceEpoch}.jsonl');
+// 1. GPS 2 Гц
+var perm = await Geolocator.checkPermission();
+if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+_gpsSub = Geolocator.getPositionStream(
+locationSettings: LocationSettings(accuracy: sessionMode == 'ONLINE' ? LocationAccuracy.medium : LocationAccuracy.bestForNavigation, distanceFilter: sessionMode == 'ONLINE' ? 5 : 0),
+).listen((pos) {
+lat = pos.latitude;
+lon = pos.longitude;
+sogKnots = pos.speed * 1.94384;
+if (pos.heading >= 0 && sogKnots > 0.4) {
+_detectManeuverAndAutoWind(pos.heading);
+cogDeg = pos.heading;
+} else {
+cogDeg = compassDeg;
+}
+_recalcTactics();
+});
+// 2. Нативный канал Sensor.TYPE_ROTATION_VECTOR + remapCoordinateSystem
+try {
+_nativeSensorSub = _sensorStream.receiveBroadcastStream().listen((event) {
+if (event is Map) {
+heelDeg = (event['heel'] as num?)?.toDouble() ?? heelDeg;
+pitchDeg = (event['pitch'] as num?)?.toDouble() ?? pitchDeg;
+compassDeg = (event['azimuth'] as num?)?.toDouble() ?? compassDeg;
+if (sogKnots <= 0.4) cogDeg = compassDeg;
+}
+}, onError: () => startFallbackSensors());
+} catch (_) {
+startFallbackSensors();
+}
+// 3. Прием UDP 8888 (Signal K JSON и NMEA 0183) от ESP32-S
+try {
+_udpSocket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 8888);
+_udpSocket?.listen((ev) {
+if (ev == RawSocketEvent.read) {
+final dg = _udpSocket?.receive();
+if (dg != null) {
+parseBoardBusPacket(utf8.decode(dg.data, allowMalformed: true));
+}
+}
+});
+} catch (_) {}
+_connectWebSocket();
+_tickTimer = Timer.periodic(const Duration(seconds: 1), (_) => _onSecondTick());
+notifyListeners();
+}
+void startFallbackSensors() {
+_fallbackAccelSub = accelerometerEventStream().listen((ev) {
+final deg = atan2(ev.x, sqrt(ev.y * ev.y + ev.z * ev.z)) * 180.0 / pi;
+heelDeg = double.parse((heelDeg * 0.8 + deg * 0.2).toStringAsFixed(1));
+});
+_fallbackMagSub = magnetometerEventStream().listen((ev) {
+final h = SailingMath.toDeg(atan2(ev.y, ev.x));
+compassDeg = compassDeg * 0.8 + h * 0.2;
+if (sogKnots <= 0.4) cogDeg = compassDeg;
+});
+}
+void _detectManeuverAndAutoWind(double newCog) {
+if (_prevCog != null) {
+final turn = SailingMath.angleDiffSigned(newCog, _prevCog!);
+final d1 = SailingMath.angleDiffSigned(_prevCog!, targetWindDirDeg);
+final d2 = SailingMath.angleDiffSigned(newCog, targetWindDirDeg);
+if (turn.abs() >= 50.0 && d1.abs() < 90.0 && d2.abs() < 90.0 && (d1 * d2) < 0) {
+tackCount++;
+// Автообновление направления ветра по биссектрисе двух последних галсов
+targetWindDirDeg = SailingMath.bisectWindDirection(_prevCog!, newCog);
+}
+final l1 = SailingMath.angleDiffSigned(_prevCog!, (targetWindDirDeg + 180.0) % 360.0);
+final l2 = SailingMath.angleDiffSigned(newCog, (targetWindDirDeg + 180.0) % 360.0);
+if (turn.abs() >= 60.0 && l1.abs() < 90.0 && l2.abs() < 90.0 && (l1 * l2) < 0) {
+gybeCount++;
+}
+}
+_prevCog = newCog;
+}
+void parseBoardBusPacket(String raw) {
+final trimmed = raw.trim();
+if (trimmed.startsWith(r'$')) {
+// NMEA 0183 ($--MWV, $--RSA, $--RPM)
+final parts = trimmed.split('*').first.split(',');
+if (parts.isNotEmpty && parts[0].endsWith('MWV') && parts.length >= 4) {
+appWindDeg = double.tryParse(parts[1]) ?? appWindDeg;
+appWindKts = double.tryParse(parts[3]) ?? appWindKts;
+} else if (parts.isNotEmpty && parts[0].endsWith('RSA') && parts.length >= 2) {
+rudderDeg = double.tryParse(parts[1]) ?? rudderDeg;
+} else if (parts.isNotEmpty && parts[0].endsWith('RPM') && parts.length >= 4) {
+engineRpm = double.tryParse(parts[3])?.round() ?? engineRpm;
+}
+return;
+}
+try {
+final j = jsonDecode(trimmed);
+for (final u in (j['updates'] as List? ?? [])) {
+for (final v in (u['values'] as List? ?? [])) {
+final path = v['path']?.toString() ?? '';
+final val = (v['value'] as num?)?.toDouble();
+if (val == null) continue;
+if (path == 'steering.rudderAngle') rudderDeg = double.parse((val * 180.0 / pi).toStringAsFixed(1));
+if (path == 'environment.wind.angleApparent') appWindDeg = SailingMath.toDeg(val);
+if (path == 'environment.wind.speedApparent') appWindKts = val * 1.94384;
+if (path == 'rigging.sheetLoad') sheetLoadKg = val;
+if (path == 'propulsion.main.revolutions') engineRpm = (val * 60.0).round();
+}
+}
+} catch (_) {}
+}
+void _recalcTactics() {
+final rc = marks['rc_boat'];
+final pin = marks['start_pin'];
+final m1 = marks['mark_1'];
+if (rc != null && pin != null && m1 != null) {
+final rcLat = (rc['lat'] as num).toDouble(), rcLon = (rc['lon'] as num).toDouble();
+final pinLat = (pin['lat'] as num).toDouble(), pinLon = (pin['lon'] as num).toDouble();
+distToStartLineM = SailingMath.distanceToStartLine(
+boatLat: lat,
+boatLon: lon,
+rcLat: rcLat,
+rcLon: rcLon,
+pinLat: pinLat,
+pinLon: pinLon,
+mark1Lat: (m1['lat'] as num).toDouble(),
+mark1Lon: (m1['lon'] as num).toDouble(),
+);
+final lineBrg = SailingMath.bearingDeg(pinLat, pinLon, rcLat, rcLon);
+final lineLen = SailingMath.distanceMeters(pinLat, pinLon, rcLat, rcLon);
+final normWind = SailingMath.normalizeAngle(lineBrg - 90.0);
+final biasDeg = SailingMath.angleDiffSigned(targetWindDirDeg, normWind);
+final gainM = (lineLen * sin(biasDeg * pi / 180.0)).abs();
+if (biasDeg.abs() < 2.0) {
+  lineBiasLabel = 'Линия ровная (0°)';
+} else if (biasDeg > 0) {
+  lineBiasLabel = 'Выгоднее ГК +${biasDeg.round()}° (${gainM.toStringAsFixed(1)} м)';
+} else {
+  lineBiasLabel = 'Выгоднее Буй +${biasDeg.abs().round()}° (${gainM.toStringAsFixed(1)} м)';
+}
+final vMs = max(0.3, sogKnots * 0.5144);
+final bowDist = max(0.0, distToStartLineM - hullLoa * 0.5);
+timeToLineSec = bowDist / vMs;
+if (startTimestamp > 0) {
+  final rem = (startTimestamp + timerSyncOffsetSec) - DateTime.now().millisecondsSinceEpoch / 1000.0;
+  burnTimeSec = rem - timeToLineSec;
+} else {
+  burnTimeSec = 0.0;
+}
+}
+if (m1 != null) {
+final m1Lat = (m1['lat'] as num).toDouble();
+final m1Lon = (m1['lon'] as num).toDouble();
+distToMark1M = SailingMath.distanceMeters(lat, lon, m1Lat, m1Lon);
+final brg = SailingMath.bearingDeg(lat, lon, m1Lat, m1Lon);
+vmgKnots = SailingMath.calcVmgKnots(sogKnots: sogKnots, cogDeg: cogDeg, targetDeg: brg);
+}
+}
+void _connectWebSocket() {
+if (!isRunning || isSleeping) return;
+try {
+final uri = buildWsUri('/ws/$role/$boatId');
+_ws = WebSocketChannel.connect(uri);
+isConnected = true;
+while (_offlineQueue.isNotEmpty && _ws != null) {
+  try {
+    _ws!.sink.add(_offlineQueue.removeAt(0));
+  } catch (_) {
+    break;
+  }
+}
+flushRule42Queue();
+notifyListeners();
+_ws!.stream.listen((raw) {
+final msg = jsonDecode(raw);
+if (msg['type'] == 'STATE_UPDATE') {
+final r = msg['race'] ?? {};
+activeRegattaId = (r['active_regatta_id'] as num?)?.toInt() ?? activeRegattaId;
+raceNumber = r['race_number'] ?? raceNumber;
+activeRaceId = (r['active_race_id'] as num?)?.toInt() ?? raceNumber;
+prepFlag = r['prep_flag'] ?? prepFlag;
+startTimestamp = (r['start_timestamp'] as num?)?.toDouble() ?? 0.0;
+targetWindDirDeg = (r['wind_dir_deg'] as num?)?.toDouble() ?? targetWindDirDeg;
+liveWindSpeedKts = (r['wind_speed_kts'] as num?)?.toDouble() ?? liveWindSpeedKts;
+marks = Map<String, dynamic>.from(r['marks'] ?? {});
+boundary = List.from(r['boundary'] ?? []);
+allBoats = Map<String, dynamic>.from(msg['boats'] ?? {});
+final meT = (allBoats[boatId]?['telemetry'] as Map?) ?? {};
+liveLeewayDeg = (meT['leeway_deg'] as num?)?.toDouble() ?? liveLeewayDeg;
+liveVppTargetKts = (meT['vpp_target_kts'] as num?)?.toDouble() ?? liveVppTargetKts;
+if (r['is_running'] == false && regattaLocked) {
+regattaLocked = false;
+stopSession();
+}
+_recalcTactics();
+notifyListeners();
+} else if (msg['type'] == 'CMD') {
+final c = msg['command'];
+if (c == 'START_SIGNAL') {
+SystemSound.play(SystemSoundType.alert); HapticFeedback.mediumImpact();
+} else if (c == 'GENERAL_RECALL') {
+activeAlertBanner = 'ОБЩИЙ ОТЗЫВ! Возврат на старт';
+SystemSound.play(SystemSoundType.alert); HapticFeedback.heavyImpact();
+} else if (c == 'REGATTA_STOPPED') {
+regattaLocked = false;
+stopSession();
+} else if (c == 'UPLOAD_AND_STOP') {
+uploadTrackAndSleep();
+}
+notifyListeners();
+} else if (msg['type'] == 'UMPIRE_EVENT') {
+final ev = msg['event'] ?? {};
+if (ev['sail_number'] == sailNumber) {
+activeAlertBanner = 'СУДЬЯ: ${ev['flag']} (${ev['note'] ?? ev['rule']})';
+SystemSound.play(SystemSoundType.alert); HapticFeedback.heavyImpact();
+notifyListeners();
+}
+}
+}, onDone: _onWsDisconnected, onError: (_) => _onWsDisconnected());
+} catch (_) {
+_onWsDisconnected();
+}
+}
+void _onWsDisconnected() {
+isConnected = false;
+notifyListeners();
+if (isRunning && !isSleeping) {
+_reconnectTimer?.cancel();
+_reconnectTimer = Timer(const Duration(seconds: 3), _connectWebSocket);
+}
+}
+Future _onSecondTick() async {
+if (!isRunning || isSleeping) return;
+if (recordedPoints % 15 == 0) {
+try {
+batteryLevel = await _battery.batteryLevel;
+} catch (_) {}
+}
+final pt = {
+'ts': DateTime.now().millisecondsSinceEpoch,
+'lat': double.parse(lat.toStringAsFixed(6)),
+'lon': double.parse(lon.toStringAsFixed(6)),
+'sog': double.parse(sogKnots.toStringAsFixed(2)),
+'cog': double.parse(cogDeg.toStringAsFixed(1)),
+'heel': heelDeg,
+'pitch': pitchDeg,
+'rudder': rudderDeg,
+'awa': appWindDeg,
+'aws': appWindKts,
+'bs': double.parse(sogKnots.toStringAsFixed(2)),
+'hdg': double.parse(compassDeg.toStringAsFixed(1)),
+'tws': double.parse(liveWindSpeedKts.toStringAsFixed(1)),
+'twa': double.parse(SailingMath.angleDiffSigned(compassDeg, targetWindDirDeg).toStringAsFixed(1)),
+'twd': double.parse(targetWindDirDeg.toStringAsFixed(1)),
+'twd_est': targetWindDirDeg,
+'vmg': double.parse(vmgKnots.toStringAsFixed(2)),
+'leeway_deg': double.parse(liveLeewayDeg.toStringAsFixed(1)),
+'vpp_target_kts': double.parse(liveVppTargetKts.toStringAsFixed(2)),
+'delta_vmg': double.parse(deltaVmgKts.toStringAsFixed(2)),
+'birth_year': birthYear,
+'rank_title': rankTitle,
+'coach_name': coachName.isEmpty ? 'Ebobo' : coachName,
+'club_name': clubSchool,
+'region_rf': regionRf,
+'insurance_info': insuranceInfo,
+'rusada_ok': rusadaOk,
+'polar_pct': 96.0,
+'hr_bpm': 142,
+'stage': regattaLocked ? 'LEG1_BEAT' : 'PRESTART',
+'sail_mode': 'TRIMMED',
+'session_mode': sessionMode,
+'racer_pin': activePin,
+'tacks': tackCount,
+'gybes': gybeCount,
+};
+if (sessionMode == 'ONLINE' && recordedPoints % 5 != 0) { recordedPoints++; notifyListeners(); return; }
+if (_trackFile != null && (sessionMode == 'TRAINING' || sessionMode == 'RACE')) {
+await _trackFile!.writeAsString('${jsonEncode(pt)}\n', mode: FileMode.append);
+recordedPoints++;
+}
+final packet = jsonEncode({
+'type': 'TELEMETRY',
+'sail_number': sailNumber,
+'helm_name': helmName,
+'vfps_id': vfpsId,
+'boat_class': boatClass,
+'battery': batteryLevel,
+...pt,
+});
+if (isConnected && _ws != null) {
+try {
+_ws!.sink.add(packet);
+} catch (_) {
+if (_offlineQueue.length >= 600) _offlineQueue.removeAt(0);
+_offlineQueue.add(packet);
+}
+} else {
+if (_offlineQueue.length >= 600) _offlineQueue.removeAt(0);
+_offlineQueue.add(packet);
+}
+notifyListeners();
+}
+void pingMark(String key, {String? name}) {
+if (isConnected && _ws != null) {
+_ws!.sink.add(jsonEncode({'type': 'PING_MARK', 'key': key, 'name': name ?? key, 'lat': lat, 'lon': lon}));
+}
+}
+Future sendRaceCommand(String action, [Map<String, dynamic>? val]) async {
+try {
+await http.post(
+buildHttpUri('/api/race/command'),
+headers: {'Content-Type': 'application/json'},
+body: jsonEncode({'action': action, 'value': val}),
+);
+} catch (_) {}
+}
+Future sendJudgeLog(Map<String, dynamic> payload) async {
+try {
+await http.post(
+buildHttpUri('/api/judge/log'),
+headers: {'Content-Type': 'application/json'},
+body: jsonEncode({'role': role, 'race_number': raceNumber, ...payload}),
+);
+} catch (_) {}
+}
+Future uploadTrackAndSleep() async {
+if (_trackFile == null || !await _trackFile!.exists()) return;
+try {
+final gz = gzip.encode(await _trackFile!.readAsBytes());
+final req = http.MultipartRequest('POST', buildHttpUri('/upload_track/$boatId'))
+..files.add(http.MultipartFile.fromBytes('file', gz, filename: 'track.jsonl.gz'));
+if ((await req.send()).statusCode == 200) {
+isSleeping = true;
+_ws?.sink.close();
+isConnected = false;
+}
+} catch (_) {}
+notifyListeners();
+}
+Future emergencyExitWithDnf() async {
+await sendJudgeLog({'sail_number': sailNumber, 'penalty_code': 'DNF', 'note': 'Экстренный сход спортсмена с гонки'});
+regattaLocked = false;
+await stopSession();
+}
+Future stopSession() async {
+if (regattaLocked) return;
+isRunning = false;
+_tickTimer?.cancel();
+_reconnectTimer?.cancel();
+await _gpsSub?.cancel();
+await _nativeSensorSub?.cancel();
+await _fallbackAccelSub?.cancel();
+await _fallbackMagSub?.cancel();
+_udpSocket?.close();
+await _ws?.sink.close();
+isConnected = false;
+await WakelockPlus.disable();
+notifyListeners();
+}
+}
+
+
+<<<FILE:mobile_flutter\lib\ui\racer_screen.dart>>>
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import '../services/telemetry_service.dart';
+
+class RacerScreen extends StatefulWidget {
+  final TelemetryService service;
+  const RacerScreen({super.key, required this.service});
+
+  @override
+  State<RacerScreen> createState() => _RacerScreenState();
+}
+
+class _RacerScreenState extends State<RacerScreen> {
+  bool isRaceCompliant = false;
+  bool showMiniMap = true;
+  double miniMapHeight = 0.3;
+  void toggleRaceCompliant() { setState(() { isRaceCompliant = !isRaceCompliant; }); }
+  bool _showMiniMap = false;
+  double _tileScale = 1.0;
+  Timer? _uiTimer;
+  int _lastBeepSec = -999;
+
+  final Map<String, bool> _visibleTiles = {
+    'timer': true,
+    'line': true, 'bias': true,
+    'speed': true,
+    'compass': true,
+    'vmg': true,
+    'polar': true,
+    'heel': true,
+    'rudder': true,
+    'wind_esp': true,
+    'tacks': true,
+    'mark1': true,
+    'engine': false,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _uiTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      final target = widget.service.startTimestamp;
+      if (target > 0) {
+        final rem = ((target + widget.service.timerSyncOffsetSec) - DateTime.now().millisecondsSinceEpoch / 1000.0).round();
+        if (rem != _lastBeepSec && (rem == 10 || (rem >= 1 && rem <= 5) || rem == 0)) {
+          _lastBeepSec = rem;
+          SystemSound.play(SystemSoundType.alert);
+          HapticFeedback.heavyImpact();
+        }
+      }
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _uiTimer?.cancel();
+    super.dispose();
+  }
+
+  String _formatStartTimer() {
+    final now = DateTime.now().millisecondsSinceEpoch / 1000.0;
+    final target = widget.service.startTimestamp;
+    if (target <= 0) return '05:00';
+    final diff = ((target + widget.service.timerSyncOffsetSec) - now).round();
+    final abs = diff.abs();
+    final mm = (abs ~/ 60).toString().padLeft(2, '0');
+    final ss = (abs % 60).toString().padLeft(2, '0');
+    return '${diff > 0 ? '-' : '+'}$mm:$ss';
+  }
+
+  Future<void> _confirmEmergencyExit() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF111827),
+        title: const Text('Экстренный выход из гонки'),
+        content: const Text(
+          'Регата еще идет! При принудительном выходе в протокол будет автоматически записан сход с гонки (DNF). Продолжить?',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Подтвердить DNF и выйти'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await widget.service.emergencyExitWithDnf();
+      if (mounted) Navigator.pop(context);
+    }
+  }
+
+  Future<void> _openDebriefSheet() async {
+    final data = await widget.service.fetchPostRaceDebrief();
+    if (!mounted) return;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF0F172A),
+      builder: (ctx) {
+        if (data == null || data['ok'] != true) {
+          return const Padding(padding: EdgeInsets.all(20), child: Text('Недостаточно точек трека для дебрифинга. Пройдите дистанцию с включённой записью.'));
+        }
+        final sm = data['summary'] ?? {};
+        final tc = data['tacks_compare'] ?? {};
+        final cards = (data['coach_cards'] as List? ?? []);
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const Text('ДЕБРИФИНГ ЗАЕЗДА (COACH CARD)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF38BDF8))),
+            const SizedBox(height: 8),
+            Text('Дистанция: ${sm['distance_m']} м · Оверштаги: ${sm['tacks']} · Фордевинды: ${sm['gybes']} · Потери: -${sm['lost_loa']} LOA'),
+            Text('Левый галс: ${tc['port_pct']}% (${tc['port_vmg']} уз VMG) · Правый галс: ${tc['stbd_pct']}% (${tc['stbd_vmg']} уз VMG)'),
+            const SizedBox(height: 10),
+            ...cards.map((c) => Card(
+              color: const Color(0xFF1E293B),
+              child: ListTile(
+                title: Text(c['title'] ?? '', style: const TextStyle(color: Colors.amberAccent, fontWeight: FontWeight.bold, fontSize: 13)),
+                subtitle: Text('${c['detail'] ?? ''}\n💡 ${c['drill'] ?? ''}', style: const TextStyle(fontSize: 12)),
+              ),
+            )),
+          ],
+        );
+      },
+    );
+  }
+
+
+  void _openPortfolioSheet() {
+    final s = widget.service;
+    final yCtrl = TextEditingController(text: s.birthYear);
+    final rCtrl = TextEditingController(text: s.rankTitle);
+    final regCtrl = TextEditingController(text: s.regionRf);
+    final insCtrl = TextEditingController(text: s.insuranceInfo);
+    final rusCtrl = TextEditingController(text: s.rusadaOk);
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF0F172A),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(ctx).viewInsets.bottom + 16),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Портфолио роли (привязано к телефону ${s.deviceUuid})', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF38BDF8))),
+              const SizedBox(height: 10),
+              TextField(controller: yCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Год рождения (IODA ≤ 15 лет)', isDense: true)),
+              const SizedBox(height: 8),
+              TextField(controller: rCtrl, decoration: const InputDecoration(labelText: 'Разряд (б/р, 1 юн., КМС...)', isDense: true)),
+              const SizedBox(height: 8),
+              TextField(controller: regCtrl, decoration: const InputDecoration(labelText: 'Субъект РФ / город', isDense: true)),
+              const SizedBox(height: 8),
+              TextField(controller: insCtrl, decoration: const InputDecoration(labelText: 'Страховка (полис и срок)', isDense: true)),
+              const SizedBox(height: 8),
+              TextField(controller: rusCtrl, decoration: const InputDecoration(labelText: 'Лицензия ВФПС / РУСАДА', isDense: true)),
+              const SizedBox(height: 12),
+              ElevatedButton(
+                onPressed: () async {
+                  await s.saveBoundPortfolio(bYear: yCtrl.text, rank: rCtrl.text, region: regCtrl.text, insurance: insCtrl.text, rusada: rusCtrl.text);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+                child: const Text('Сохранить на этом телефоне'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openDashboardConfig() {
+    final labels = {
+      'timer': 'Таймер старта',
+      'line': 'Дистанция до линии',
+      'speed': 'Скорость (км/ч)',
+      'compass': 'Компас / COG',
+      'vmg': 'VMG (км/ч)',
+      'polar': 'Полярный советник',
+      'heel': 'Крен (ROTATION_VECTOR)',
+      'rudder': 'Руль (ESP32)',
+      'wind_esp': 'Ветер / Шкоты ESP32',
+      'tacks': 'Оверштаг / Фордевинд',
+      'mark1': 'До Знака 1',
+      'engine': 'Обороты двигателя',
+    };
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF0F172A),
+      builder: (ctx) => StatefulBuilder(
+        builder: (c, setModalState) => Padding(
+          padding: const EdgeInsets.all(14),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Настройка приборов и ветра', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Text('Размер шрифта: '),
+                    Expanded(
+                      child: Slider(
+                        min: 0.75,
+                        max: 1.45,
+                        value: _tileScale,
+                        onChanged: (v) {
+                          setState(() => _tileScale = v);
+                          setModalState(() {});
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const Text('Калибровка ветра (TWD):', style: TextStyle(fontSize: 12, color: Colors.white70)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    ElevatedButton(
+                      onPressed: () {
+                        widget.service.recordTackSample(true);
+                        setModalState(() {});
+                      },
+                      child: const Text('Левый галс'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () {
+                        widget.service.recordTackSample(false);
+                        setModalState(() {});
+                      },
+                      child: const Text('Правый галс'),
+                    ),
+                    OutlinedButton(
+                      onPressed: () {
+                        widget.service.adjustWindDir(-5);
+                        setModalState(() {});
+                      },
+                      child: const Text('-5°'),
+                    ),
+                    OutlinedButton(
+                      onPressed: () {
+                        widget.service.adjustWindDir(5);
+                        setModalState(() {});
+                      },
+                      child: const Text('+5°'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: labels.entries.map((e) {
+                    return FilterChip(
+                      label: Text(e.value, style: const TextStyle(fontSize: 11)),
+                      selected: _visibleTiles[e.key] ?? false,
+                      onSelected: (v) {
+                        setState(() => _visibleTiles[e.key] = v);
+                        setModalState(() {});
+                      },
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+    Widget _buildMiniMap() {
+    return Container(
+      height: MediaQuery.of(context).size.height * miniMapHeight,
+      decoration: BoxDecoration(color: Color(0xFF090d16), border: Border(top: BorderSide(color: Color(0xFF1e293b)))),
+      child: Center(child: Text('MINIMAP · Пр.42: ' + (isRaceCompliant ? 'BLACK BOX' : 'FULL'), style: TextStyle(color: Colors.cyanAccent, fontSize: 12))),
+    );
+  }
+Widget build(BuildContext context) {
+    final s = widget.service;
+
+    // РЕЖИМ «ГОНКА» (Блокировка выхода + соблюдение ППГ п. 42)
+    if (s.regattaLocked) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _confirmEmergencyExit();
+        },
+        child: Scaffold(
+          backgroundColor: s.sunMode ? Colors.white : const Color(0xFF070B14),
+          appBar: AppBar(
+            backgroundColor: const Color(0xFF991B1B),
+            automaticallyImplyLeading: false,
+            title: Text('ИДЁТ РЕГАТА · ${s.sailNumber}'),
+            actions: [
+              TextButton(
+                onPressed: _confirmEmergencyExit,
+                child: const Text('Сход (DNF)', style: TextStyle(color: Colors.white70)),
+              ),
+            ],
+          ),
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (s.activeAlertBanner.isNotEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(color: Colors.red.shade800, borderRadius: BorderRadius.circular(10)),
+                    child: Text(
+                      s.activeAlertBanner,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text('СТАРТОВЫЙ ТАЙМЕР (ППГ ПР. 42)', style: TextStyle(color: Colors.white60, fontSize: 13)),
+                    const SizedBox(width: 10),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2), side: const BorderSide(color: Color(0xFF38BDF8))),
+                      onPressed: s.syncStartTimerToNearestMinute,
+                      child: const Text('SYNC', style: TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.bold, fontSize: 12)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _formatStartTimer(),
+                  style: const TextStyle(fontSize: 64, fontWeight: FontWeight.w900, fontFamily: 'monospace', color: Color(0xFF38BDF8)),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(color: Colors.amber.withOpacity(0.18), borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.amber)),
+                  child: Text('Подготовительный флаг: ${s.prepFlag} · Гонка #${s.raceNumber}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.amber)),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: s.sunMode ? const Color(0xFFF1F5F9) : const Color(0xFF111827), borderRadius: BorderRadius.circular(10), border: Border.all(color: s.distToStartLineM < 0 ? Colors.red : const Color(0xFF0284C7))),
+                        child: Column(children: [
+                          Text(s.distToStartLineM < 0 ? 'OCS (ЗА ЛИНИЕЙ)' : 'ДО ЛИНИИ СТАРТА', style: const TextStyle(fontSize: 11, color: Colors.white60)),
+                          const SizedBox(height: 4),
+                          Text('${s.distToStartLineM.abs().toStringAsFixed(1)} м', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: s.distToStartLineM < 0 ? Colors.redAccent : Colors.white)),
+                        ]),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: s.sunMode ? const Color(0xFFF1F5F9) : const Color(0xFF111827), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFF16A34A))),
+                        child: Column(children: [
+                          const Text('СКОРОСТЬ (SOG)', style: TextStyle(fontSize: 11, color: Colors.white60)),
+                          const SizedBox(height: 4),
+                          Text('${s.sogKmh.toStringAsFixed(1)} км/ч', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF4ADE80))),
+                        ]),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 28),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFB91C1C), minimumSize: const Size.fromHeight(58), padding: const EdgeInsets.symmetric(vertical: 16)),
+                        icon: const Icon(Icons.flag),
+                        label: const Text('ПРОТЕСТ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                        onPressed: () async {
+                          s.sendJudgeLog({'sail_number': s.sailNumber, 'event': 'PROTEST_INTENT', 'lat': s.lat, 'lon': s.lon, 'note': 'Заявление о протесте с воды'});
+                          try {
+                            await http.post(s.buildHttpUri('/api/v5/pk/protests/${s.activeRegattaId}'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'race_name': 'Гонка ${s.raceNumber}', 'case_type': 'Протест яхты', 'protestor_sail': s.sailNumber, 'protestee_sail': 'УТОЧНИТЬ', 'hail_info': 'Окрик с воды (GPS ${s.lat.toStringAsFixed(5)}, ${s.lon.toStringAsFixed(5)})', 'rule_cited': 'ППГ', 'incident_desc': 'GPS-метка поставлена гонщиком на воде', 'decision': 'Подан с воды (Ожидает заполнения)'}));
+                          } catch (_) {}
+                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('GPS-метка ПРОТЕСТА отправлена в Протестовый комитет!')));
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade800, minimumSize: const Size.fromHeight(58), padding: const EdgeInsets.symmetric(vertical: 16)),
+                        icon: const Icon(Icons.build),
+                        label: const Text('ЗАМЕНА МК', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                        onPressed: () async {
+                          try {
+                            await http.post(s.buildHttpUri('/api/v5/measurer/replacements/${s.activeRegattaId}'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'sail_number': s.sailNumber, 'boat_class': s.boatClass, 'item_type': 'Грот / Рангоут', 'reason_text': 'Запрос с воды (Пр. 78)'}));
+                          } catch (_) {}
+                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Заявка на замену оборудования отправлена Мерителю!')));
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFD97706), minimumSize: const Size.fromHeight(58), padding: const EdgeInsets.symmetric(vertical: 16)),
+                        onPressed: () {
+                          HapticFeedback.heavyImpact();
+                          s.sendJudgeLog({'sail_number': s.sailNumber, 'event': 'PENALTY_TAKEN', 'lat': s.lat, 'lon': s.lon, 'note': 'Выполнен штрафной оборот (Пр. 44)'});
+                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Выполнение штрафа зафиксировано')));
+                        },
+                        icon: const Icon(Icons.rotate_right),
+                        label: const Text('ШТРАФ 360° / 720°', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: s.sunMode ? const Color(0xFFF1F5F9) : const Color(0xFF111827),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.green.shade700),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(s.isConnected ? Icons.cloud_done : Icons.sd_storage, color: Colors.greenAccent),
+                          const SizedBox(width: 8),
+                          Text(s.isConnected ? 'Телеметрия передается в ГК' : 'Запись в черный ящик (.jsonl)'),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Записано точек: ${s.recordedPoints} · АКБ: ${s.batteryLevel}%',
+                        style: const TextStyle(color: Colors.white60, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    // РЕЖИМ «ТРЕНИРОВКА» (Конструктор приборной панели SailGP HUD)
+    final tiles = <Widget>[];
+    void addTile(String key, String label, String val, [Color accent = const Color(0xFF38BDF8)]) {
+      if (_visibleTiles[key] != true) return;
+      tiles.add(
+        Container(
+          decoration: BoxDecoration(color: s.sunMode ? const Color(0xFFF1F5F9) : const Color(0xFF111827),
+border: Border(left: BorderSide(color: accent, width: 5)),
+borderRadius: BorderRadius.circular(10),
+),
+padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+child: Column(
+mainAxisAlignment: MainAxisAlignment.center,
+children: [
+Text(label, style: TextStyle(fontSize: 10.5 * _tileScale, color: Colors.white60, fontWeight: FontWeight.w700)),
+const SizedBox(height: 2),
+Text(
+val,
+textAlign: TextAlign.center,
+style: TextStyle(fontSize: (s.sunMode ? 36 : 22) * _tileScale, fontWeight: FontWeight.w900, color: s.sunMode ? Colors.black : Colors.white),
+),
+],
+),
+),
+);
+}
+final polarCol = s.polarAdvice.contains('ОПТ') ? const Color(0xFF22C55E) : const Color(0xFFF59E0B);
+addTile('timer', 'ТАЙМЕР', _formatStartTimer(), const Color(0xFFEF4444));
+addTile('line', 'ДО СТАРТА / BURN', '${s.distToStartLineM.toStringAsFixed(1)} м · ${s.burnTimeSec >= 0 ? '+${s.burnTimeSec.round()}с' : '${s.burnTimeSec.round()}с'}');
+addTile('bias', 'ВЫГОДНЫЙ КОНЕЦ', s.lineBiasLabel, const Color(0xFFF59E0B));
+addTile('speed', 'СКОРОСТЬ', '${s.sogKmh.toStringAsFixed(1)} км/ч', const Color(0xFF22C55E));
+addTile('compass', 'КОМПАС / COG', '${s.compassDeg.round()}° / ${s.cogDeg.round()}°');
+addTile('vmg', 'VMG / ВЕТЕР', '${s.vmgKmh.toStringAsFixed(1)} км/ч (${s.targetWindDirDeg.round()}°)');
+addTile('polar', 'ПОЛЯРА (${s.boatClass})', s.polarAdvice, polarCol);
+addTile('heel', 'КРЕН (${s.mountMode == 'VERTICAL' ? 'Мачта' : 'Палуба'})', '${s.heelDeg.toStringAsFixed(1)}°');
+addTile('rudder', 'РУЛЬ (ESP32)', '${s.rudderDeg.toStringAsFixed(1)}°');
+addTile('wind_esp', 'ВЫМП. ВЕТЕР / ШКОТ', '${s.appWindDeg.round()}° · ${s.sheetLoadKg.toStringAsFixed(0)} кг');
+addTile('tacks', 'ОВЕРШТАГ / ФОРД', '${s.tackCount} / ${s.gybeCount}');
+addTile('mark1', 'ДО ЗНАКА 1', '${s.distToMark1M.round()} м (${s.distMark1Hulls.toStringAsFixed(1)} LOA)');
+addTile('engine', 'ДВИГАТЕЛЬ (RPM)', '${s.engineRpm} об/м');
+// Маркеры для интерактивной мини-карты флота
+final mapMarkers = [
+Marker(
+point: LatLng(s.lat, s.lon),
+width: 36,
+height: 36,
+child: const Icon(Icons.navigation, color: Colors.cyanAccent, size: 30),
+),
+];
+s.allBoats.forEach((id, b) {
+final t = b['telemetry'] ?? {};
+if (t['lat'] != null && t['lon'] != null && b['sail_number'] != s.sailNumber) {
+final kmh = (((t['sog'] ?? 0) as num) * 1.852).toStringAsFixed(1);
+mapMarkers.add(
+Marker(
+point: LatLng((t['lat'] as num).toDouble(), (t['lon'] as num).toDouble()),
+width: 78,
+height: 36,
+child: GestureDetector(
+onTap: () {
+ScaffoldMessenger.of(context).showSnackBar(
+SnackBar(
+content: Text(
+'${b['sail_number']} (${b['boat_class']}): $kmh км/ч · Курс ${t['cog'] ?? 0}° · Крен ${t['heel'] ?? 0}°',
+),
+),
+);
+},
+child: Container(
+padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+decoration: BoxDecoration(color: Colors.blue.shade800, borderRadius: BorderRadius.circular(4)),
+child: Text('${b['sail_number']}\n$kmh км/ч', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold)),
+),
+),
+),
+);
+}
+});
+return Scaffold(
+backgroundColor: s.sunMode ? Colors.white : const Color(0xFF090D16),
+appBar: AppBar(
+backgroundColor: const Color(0xFF111827),
+title: Text('${s.sailNumber} · ${s.sogKmh.toStringAsFixed(1)} км/ч'),
+actions: [
+IconButton(
+tooltip: 'Солнце / Ночь', icon: Icon(s.sunMode ? Icons.dark_mode : Icons.wb_sunny), onPressed: s.toggleSunMode),
+IconButton(
+tooltip: 'Мини-карта флота',
+icon: Icon(_showMiniMap ? Icons.grid_view : Icons.map),
+onPressed: () => setState(() => _showMiniMap = !_showMiniMap),
+),
+IconButton(
+tooltip: 'Выбор приборов и ветра',
+icon: const Icon(Icons.tune),
+onPressed: _openDashboardConfig,
+),
+IconButton(
+tooltip: 'Портфолио (привязано к телефону)', icon: const Icon(Icons.badge_outlined), onPressed: _openPortfolioSheet),
+IconButton(
+tooltip: 'Дебрифинг (Coach Card)', icon: const Icon(Icons.analytics), onPressed: _openDebriefSheet),
+IconButton(
+tooltip: 'Калибровать ноль крена',
+icon: const Icon(Icons.balance),
+onPressed: s.calibrateZeroHeel,
+),
+],
+),
+body: Column(children: [if (s.sessionMode == 'TRAINING')
+  FutureBuilder<http.Response>(
+    future: http.get(s.buildHttpUri('/api/v5/trener_docs/mobile_summary')),
+    builder: (ctx, snap) {
+      if (!snap.hasData || snap.data!.statusCode != 200) return const SizedBox.shrink();
+      final m = jsonDecode(snap.data!.body);
+      return Container(
+        width: double.infinity,
+        margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(color: s.sunMode ? const Color(0xFFE2E8F0) : const Color(0xFF0F172A), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFF0284C7))),
+        child: Text('Задание Ebobo · TWS ${m['tws']} уз · Рейк ${m['rake_cm']} см · Сезинги ${m['sail_ties_mm']} мм', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: s.sunMode ? Colors.black : const Color(0xFF38BDF8))),
+      );
+    },
+  ),
+Expanded(child: _showMiniMap
+? FlutterMap(
+options: MapOptions(initialCenter: LatLng(s.lat, s.lon), initialZoom: 15.5),
+children: [
+TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'ru.parus.app'),
+MarkerLayer(markers: mapMarkers),
+],
+)
+: GridView.count(
+padding: const EdgeInsets.all(8),
+crossAxisCount: 2,
+childAspectRatio: 1.5,
+mainAxisSpacing: 8,
+crossAxisSpacing: 8,
+children: tiles,
+)),]),
+);
+}
+}
+
+
+<<<FILE:mobile_flutter\lib\ui\judge_coach_screen.dart>>>
+import '../widgets/sailing_instruments.dart';
+// v5JudgeTabs: Start | Race | Debriefing ready
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:speech_to_text/speech_to_text.dart';
+import '../services/telemetry_service.dart';
+
+class JudgeCoachScreen extends StatefulWidget {
+  final TelemetryService service;
+  const JudgeCoachScreen({super.key, required this.service});
+
+  @override
+  State<JudgeCoachScreen> createState() => _JudgeCoachScreenState();
+}
+
+class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
+  final MapController _mapCtrl = MapController();
+  final SpeechToText _speech = SpeechToText();
+  final TextEditingController _sailCtrl = TextEditingController();
+  final TextEditingController _noteCtrl = TextEditingController();
+
+  String _selectedMarkKey = 'rc_boat';
+  String _selectedFlag = 'RED_1';
+  String _selectedRule = 'Пр. 10';
+  String _shoreFilter = 'ALL';
+  String _voiceTranscript = '';
+  bool _isListening = false;
+  final List<String> _finishLog = [];
+  final List<List<double>> _boundaryPoints = [];
+  Timer? _tm;
+
+  @override
+  void initState() {
+    super.initState();
+    _tm = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tm?.cancel();
+    _sailCtrl.dispose();
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  String _roleTitle(String role) {
+    const map = {
+      'chief_judge': 'Главный судья (Председатель ГК)',
+      'course_setter': 'Установщик дистанции',
+      'start_judge': 'Стартовый судья',
+      'finish_judge': 'Судья на финише (Диктофон)',
+      'umpire': 'Ампайр (Umpire)',
+      'measurer': 'Меритель',
+      'shore_judge': 'Береговой судья (Безопасность)',
+      'coach': 'Тренер команды (Аналитика на воде)',
+    };
+    return map[role] ?? 'Судья / Тренер';
+  }
+
+  Future<void> _toggleVoiceDictation() async {
+    if (_isListening) {
+      await _speech.stop();
+      setState(() => _isListening = false);
+      return;
+    }
+    final avail = await _speech.initialize();
+    if (!avail) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Голосовой ввод недоступен на устройстве')),
+        );
+      }
+      return;
+    }
+    setState(() => _isListening = true);
+    await _speech.listen(
+      localeId: 'ru_RU',
+      onResult: (res) {
+        setState(() {
+          _voiceTranscript = res.recognizedWords;
+        });
+      },
+    );
+  }
+
+  void _recordFinishTap() {
+    final nowStr = TimeOfDay.now().format(context);
+    final sail = _sailCtrl.text.trim().toUpperCase();
+    final entry = '$nowStr — Парус ${sail.isEmpty ? '?' : sail} ${_voiceTranscript.isNotEmpty ? '($_voiceTranscript)' : ''}';
+    setState(() {
+      _finishLog.insert(0, entry);
+    });
+    widget.service.sendJudgeLog({
+      'sail_number': sail,
+      'finish_time': nowStr,
+      'transcript': _voiceTranscript,
+    });
+    _sailCtrl.clear();
+  }
+
+
+  void _openStaffPortfolioSheet() {
+    final s = widget.service;
+    final catCtrl = TextEditingController(text: s.staffCategory);
+    final cityCtrl = TextEditingController(text: s.staffCity);
+    final valCtrl = TextEditingController(text: s.staffValidTo);
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF0F172A),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(ctx).viewInsets.bottom + 16),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Портфолио (${_roleTitle(s.role)}) · ${s.deviceUuid}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF38BDF8))),
+              const SizedBox(height: 10),
+              TextField(controller: catCtrl, decoration: const InputDecoration(labelText: 'Категория судьи / тренера (ССВК, СС1К, Тренер)', isDense: true)),
+              const SizedBox(height: 8),
+              TextField(controller: cityCtrl, decoration: const InputDecoration(labelText: 'Город / Субъект РФ', isDense: true)),
+              const SizedBox(height: 8),
+              TextField(controller: valCtrl, decoration: const InputDecoration(labelText: 'Срок действия удостоверения (ГГГГ-ММ-ДД)', isDense: true)),
+              const SizedBox(height: 12),
+              ElevatedButton(
+                onPressed: () async {
+                  await s.saveStaffPortfolio(category: catCtrl.text, city: cityCtrl.text, validTo: valCtrl.text);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+                child: const Text('Сохранить на этом телефоне'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.service;
+    final r = s.role;
+
+    final markers = <Marker>[
+      Marker(
+        point: LatLng(s.lat, s.lon),
+        width: 34,
+        height: 34,
+        child: const Icon(Icons.navigation, color: Colors.cyanAccent, size: 28),
+      ),
+    ];
+    s.marks.forEach((k, m) {
+      final col = k == 'start_pin'
+          ? Colors.red
+          : (k == 'finish_pin' ? Colors.blue : (k.contains('rc') ? Colors.lightBlueAccent : Colors.amber));
+      markers.add(
+        Marker(
+          point: LatLng((m['lat'] as num).toDouble(), (m['lon'] as num).toDouble()),
+          width: 72,
+          height: 40,
+          child: Column(
+            children: [
+              Icon(Icons.location_on, color: col, size: 22),
+              Text(
+                m['name'] ?? k,
+                style: const TextStyle(fontSize: 9, backgroundColor: Colors.black87, color: Colors.white),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+    s.allBoats.forEach((_, b) {
+      final t = b['telemetry'] ?? {};
+      if (t['lat'] != null && t['lon'] != null) {
+        final ocs = (b['auto_ocs_flag'] ?? '').toString().isNotEmpty;
+        markers.add(
+          Marker(
+            point: LatLng((t['lat'] as num).toDouble(), (t['lon'] as num).toDouble()),
+            width: 68,
+            height: 28,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              decoration: BoxDecoration(
+                color: ocs ? Colors.red.shade800 : Colors.green.shade800,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text('${b['sail_number']}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+            ),
+          ),
+        );
+      }
+    });
+
+    return Scaffold(
+      backgroundColor: s.sunMode ? Colors.white : const Color(0xFF090D16),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF111827),
+        title: Text('${_roleTitle(r)} · ${s.isConnected ? '4G OK' : 'ОФФЛАЙН'}'),
+        actions: [
+          IconButton(tooltip: 'Солнце / Ночь', icon: Icon(s.sunMode ? Icons.dark_mode : Icons.wb_sunny), onPressed: s.toggleSunMode),
+          IconButton(tooltip: 'Портфолио', icon: const Icon(Icons.badge_outlined), onPressed: _openStaffPortfolioSheet),
+          IconButton(
+            icon: const Icon(Icons.my_location),
+            onPressed: () => _mapCtrl.move(LatLng(s.lat, s.lon), 15.5),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          // Верхняя часть: Карта акватории (общая для всех судейских ролей)
+          Expanded(
+            flex: 4,
+            child: FlutterMap(
+              mapController: _mapCtrl,
+              options: MapOptions(initialCenter: LatLng(s.lat, s.lon), initialZoom: 15.0),
+              children: [
+                TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'ru.parus.app'),
+                MarkerLayer(markers: markers),
+              ],
+            ),
+          ),
+
+          // Нижняя часть: Специализированный пульт выбранной судейской роли
+          Expanded(
+            flex: 6,
+            child: ListView(
+              padding: const EdgeInsets.all(12),
+              children: [
+                if (r == 'chief_judge') ..._buildChiefJudgePanel(s),
+                if (r == 'course_setter') ..._buildCourseSetterPanel(s),
+                if (r == 'start_judge') ..._buildStartJudgePanel(s),
+                if (r == 'finish_judge') ..._buildFinishJudgePanel(),
+                if (r == 'umpire') ..._buildUmpirePanel(s),
+                if (r == 'measurer') ..._buildMeasurerPanel(s),
+                if (r == 'shore_judge') ..._buildShoreJudgePanel(s),
+                if (r == 'coach') ...[FutureBuilder<List<http.Response>>(
+  future: Future.wait([
+    http.get(s.buildHttpUri('/api/v5/trener_docs/mobile_summary')),
+    http.get(s.buildHttpUri('/api/v5/standings/${s.activeRegattaId}/1')),
+  ]),
+  builder: (ctx, snap) {
+    if (!snap.hasData) return const SizedBox.shrink();
+    final m = snap.data![0].statusCode == 200 ? jsonDecode(snap.data![0].body) : {};
+    final st = snap.data![1].statusCode == 200 ? jsonDecode(snap.data![1].body) : {};
+    final ban = (st['series_status']?['banner'] ?? 'Серия зачётна (IODA 2024)').toString();
+    return Container(
+      padding: const EdgeInsets.all(10),
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(color: const Color(0xFF0F172A), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFF38BDF8))),
+      child: Text('Ebobo · TWS ${m['tws'] ?? 12} уз · Рейк ${m['rake_cm'] ?? 279} см · Сезинги ${m['sail_ties_mm'] ?? '0-2-2-2-3-3-2-1'} мм\n$ban', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFBAE6FD))),
+    );
+  },
+), ListTile(dense: true, tileColor: const Color(0xFF0F172A), title: const Text('Кабинет Тренера: RUS 101 vs RUS 102', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)), subtitle: const Text('3 фазы: Старт 60 с · Лавировка (8–12°) · Огибания 3×LOA', style: TextStyle(fontSize: 11)), trailing: const Icon(Icons.analytics_outlined), onTap: () async { try { final m = jsonDecode((await http.get(s.buildHttpUri('/api/v5/trener_docs/mobile_summary'))).body); final st = jsonDecode((await http.get(s.buildHttpUri('/api/v5/standings/${s.activeRegattaId}/1'))).body); final ban = (st['series_status']?['banner'] ?? 'Серия зачётна (IODA 2024)').toString(); if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 7), content: Text('TWS ${m['tws']} уз · Рейк ${m['rake_cm']} см · Сезинги ${m['sail_ties_mm']} мм · $ban'))); } catch (_) {} }), const SailingInstrumentsGrid8(), const StartLineRadarWidget(), const SizedBox(height: 10), ..._buildCoachWaterPanel(s)],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildChiefJudgePanel(TelemetryService s) {
+    final ocsBoats = s.allBoats.values.where((b) => (b['auto_ocs_flag'] ?? '').toString().isNotEmpty).toList();
+    return [
+      const Text('Контроль фальстартов (OCS / UFD / BFD)', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.amber)),
+      const SizedBox(height: 8),
+      if (ocsBoats.isEmpty)
+        const Text('Нарушений линии старта не зафиксировано.', style: TextStyle(color: Colors.white60))
+      else
+        ...ocsBoats.map((b) => Card(
+              color: Colors.red.shade900,
+              child: ListTile(
+                title: Text('${b['sail_number']} — ${b['auto_ocs_flag']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                trailing: ElevatedButton(
+                  onPressed: () => s.sendRaceCommand('CLEAR_OCS', {'boat_id': b['boat_id']}),
+                  child: const Text('Снять OCS'),
+                ),
+              ),
+            )),
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          Expanded(
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700),
+              onPressed: () => s.sendRaceCommand('REQUEST_ALL_TRACKS'),
+              child: const Text('Собрать треки флота'),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700),
+              onPressed: () => s.sendRaceCommand('GENERAL_RECALL'),
+              child: const Text('Общий отзыв'),
+            ),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  List<Widget> _buildCourseSetterPanel(TelemetryService s) {
+    return [
+      Container(
+        padding: const EdgeInsets.all(10),
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(color: const Color(0xFF1E293B), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF0284C7))),
+        child: Text(
+          'Ветер (TWD): ${s.targetWindDirDeg.round()}° · Линия: ${s.lineBiasLabel} · Курс на Зн.1: ${s.targetWindDirDeg.round()}°',
+          style: const TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.bold, fontSize: 12),
+        ),
+      ),
+      const Text('Установка буев по GPS катера («Пинг знака»)', style: TextStyle(fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 6,
+        children: s.marks.keys.map((k) {
+          return ChoiceChip(
+            label: Text(s.marks[k]['name'] ?? k),
+            selected: _selectedMarkKey == k,
+            onSelected: (_) => setState(() => _selectedMarkKey = k),
+          );
+        }).toList(),
+      ),
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          Expanded(
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.blue.shade700, minimumSize: const Size.fromHeight(58), padding: const EdgeInsets.symmetric(vertical: 16)),
+              onPressed: () => s.pingMark(_selectedMarkKey),
+              icon: const Icon(Icons.my_location),
+              label: Text('Пинг знака ($_selectedMarkKey)'),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () {
+                _boundaryPoints.add([s.lat, s.lon]);
+                setState(() {});
+              },
+              child: Text('+ Точка границы (${_boundaryPoints.length})'),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: ElevatedButton(
+              onPressed: () {
+                s.sendRaceCommand('SET_BOUNDARY', {'points': _boundaryPoints});
+                _boundaryPoints.clear();
+              },
+              child: const Text('Сохранить BOUNDARY'),
+            ),),
+],
+),
+];
+}
+List<Widget> _buildStartJudgePanel(TelemetryService s) {
+    final ocsBoats = s.allBoats.values.where((b) => (b['auto_ocs_flag'] ?? '').toString().isNotEmpty).toList();
+    Future<void> logSig(String flg, String snd) async {
+      try {
+        await http.post(s.buildHttpUri('/api/v5/gk/signals/${s.activeRegattaId}'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'race_num': s.raceNumber, 'flag_code': flg, 'sound_info': snd, 'wind_info': 'TWD ${s.targetWindDirDeg.round()}°'}));
+      } catch (_) {}
+    }
+    return [
+      const Text('Стартовая процедура (ППГ Пр. 26, 29, 30)', style: TextStyle(fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 6,
+        children: ['P', 'I', 'Z', 'U', 'BLACK'].map((f) {
+          return ChoiceChip(label: Text('Флаг $f'), selected: s.prepFlag == f, onSelected: (_) => setState(() => s.prepFlag = f));
+        }).toList(),
+      ),
+      const SizedBox(height: 10),
+      Row(
+        children: [
+          Expanded(
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700, minimumSize: const Size.fromHeight(58), padding: const EdgeInsets.symmetric(vertical: 16)),
+              onPressed: () { s.sendRaceCommand('START_TIMER', {'seconds': 300, 'prep_flag': s.prepFlag}); logSig('Предупр. + ${s.prepFlag}', 'Старт 5 мин'); },
+              child: const Text('СТАРТ 5 МИН', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.blue.shade700, minimumSize: const Size.fromHeight(58), padding: const EdgeInsets.symmetric(vertical: 16)),
+              onPressed: () { s.sendRaceCommand('START_TIMER', {'seconds': 180, 'prep_flag': s.prepFlag}); logSig('Предупр. + ${s.prepFlag}', 'Старт 3 мин'); },
+              child: const Text('СТАРТ 3 МИН', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          Expanded(
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.amber.shade800),
+              onPressed: () { s.sendRaceCommand('INDIVIDUAL_RECALL'); logSig('Флаг X', '1 звук · Индив. отзыв'); },
+              child: const Text('Флаг X (Отзыв)'),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700),
+              onPressed: () { s.sendRaceCommand('GENERAL_RECALL'); logSig('1-й заменитель', '2 звука · Общий отзыв'); },
+              child: const Text('ОБЩИЙ ОТЗЫВ'),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      ElevatedButton(
+        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0284C7)),
+        onPressed: () async {
+          final rows = List.generate(ocsBoats.length, (i) => {'row_order': i + 1, 'sail_number': ocsBoats[i]['sail_number'], 'penalty_code': ocsBoats[i]['auto_ocs_flag'], 'note': 'Старт. судно'});
+          try {
+            await http.post(s.buildHttpUri('/api/races/${s.activeRaceId}/protocols'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'protocol_type': 'START', 'rows': rows}));
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Протокол №2 (${rows.length} наруш.) передан Секретарю!')));
+          } catch (_) {}
+        },
+        child: Text('Передать Протокол №2 Секретарю (OCS: ${ocsBoats.length})'),
+      ),
+    ];
+  }
+  List<Widget> _buildFinishJudgePanel() {
+return [
+const Text('Финишный протокол и Офлайн-диктофон', style: TextStyle(fontWeight: FontWeight.bold)),
+const SizedBox(height: 8),
+Row(
+children: [
+Expanded(
+child: TextField(
+controller: _sailCtrl,
+decoration: const InputDecoration(labelText: 'Номер паруса', border: OutlineInputBorder(), isDense: true),
+),
+),
+const SizedBox(width: 8),
+ElevatedButton.icon(
+style: ElevatedButton.styleFrom(backgroundColor: _isListening ? Colors.red : Colors.teal),
+onPressed: _toggleVoiceDictation,
+icon: Icon(_isListening ? Icons.mic_off : Icons.mic),
+label: Text(_isListening ? 'Стоп' : 'Голос'),
+),
+],
+),
+if (_voiceTranscript.isNotEmpty)
+Padding(
+padding: const EdgeInsets.only(top: 6),
+child: Text('Распознано: $_voiceTranscript', style: const TextStyle(color: Colors.cyanAccent)),
+),
+const SizedBox(height: 8),
+Wrap(
+spacing: 4,
+runSpacing: 4,
+children: [
+  ...List.generate(11, (i) => 'RUS ${101 + i}').map((sl) => ActionChip(label: Text(sl, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)), onPressed: () { _sailCtrl.text = sl; _recordFinishTap(); })),
+  ...['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].map((d) => SizedBox(
+    width: 44,
+    height: 38,
+    child: OutlinedButton(
+      style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
+      onPressed: () => setState(() => _sailCtrl.text += d),
+      child: Text(d, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+    ),
+  )),
+  SizedBox(
+    height: 38,
+    child: OutlinedButton(
+      onPressed: () => setState(() => _sailCtrl.clear()),
+      child: const Text('Сброс'),
+    ),
+  ),
+],
+),
+const SizedBox(height: 8),
+ElevatedButton(
+style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700, minimumSize: const Size.fromHeight(58), padding: const EdgeInsets.symmetric(vertical: 16)),
+onPressed: _recordFinishTap,
+child: const Text('ЗАФИКСИРОВАТЬ ФИНИШ (СЕЙЧАС)', style: TextStyle(fontWeight: FontWeight.bold)),
+),
+const SizedBox(height: 8),
+..._finishLog.map((item) => Text(item, style: const TextStyle(fontSize: 12, color: Colors.white70))),
+];
+}
+List<Widget> _buildUmpirePanel(TelemetryService s) {
+return [
+const Text('Пульт решений Ампайра (с привязкой к GPS)', style: TextStyle(fontWeight: FontWeight.bold)),
+const SizedBox(height: 8),
+TextField(
+controller: _sailCtrl,
+decoration: const InputDecoration(labelText: 'Номер паруса (напр. RUS 101)', border: OutlineInputBorder(), isDense: true),
+),
+const SizedBox(height: 8),
+Wrap(
+spacing: 6,
+children: [
+ChoiceChip(label: const Text('Красный (1 оборот)'), selected: _selectedFlag == 'RED_1', onSelected: (_) => setState(() => _selectedFlag = 'RED_1')),
+ChoiceChip(label: const Text('Красный (2 оборота)'), selected: _selectedFlag == 'RED_2', onSelected: (_) => setState(() => _selectedFlag = 'RED_2')),
+ChoiceChip(label: const Text('Желтый (Пр. 42)'), selected: _selectedFlag == 'YELLOW', onSelected: (_) => setState(() => _selectedFlag = 'YELLOW')),
+ChoiceChip(label: const Text('Зелено-белый (ОК)'), selected: _selectedFlag == 'GREEN_WHITE', onSelected: (_) => setState(() => _selectedFlag = 'GREEN_WHITE')),
+ChoiceChip(label: const Text('Синий флаг'), selected: _selectedFlag == 'BLUE', onSelected: (_) => setState(() => _selectedFlag = 'BLUE')),
+],
+),
+const SizedBox(height: 8),
+TextField(
+controller: _noteCtrl,
+decoration: const InputDecoration(labelText: 'Пункт ППГ / Комментарий', border: OutlineInputBorder(), isDense: true),
+),
+const SizedBox(height: 8),
+ElevatedButton(
+style: ElevatedButton.styleFrom(backgroundColor: Colors.amber.shade800),
+onPressed: () async {
+final sail = _sailCtrl.text.trim().toUpperCase();
+final turns = _selectedFlag == 'RED_1' ? 1 : (_selectedFlag == 'RED_2' ? 2 : 0);
+s.sendRaceCommand('UMPIRE_DECISION', {
+'sail_number': sail,
+'flag': _selectedFlag,
+'turns': turns,
+'rule': _selectedRule,
+'note': _noteCtrl.text.trim(),
+'lat': s.lat,
+'lon': s.lon,
+});
+if (_selectedFlag == 'YELLOW' && sail.isNotEmpty) {
+  try {
+    final res = await http.post(s.buildHttpUri('/api/v5/pk/rule42/${s.activeRegattaId}'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'sail_number': sail, 'race_name': 'Гонка ${s.raceNumber}', 'judge_name': s.helmName}));
+    if (res.statusCode == 200 && mounted) {
+      final d = jsonDecode(res.body);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor: Colors.amber.shade900, content: Text('$sail → ${d['action_taken']}')));
+    }
+  } catch (_) {
+    s.offlineRule42Queue.add({'sail_number': sail, 'race_name': 'Гонка ${s.raceNumber}', 'judge_name': s.helmName});
+  }
+}
+_sailCtrl.clear();
+},
+child: const Text('Отправить решение ампайра в эфир'),
+),
+];
+}
+List<Widget> _buildMeasurerPanel(TelemetryService s) {
+return [
+const Text('Чек-лист Мерителя (Контрольный и внезапный обмер)', style: TextStyle(fontWeight: FontWeight.bold)),
+const SizedBox(height: 8),
+TextField(
+controller: _sailCtrl,
+decoration: const InputDecoration(labelText: 'Номер паруса', border: OutlineInputBorder(), isDense: true),
+),
+const SizedBox(height: 8),
+TextField(
+controller: _noteCtrl,
+decoration: const InputDecoration(labelText: 'Замечания (вес корпуса, плавучесть, паруса, ORC)', border: OutlineInputBorder(), isDense: true),
+),
+const SizedBox(height: 8),
+Row(
+children: [
+Expanded(
+child: ElevatedButton(
+style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700),
+onPressed: () async { final sail = _sailCtrl.text.trim().toUpperCase(); await s.sendJudgeLog({'sail_number': sail, 'measured_ok': true, 'notes': _noteCtrl.text}); try { await http.post(s.buildHttpUri('/api/v5/measurer/save/${s.activeRegattaId}'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'sail_number': sail, 'stage_type': 'Контроль на воде/пирсе', 'measurer_name': s.helmName, 'status': 'PASSED', 'notes': _noteCtrl.text})); } catch (_) {} },
+child: const Text('Обмер пройден (ОК)'),
+),
+),
+const SizedBox(width: 8),
+Expanded(
+child: ElevatedButton(
+style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700),
+onPressed: () async {
+  final sail = _sailCtrl.text.trim().toUpperCase();
+  await s.sendJudgeLog({'sail_number': sail, 'measured_ok': false, 'notes': _noteCtrl.text});
+  try {
+    await http.post(s.buildHttpUri('/api/v5/pk/protests/${s.activeRegattaId}'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'race_name': 'Гонка ${s.raceNumber}', 'case_type': 'Протест ПК / МК', 'protestor_sail': 'МЕРИТЕЛЬ', 'protestee_sail': sail, 'hail_info': 'Не требовалось', 'rule_cited': 'Пр. 78 (Обмер)', 'incident_desc': _noteCtrl.text, 'decision': 'На рассмотрении ПК'}));
+  } catch (_) {}
+  if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Нарушение обмера передано в Протестовый комитет (Пр. 78)')));
+},
+child: const Text('Нарушение обмера'),
+),
+),
+],
+),
+];
+}
+List<Widget> _buildShoreJudgePanel(TelemetryService s) {
+return [
+const Text('Журнал Берегового судьи (Выход на воду / На берегу)', style: TextStyle(fontWeight: FontWeight.bold)),
+const SizedBox(height: 8),
+TextField(
+controller: _sailCtrl,
+decoration: const InputDecoration(labelText: 'Номер паруса', border: OutlineInputBorder(), isDense: true),
+),
+const SizedBox(height: 8),
+Row(
+children: [
+Expanded(
+child: ElevatedButton(
+style: ElevatedButton.styleFrom(backgroundColor: Colors.blue.shade700),
+onPressed: () async { await s.sendJudgeLog({'sail_number': _sailCtrl.text, 'shore_state': 'ON_WATER'}); try { await http.post(s.buildHttpUri('/api/v5/shore/state/${s.activeRegattaId}'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'shore_state': 'ON_WATER'})); } catch (_) {} },
+child: const Text('Вышел на воду'),
+),
+),
+const SizedBox(width: 8),
+Expanded(
+child: ElevatedButton(
+style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700),
+onPressed: () => s.sendJudgeLog({'sail_number': _sailCtrl.text, 'shore_state': 'ASHORE'}),
+child: const Text('Вернулся на берег'),
+),
+),
+],
+),
+const SizedBox(height: 8),
+Wrap(spacing: 6, children: ['ALL', 'ON_WATER', 'ASHORE'].map((f) => ChoiceChip(label: Text(f == 'ALL' ? 'Весь флот' : (f == 'ON_WATER' ? 'На воде (контроль)' : 'На берегу')), selected: _shoreFilter == f, onSelected: (_) => setState(() => _shoreFilter = f))).toList()),
+];
+}
+
+  List<Widget> _buildCoachWaterPanel(TelemetryService s) {
+    final boats = s.allBoats.values.toList();
+    return [
+      const Text('Пульт Тренера на воде (Sail Tactician Live)', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF38BDF8))),
+      const SizedBox(height: 6),
+      Text('Ветер ГК: ${s.targetWindDirDeg.round()}° · Активных яхт: ${boats.length}', style: const TextStyle(fontSize: 12, color: Colors.white70)),
+      const SizedBox(height: 8),
+      ...boats.map((b) {
+        final t = b['telemetry'] ?? {};
+        final kmh = (((t['sog'] ?? 0) as num) * 1.852).toStringAsFixed(1);
+        final cid = (b['boat_id'] ?? b['client_id'] ?? '').toString();
+        return Card(
+          color: const Color(0xFF111827),
+          child: ListTile(
+            dense: true,
+            title: Text('${b['sail_number']} (${b['boat_class']}) · $kmh км/ч', style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text('Курс: ${t['cog'] ?? 0}° · Крен: ${t['heel'] ?? 0}° · Поворотов: ${t['tacks'] ?? 0}'),
+            trailing: ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0284C7), padding: const EdgeInsets.symmetric(horizontal: 8)),
+              onPressed: () async {
+                try {
+                  final res = await http.get(s.buildHttpUri('/api/v5/pro_analytics/$cid')).timeout(const Duration(seconds: 5));
+                  if (res.statusCode == 200 && mounted) {
+                    final d = jsonDecode(res.body);
+                    final cards = (d['coach_cards'] as List? ?? []);
+                    final msg = cards.isNotEmpty ? '${cards[0]['title']}: ${cards[0]['detail']}' : 'Недостаточно точек трека';
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 6), content: Text('${b['sail_number']} → $msg')));
+                  }
+                } catch (_) {}
+              },
+              child: const Text('Разбор', style: TextStyle(fontSize: 11)),
+            ),
+          ),
+        );
+      }),
+    ];
+  }
+
+}
+
+
+<<<FILE:mobile_flutter\lib\widgets\sailing_instruments.dart>>>
+import 'dart:math';
+import 'package:flutter/material.dart';
+
+class SailingInstrumentsGrid8 extends StatelessWidget {
+  final double awa, twa, aws, tws, hdg, cog, twd, bs, sog, vmg, heel, pitch, rudder, depth, curSet, curDrift, loadKg, polarPct;
+  const SailingInstrumentsGrid8({
+    super.key,
+    this.awa = 32, this.twa = 42, this.aws = 14.5, this.tws = 11.2,
+    this.hdg = 45, this.cog = 49, this.twd = 88, this.bs = 6.85,
+    this.sog = 7.12, this.vmg = 5.10, this.heel = 14.0, this.pitch = -1.8,
+    this.rudder = 3.5, this.depth = 12.4, this.curSet = 135, this.curDrift = 0.65,
+    this.loadKg = 185, this.polarPct = 96.4,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      _DialCard("1. WIND", "AWA ${awa.abs().round()}°", "${aws.toStringAsFixed(1)} kt", "TWS ${tws.toStringAsFixed(1)}", const Color(0xFFFFA500), awa / 180),
+      _DialCard("2. COMPASS", "${hdg.round().toString().padLeft(3,'0')}°", "COG ${cog.round()}°", "TWD ${twd.round()}°", const Color(0xFF00C8FF), hdg / 360),
+      _DialCard("3. SPEED", "${bs.toStringAsFixed(2)} kt", "SOG ${sog.toStringAsFixed(1)}", "VMG ${vmg.toStringAsFixed(1)}", const Color(0xFF00E676), (bs / 15).clamp(0, 1)),
+      _DialCard("4. HEEL/PITCH", "${heel.abs().toStringAsFixed(1)}°", "PITCH ${pitch >= 0 ? '+' : ''}${pitch.toStringAsFixed(1)}°", heel.abs() > 25 ? "ПЕРЕКРЕН!" : "НОРМА", heel.abs() > 25 ? const Color(0xFFEB3241) : const Color(0xFF00E676), (heel.abs() / 45).clamp(0, 1)),
+      _DialCard("5. RUDDER", "${rudder.abs().toStringAsFixed(1)}°", rudder > 0.2 ? "STBD" : "PORT", rudder.abs() > 8 ? "ТОРМОЗ РУЛЁМ" : "НОРМА 2-4°", rudder.abs() > 8 ? const Color(0xFFEB3241) : const Color(0xFFFFA500), (rudder.abs() / 40).clamp(0, 1)),
+      _DialCard("6. DEPTH", "${depth.toStringAsFixed(1)} m", depth < 3.0 ? "МЕЛЬ!" : "ГЛУБИНА ОК", "ALARM < 3.0m", depth < 3.0 ? const Color(0xFFEB3241) : const Color(0xFF00AAFF), (depth / 30).clamp(0, 1)),
+      _DialCard("7. CURRENT", "${curDrift.toStringAsFixed(2)} kt", "SET ${curSet.round()}°", "REL ${((curSet - hdg + 360) % 360).round()}°", const Color(0xFF00DCFF), (curDrift / 3).clamp(0, 1)),
+      _DialCard("8. LOAD/POLAR", "${polarPct.toStringAsFixed(1)}%", "${loadKg.round()} kg", "FORESTAY & VPP", const Color(0xFF00E676), (polarPct / 110).clamp(0, 1)),
+    ];
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 8,
+      crossAxisSpacing: 8,
+      childAspectRatio: 1.25,
+      children: items,
+    );
+  }
+}
+
+class _DialCard extends StatelessWidget {
+  final String title, mainVal, sub1, sub2;
+  final Color accent;
+  final double ratio;
+  const _DialCard(this.title, this.mainVal, this.sub1, this.sub2, this.accent, this.ratio);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: const Color(0xFF0C0F14), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF2D3746), width: 1.5)),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          CustomPaint(size: const Size(110, 110), painter: _ArcGaugePainter(accent, ratio)),
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(title, style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10, fontWeight: FontWeight.bold, fontFamily: 'monospace')),
+              const SizedBox(height: 2),
+              Text(mainVal, style: TextStyle(color: accent, fontSize: 19, fontWeight: FontWeight.w900, fontFamily: 'monospace')),
+              Text(sub1, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold, fontFamily: 'monospace')),
+              Text(sub2, style: const TextStyle(color: Color(0xFF64748B), fontSize: 9.5, fontFamily: 'monospace')),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ArcGaugePainter extends CustomPainter {
+  final Color color;
+  final double ratio;
+  _ArcGaugePainter(this.color, this.ratio);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Rect.fromLTWH(4, 4, size.width - 8, size.height - 8);
+    canvas.drawArc(rect, 150 * pi / 180, 240 * pi / 180, false, Paint()..color = const Color(0xFF1E293B)..style = PaintingStyle.stroke..strokeWidth = 7..strokeCap = StrokeCap.round);
+    canvas.drawArc(rect, 150 * pi / 180, 240 * ratio * pi / 180, false, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 7..strokeCap = StrokeCap.round);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+}
+
+class StartLineRadarWidget extends StatelessWidget {
+  final double dtl, ttb;
+  final int secToStart;
+  final double cog, sog;
+  const StartLineRadarWidget({super.key, this.dtl = 18.5, this.ttb = -1.2, this.secToStart = 38, this.cog = 12, this.sog = 5.4});
+
+  @override
+  Widget build(BuildContext context) {
+    final ttbCol = ttb > 2 ? const Color(0xFFEB3241) : (ttb < -2 ? const Color(0xFFFFB400) : const Color(0xFF00E676));
+    final mm = (secToStart ~/ 60).toString().padLeft(2, '0');
+    final ss = (secToStart % 60).toString().padLeft(2, '0');
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: const Color(0xFF0C0F14), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF2D3746), width: 1.5)),
+      child: Column(
+        children: [
+          const Text("9. START LINE RADAR (DTL / TTB)", style: TextStyle(color: Color(0xFF38BDF8), fontSize: 11, fontWeight: FontWeight.bold, fontFamily: 'monospace')),
+          SizedBox(height: 120, width: double.infinity, child: CustomPaint(painter: _RadarPainter(cog, sog, dtl))),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFD97706), padding: const EdgeInsets.symmetric(vertical: 12)), onPressed: () {}, child: const Text("PING PIN", style: TextStyle(fontWeight: FontWeight.bold)))),
+              const SizedBox(width: 6),
+              Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), padding: const EdgeInsets.symmetric(vertical: 12)), onPressed: () {}, child: const Text("SYNC 5:00", style: TextStyle(fontWeight: FontWeight.bold)))),
+              const SizedBox(width: 6),
+              Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF059669), padding: const EdgeInsets.symmetric(vertical: 12)), onPressed: () {}, child: const Text("PING BOAT", style: TextStyle(fontWeight: FontWeight.bold)))),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+            decoration: BoxDecoration(color: const Color(0xFF141922), borderRadius: BorderRadius.circular(8)),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                Column(children: [Text("${dtl.toStringAsFixed(1)}m", style: TextStyle(color: dtl < 0 ? const Color(0xFFEB3241) : Colors.white, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'monospace')), const Text("DIST TO LINE", style: TextStyle(color: Color(0xFF8C9BB0), fontSize: 9))]),
+                Column(children: [Text("$mm:$ss", style: const TextStyle(color: Color(0xFF00C8FF), fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'monospace')), const Text("START TIMER", style: TextStyle(color: Color(0xFF8C9BB0), fontSize: 9))]),
+                Column(children: [Text("${ttb >= 0 ? '+' : ''}${ttb.toStringAsFixed(1)}s", style: TextStyle(color: ttbCol, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'monospace')), const Text("TIME TO BURN", style: TextStyle(color: Color(0xFF8C9BB0), fontSize: 9))]),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RadarPainter extends CustomPainter {
+  final double cog, sog, dtl;
+  _RadarPainter(this.cog, this.sog, this.dtl);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height * 0.55);
+    canvas.drawLine(Offset(c.dx - 90, c.dy - 8), Offset(c.dx + 90, c.dy + 8), Paint()..color = Colors.white70..strokeWidth = 2.5);
+    canvas.drawCircle(Offset(c.dx - 90, c.dy - 8), 6, Paint()..color = const Color(0xFFFF9600));
+    canvas.drawRect(Rect.fromCenter(center: Offset(c.dx + 90, c.dy + 8), width: 16, height: 8), Paint()..color = const Color(0xFF00D264));
+    final yPos = Offset(c.dx - 12, c.dy + (dtl.clamp(-30, 50) * 0.8));
+    canvas.drawLine(yPos, Offset(yPos.dx + 12 * sin(cog * pi / 180), yPos.dy - 35 * cos(cog * pi / 180)), Paint()..color = const Color(0xFF00C8FF)..strokeWidth = 2);
+    canvas.save(); canvas.translate(yPos.dx, yPos.dy); canvas.rotate(cog * pi / 180);
+    final p = Path()..moveTo(0, -10)..lineTo(-5, 8)..lineTo(5, 8)..close();
+    canvas.drawPath(p, Paint()..color = Colors.white);
+    canvas.restore();
+  }
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+}

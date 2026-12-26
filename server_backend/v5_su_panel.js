@@ -250,3 +250,90 @@ async function archiveAndCloseCurrentRegatta() {
     const out = document.getElementById("cj-arch-res");
     if (out) out.innerHTML = "<b style='color:#4ade80;'>✔ Регата завершена! Пакет документов сохранён в:</b> <code>" + res.archive_folder + "</code><br>Файлы: " + (res.files || new Array()).join(", ");
 }
+
+window.exportTelegramDigestUI = async function() {
+  const rid = (typeof activeRegattaId !== 'undefined' && activeRegattaId) ? activeRegattaId : 1;
+  const cid = ((document.getElementById('su-coach-filter') || {}).value || 'ALL').trim() || 'ALL';
+  const res = await apiJson('/api/v5/vault/telegram_digest/' + rid, { method: 'POST', body: JSON.stringify({ coach_id: cid }) });
+  if (res && res.text) {
+    if (navigator.clipboard) { navigator.clipboard.writeText(res.text).catch(() => {}); }
+    alert('— ? Infinix:\n' + res.vault_path + '\n\n' + res.text);
+  }
+};
+window.flushOfflineWaterQueue = async function() {
+  const rid = (typeof activeRegattaId !== 'undefined' && activeRegattaId) ? activeRegattaId : 1;
+  const q = JSON.parse(localStorage.getItem('parus_water_offline_q') || '[]');
+  if (!q.length) return alert('—-Трек устройства ▾?? —.');
+  const res = await apiJson('/api/v5/offline/sync_queue/' + rid, { method: 'POST', body: JSON.stringify({ events: q }) });
+  if (res && res.ok) {
+    localStorage.setItem('parus_water_offline_q', '[]');
+    alert('Трек устройства ▾— ? —: ' + res.applied);
+  }
+};
+
+window._suRid = function() {
+  return (typeof activeRegattaId !== 'undefined' && activeRegattaId) ? activeRegattaId : 1;
+};
+window.suTeamRaceLive = async function() {
+  const fmt = prompt('— D (4x4 — 3x3):', '4x4') || '4x4';
+  const defOrder = fmt.trim() === '3x3' ? 'Y,Y,B,Y,B,B' : 'Y,B,B,Y,Y,B,B,Y';
+  const raw = prompt('Трек устройства ▾— — — —:', defOrder);
+  if (!raw) return;
+  const finish_teams = raw.split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
+  const r = await apiJson('/api/v5/team_race/live_finish/' + window._suRid(), {
+    method: 'POST',
+    body: JSON.stringify({ format: fmt.trim(), team_a: 'Y', team_b: 'B', finish_teams, save: true })
+  });
+  alert('—. D (' + r.format + '): Y=' + r.scores.Y + ' / B=' + r.scores.B + '\n—: ' + r.winner + '\n—: ' + r.mathematically_irreversible);
+};
+window.suValidateFormat = async function() {
+  const crews = Number(prompt('— / —:', '80') || 80);
+  const rounds = Number(prompt('/ — ? —:', '2') || 2);
+  const zones = Number(prompt('— (—):', '2') || 2);
+  const r = await apiJson('/api/v5/match/validate_format', {
+    method: 'POST',
+    body: JSON.stringify({ crews, rounds, zones, matches_per_zone_day: 24, crew_size: 2, max_days: 2 })
+  });
+  alert('—: ' + r.blocked + ' | —: ' + r.matches_total + ' | — —: ' + r.estimated_days + '\n—: ' + r.recommended_format.groups + ' ??. ?? ' + r.recommended_format.crews_per_group);
+};
+window.suQrCheckin = async function() {
+  const hull_qr = prompt('QR / Трек устройства ▾? —:', 'QR-470-07');
+  if (!hull_qr) return;
+  const inspection_status = prompt('— (OK / CRACK / TORN_SHEET / BROKEN_GEAR):', 'OK') || 'OK';
+  const inspection_note = prompt('?Применить вид—:', '') || '';
+  const r = await apiJson('/api/v5/match/qr_checkin/' + window._suRid(), {
+    method: 'POST',
+    body: JSON.stringify({ flight_no: 1, hull_qr, boat_class: '470', inspection_status, inspection_note, umpire_id: 'UMP-1' })
+  });
+  window._lastFlightRecId = r.flight_record_id;
+  alert('— #' + r.flight_record_id + ': ' + r.hull_qr + ' [' + r.inspection_status + ']');
+};
+window.suUmpireHandoff = async function() {
+  const fid = Number(prompt('ID — —:', String(window._lastFlightRecId || 1)) || 1);
+  const next_umpire_id = prompt('Трек устройства ▾— (ID):', 'UMP-2');
+  if (!next_umpire_id) return;
+  const r = await apiJson('/api/v5/match/umpire_handoff/' + window._suRid() + '/' + fid, {
+    method: 'POST',
+    body: JSON.stringify({ next_umpire_id })
+  });
+  alert('Трек устройства ▾—: — #' + r.flight_record_id + ' -> ' + r.umpire_id);
+};
+window.suCheckDrift = async function() {
+  const lat = Number(prompt('??Применить вид— M1:', '56.089720') || 56.089720);
+  const lon = Number(prompt('??Применить вид— M1:', '60.730222') || 60.730222);
+  const r = await apiJson('/api/v5/course/check_drift/' + window._suRid(), {
+    method: 'POST',
+    body: JSON.stringify({ mark_code: 'mark_1', lat, lon, threshold_m: 15.0, note: 'Трек устройства ▾? ??' })
+  });
+  alert('— ' + r.mark_code + ': ' + r.drift_m + ' ? (— ' + r.drift_bearing_deg + '?)\n— >15 ?: ' + r.alert_over_15m);
+};
+window.suBuildRrs62 = async function() {
+  const hull_qr = prompt('QR (— — — — —):', '') || '';
+  const r = await apiJson('/api/v5/pk/rrs62_card/' + window._suRid(), {
+    method: 'POST',
+    body: JSON.stringify({ hull_qr })
+  });
+  alert(r.rule + '\n—/— —: ' + r.mark_replace_events.length + '\nТрек устройства ▾—: ' + r.changeover_damage_events.length);
+};
+
+/* <div id='su-ops6-bar' style='display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:6px;padding:6px;background:#070c16;border:1px solid #334155;border-radius:3px;'><button class='btn btn-primary btn-xs' onclick='window.suTeamRaceLive()'>Прил. D 4x4/3x3</button><button class='btn btn-warning btn-xs' onclick='window.suValidateFormat()'>Применить вид—</button><button class='btn btn-success btn-xs' onclick='window.suQrCheckin()'>QR-приёмка</button><button class='btn btn-secondary btn-xs' onclick='window.suUmpireHandoff()'>Трек устройства ▾—</button><button class='btn btn-danger btn-xs' onclick='window.suCheckDrift()'>Дрейф буя &gt;15м</button><button class='btn btn-primary btn-xs' onclick='window.suBuildRrs62()'>Карточка RRS 62</button></div> */

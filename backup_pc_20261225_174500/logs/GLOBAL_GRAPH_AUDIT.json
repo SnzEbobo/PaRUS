@@ -1,0 +1,338 @@
+{
+  "counts": {
+    "py": 77,
+    "js": 24,
+    "html": 34
+  },
+  "syntax_errors": [],
+  "bare_excepts_count": 0,
+  "unsafe_json_writes": [
+    "coach_learning_engine.py:88: json.dump(state, open(state_p, \"w\", encoding=\"utf-8\"), ensure_ascii=False, indent=2)",
+    "coach_learning_engine.py:89: json.dump(brain, open(BRAIN_PATH, \"w\", encoding=\"utf-8\"), ensure_ascii=False, indent=2)",
+    "coach_learning_engine.py:92: json.dump(hist[-120:], open(jrn_p, \"w\", encoding=\"utf-8\"), ensure_ascii=False, indent=2)",
+    "project_indexer.py:94: json.dump(report, open(out_path, \"w\", encoding=\"utf-8\"), ensure_ascii=False, indent=2)",
+    "SIMULATION\\fleet_ai.py:29: json.dump(br, open(BRAIN_PATH, \"w\", encoding=\"utf-8\"), ensure_ascii=False, indent=2)",
+    "v5_rules_export_ext.py:114: json.dump(snapshot, open(os.path.join(out_dir, \"00_FULL_REGATTA_ARCHIVE.json\"), \"w\", encoding=\"utf-8\"), ensure_ascii=Fal",
+    "v5_trener_docs.py:38: json.dump({\"coach\": DEFAULT_COACH, \"athletes\": roster}, open(rp, \"w\", encoding=\"utf-8\"), ensure_ascii=False, indent=2)",
+    "v5_trener_docs.py:46: json.dump({\"coach\": {\"nick\": coach, \"city\": \"\", \"team\": \"\", \"region\": \"\"}, \"athletes\": []}, open(rp, \"w\", encoding=\"utf-",
+    "v5_trener_docs.py:93: json.dump(data, open(rp, \"w\", encoding=\"utf-8\"), ensure_ascii=False, indent=2)",
+    "v5_trener_docs.py:148: json.dump(plan, open(os.path.join(d, fn), \"w\", encoding=\"utf-8\"), ensure_ascii=False, indent=2)",
+    "v5_trener_docs.py:261: json.dump(hist, open(jp, \"w\", encoding=\"utf-8\"), ensure_ascii=False, indent=2)",
+    "v5_trener_docs.py:350: json.dump(st, open(fp, \"w\", encoding=\"utf-8\"), ensure_ascii=False, indent=2)"
+  ],
+  "subprocess_spawns": [
+    "_archive_trash\\patch_nopin_and_sim.py:33: SIM_PROC = subprocess.Popen([sys.executable, sim_path], cwd=BASE_DIR)",
+    "server.py:360: v5_missing_routes.sim_proc = subprocess.Popen([sys.executable, os.path.join(BASE_DIR, 'SIMULATION', 'Simulation_1.py')],",
+    "server.py:951: SIM_PROC = subprocess.Popen([sys.executable, sim_path], cwd=BASE_DIR)",
+    "start_parus.py:40: srv_proc = subprocess.Popen([PYTHON_EXE, \"-m\", \"uvicorn\", \"server:app\", \"--host\", \"0.0.0.0\", \"--port\", \"8000\", \"--reload",
+    "start_parus.py:48: sim_proc = subprocess.Popen([PYTHON_EXE, \"sim_boat.py\"])",
+    "v5_auto_regatta.py:12: _PROC = subprocess.Popen([sys.executable, os.path.join(BASE_DIR, \"sim_fleet.py\")], cwd=BASE_DIR)",
+    "v5_missing_routes.py:95: sim_proc = subprocess.Popen([sys.executable, _sp if os.path.exists(_sp) else \"sim_fleet.py\"], cwd=BASE_DIR)"
+  ],
+  "hardcoded_hosts": [
+    "_archive_trash\\e2e_regatta_test.py:3: HOST = \"http://localhost:8000\"",
+    "_archive_trash\\live_regatta_efir.py:129: print(f\"[ЭФИР] Тренировочная регата #{rid} создана. Откройте http://localhost:8000 -> вкладка ЭФИР!\")",
+    "_archive_trash\\multi_format_e2e_test.py:3: HOST = \"http://localhost:8000\"",
+    "_archive_trash\\sim_5classes_and_team.py:8: BASE_URL = \"http://localhost:8000\"",
+    "audit_all_buttons.py:8: BASE_URL = \"http://100.101.231.50\" + \":8000\"",
+    "audit_all_buttons.py:118: uri = \"ws://100.101.231.50:8000/ws/judge/audit_btn\"",
+    "full_rules_audit_e2e.py:16: BASE_URL = \"http://localhost:8000\""
+  ],
+  "defined_apis_count": 27,
+  "orphan_api_calls": {
+    "/api/marks/replace": [
+      "index.html:297"
+    ],
+    "/api/v5/auth/verify_pin": [
+      "v5_workspace.js:290",
+      "v5_workspace.js:424",
+      "v5_workspace.js:504",
+      "v5_workspace.js:544",
+      "v5_workspace.js:1003"
+    ],
+    "/api/v5/coach/students": [
+      "v5_coach_edu.js:97",
+      "v5_workspace.js:1027",
+      "v5_workspace.js:1119"
+    ],
+    "/api/v5/coach/training": [
+      "v5_coach_edu.js:152",
+      "v5_workspace.js:1197"
+    ],
+    "/api/v5/course/check_drift": [
+      "v5_su_panel.js:324"
+    ],
+    "/api/v5/course/marks": [
+      "v5_mark_layer_ui.js:18",
+      "v5_mark_layer_ui.js:92"
+    ],
+    "/api/v5/docs/directive": [
+      "v5_mark_layer_ui.js:160"
+    ],
+    "/api/v5/docs/judges_cert": [
+      "v5_secretary_vfps.js:139"
+    ],
+    "/api/v5/docs/mandate_report": [
+      "v5_secretary_vfps.js:126"
+    ],
+    "/api/v5/docs/render_form": [
+      "v5_form_editor.js:4"
+    ],
+    "/api/v5/docs/upload": [
+      "v5_mark_layer_ui.js:105"
+    ],
+    "/api/v5/entries": [
+      "v5_docs_hub.js:141"
+    ],
+    "/api/v5/finish/mobile_taps": [
+      "v5_su_panel.js:172"
+    ],
+    "/api/v5/gk/signals": [
+      "v5_su_panel.js:10",
+      "v5_su_panel.js:72"
+    ],
+    "/api/v5/infinix/health": [
+      "v5_slesarka_sim.js:114"
+    ],
+    "/api/v5/judge/create_regatta": [
+      "v5_workspace.js:722"
+    ],
+    "/api/v5/judge/regenerate_pins": [
+      "v5_workspace.js:740"
+    ],
+    "/api/v5/locker/search": [
+      "v5_workspace.js:1257"
+    ],
+    "/api/v5/match/qr_checkin": [
+      "v5_su_panel.js:304"
+    ],
+    "/api/v5/match/umpire_handoff": [
+      "v5_su_panel.js:315"
+    ],
+    "/api/v5/match/validate_format": [
+      "v5_su_panel.js:293"
+    ],
+    "/api/v5/measurer/full": [
+      "v5_measurer.js:37"
+    ],
+    "/api/v5/measurer/queue": [
+      "v5_measurer.js:136"
+    ],
+    "/api/v5/measurer/replacements": [
+      "v5_measurer.js:91",
+      "v5_measurer.js:128"
+    ],
+    "/api/v5/measurer/save": [
+      "v5_measurer.js:82"
+    ],
+    "/api/v5/measurer/sync_entry": [
+      "v5_su_panel.js:118"
+    ],
+    "/api/v5/notices": [
+      "v5_su_panel.js:234",
+      "v5_workspace.js:916",
+      "v5_workspace.js:962",
+      "v5_workspace.js:1209"
+    ],
+    "/api/v5/offline/sync_queue": [
+      "v5_su_panel.js:267"
+    ],
+    "/api/v5/pk/apply_verdict": [
+      "v5_workspace.js:842"
+    ],
+    "/api/v5/pk/arbitration": [
+      "v5_docs_hub.js:169"
+    ],
+    "/api/v5/pk/deadline": [
+      "v5_workspace.js:808"
+    ],
+    "/api/v5/pk/full": [
+      "v5_workspace.js:754"
+    ],
+    "/api/v5/pk/protests": [
+      "v5_workspace.js:838"
+    ],
+    "/api/v5/pk/rrs62_card": [
+      "v5_su_panel.js:332"
+    ],
+    "/api/v5/pk/rule42": [
+      "v5_workspace.js:820"
+    ],
+    "/api/v5/regattas/archive_close": [
+      "v5_su_panel.js:249"
+    ],
+    "/api/v5/regattas/export_all_folder": [
+      "v5_mark_layer_ui.js:113"
+    ],
+    "/api/v5/registration/apply": [
+      "v5_docs_hub.js:330"
+    ],
+    "/api/v5/rules_base/all": [
+      "v5_docs_hub.js:35",
+      "v5_docs_hub.js:268"
+    ],
+    "/api/v5/secretary/entries": [
+      "v5_secretary_vfps.js:51"
+    ],
+    "/api/v5/secretary/races": [
+      "v5_secretary_vfps.js:74"
+    ],
+    "/api/v5/secretary/regatta": [
+      "v5_secretary_vfps.js:25"
+    ],
+    "/api/v5/secretary/team_standings": [
+      "v5_secretary_vfps.js:115"
+    ],
+    "/api/v5/shore/board": [
+      "v5_su_panel.js:125"
+    ],
+    "/api/v5/shore/state": [
+      "v5_su_panel.js:143"
+    ],
+    "/api/v5/sim/config": [
+      "v5_slesarka_sim.js:30",
+      "v5_slesarka_sim.js:43",
+      "v5_slesarka_sim.js:54"
+    ],
+    "/api/v5/sim/profiles": [
+      "v5_slesarka_sim.js:43",
+      "v5_slesarka_sim.js:54"
+    ],
+    "/api/v5/sim/select_and_run": [
+      "v5_slesarka_sim.js:32"
+    ],
+    "/api/v5/slesarka/alerts": [
+      "v5_workspace.js:674",
+      "v5_workspace.js:1339",
+      "v5_workspace.js:1383",
+      "v5_workspace.js:1781"
+    ],
+    "/api/v5/slesarka/audit_log": [
+      "v5_slesarka_sim.js:97"
+    ],
+    "/api/v5/slesarka/backup": [
+      "v5_slesarka_sim.js:94",
+      "v5_workspace.js:1411"
+    ],
+    "/api/v5/slesarka/backups": [
+      "v5_slesarka_sim.js:53",
+      "v5_workspace.js:1401"
+    ],
+    "/api/v5/slesarka/backups/restore": [
+      "v5_slesarka_sim.js:94",
+      "v5_workspace.js:1457"
+    ],
+    "/api/v5/slesarka/clean_logs": [
+      "v5_slesarka_sim.js:94"
+    ],
+    "/api/v5/slesarka/db": [
+      "v5_workspace.js:1427",
+      "v5_workspace.js:1447"
+    ],
+    "/api/v5/slesarka/health": [
+      "v5_slesarka_sim.js:75",
+      "v5_slesarka_sim.js:93"
+    ],
+    "/api/v5/slesarka/kick": [
+      "v5_workspace.js:390"
+    ],
+    "/api/v5/slesarka/logs_tail": [
+      "v5_slesarka_sim.js:96"
+    ],
+    "/api/v5/slesarka/pins": [
+      "v5_slesarka_sim.js:52",
+      "v5_slesarka_sim.js:90",
+      "v5_workspace.js:338",
+      "v5_workspace.js:366",
+      "v5_workspace.js:412"
+    ],
+    "/api/v5/slesarka/settings": [
+      "v5_workspace.js:1393",
+      "v5_workspace.js:1395",
+      "v5_workspace.js:1403"
+    ],
+    "/api/v5/slesarka/todo": [
+      "v5_workspace.js:1469"
+    ],
+    "/api/v5/slesarka/ui_theme": [
+      "v5_slesarka_sim.js:80",
+      "v5_slesarka_sim.js:86",
+      "v5_slesarka_sim.js:101"
+    ],
+    "/api/v5/steward/swaps": [
+      "v5_su_panel.js:223"
+    ],
+    "/api/v5/team_race/live_finish": [
+      "v5_su_panel.js:283"
+    ],
+    "/api/v5/tracks/device_summary": [
+      "mobile_track_menu.js:46"
+    ],
+    "/api/v5/tracks/download": [
+      "v5_slesarka_sim.js:94"
+    ],
+    "/api/v5/trener_docs/athlete": [
+      "v5_trener_cabinet.js:171"
+    ],
+    "/api/v5/trener_docs/athlete_evolution": [
+      "v5_trener_cabinet.js:41"
+    ],
+    "/api/v5/trener_docs/athlete_level": [
+      "v5_trener_cabinet.js:164"
+    ],
+    "/api/v5/trener_docs/compare": [
+      "v5_trener_cabinet.js:176"
+    ],
+    "/api/v5/trener_docs/debrief_journal": [
+      "v5_trener_cabinet.js:131",
+      "v5_trener_cabinet.js:136",
+      "v5_trener_cabinet.js:142"
+    ],
+    "/api/v5/trener_docs/kb_search": [
+      "v5_trener_cabinet.js:123"
+    ],
+    "/api/v5/trener_docs/plan": [
+      "v5_trener_cabinet.js:116"
+    ],
+    "/api/v5/trener_docs/plans": [
+      "v5_slesarka_sim.js:54",
+      "v5_trener_cabinet.js:151"
+    ],
+    "/api/v5/trener_docs/roster": [
+      "v5_slesarka_sim.js:54",
+      "v5_trener_cabinet.js:89"
+    ],
+    "/api/v5/trener_docs/rules_base": [
+      "v5_slesarka_sim.js:54",
+      "v5_trener_cabinet.js:159"
+    ],
+    "/api/v5/tunnel/start": [
+      "v5_slesarka_sim.js:12"
+    ],
+    "/api/v5/tunnel/status": [
+      "v5_slesarka_sim.js:3"
+    ],
+    "/api/v5/vault/telegram_digest": [
+      "v5_su_panel.js:257"
+    ]
+  },
+  "network_probe": [
+    {
+      "endpoint": "/api/race/state",
+      "status": 200,
+      "ms": 482.2,
+      "bytes": 12004
+    },
+    {
+      "endpoint": "/api/v5/infinix/health",
+      "error": "HTTP Error 404: Not Found",
+      "ms": 189.0
+    },
+    {
+      "endpoint": "/api/v5/coach/students",
+      "status": 200,
+      "ms": 136.4,
+      "bytes": 15
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "ts": "2026-12-24 20:39:55",
+  "buttons_wired": 188,
+  "buttons_unwired": [],
+  "endpoints_ok": 13,
+  "endpoints_total": 13,
+  "checks": [
+    {
+      "path": "/api/v5/infinix/health",
+      "status": 200,
+      "ms": 173.4,
+      "bytes": 508,
+      "ok": true
+    },
+    {
+      "path": "/api/race/state",
+      "status": 200,
+      "ms": 243.9,
+      "bytes": 12008,
+      "ok": true
+    },
+    {
+      "path": "/api/v5/course/marks/1",
+      "status": 200,
+      "ms": 156.3,
+      "bytes": 66,
+      "ok": true
+    },
+    {
+      "path": "/api/v5/docs/audit/1",
+      "status": 200,
+      "ms": 139.9,
+      "bytes": 56,
+      "ok": true
+    },
+    {
+      "path": "/api/v5/entries/1",
+      "status": 200,
+      "ms": 1488.6,
+      "bytes": 484680,
+      "ok": true
+    },
+    {
+      "path": "/api/v5/pk/arbitration/1",
+      "status": 200,
+      "ms": 137.7,
+      "bytes": 40,
+      "ok": true
+    },
+    {
+      "path": "/api/v5/trener_docs/roster?coach=Ebobo",
+      "status": 200,
+      "ms": 279.4,
+      "bytes": 4513,
+      "ok": true
+    },
+    {
+      "path": "/api/v5/coach/group_debrief",
+      "status": 200,
+      "ms": 225.9,
+      "bytes": 22550,
+      "ok": true
+    },
+    {
+      "path": "/api/v5/sim/config",
+      "status": 200,
+      "ms": 182.1,
+      "bytes": 286,
+      "ok": true
+    },
+    {
+      "path": "/api/v5/sim/profiles",
+      "status": 200,
+      "ms": 157.7,
+      "bytes": 96,
+      "ok": true
+    },
+    {
+      "path": "/api/v5/slesarka/pins",
+      "status": 200,
+      "ms": 154.9,
+      "bytes": 509,
+      "ok": true
+    },
+    {
+      "path": "/api/v5/opti101/log",
+      "status": 200,
+      "ms": 328.9,
+      "bytes": 3377,
+      "ok": true
+    },
+    {
+      "path": "/api/v5/rules_base/all",
+      "status": 200,
+      "ms": 155.1,
+      "bytes": 1913,
+      "ok": true
+    }
+  ],
+  "fleet_total": 10,
+  "fleet_moved_in_3s": 0
+}
