@@ -909,3 +909,51 @@ setInterval(function () {
     }
   });
 })();
+
+(function () {
+  function findVisibleCoachBody() {
+    var direct = document.getElementById("v5-modal-body") || document.getElementById("coach-cabinet-body");
+    if (direct && direct.offsetParent !== null) return direct;
+    var nodes = document.querySelectorAll("div, section, main");
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (!el.offsetParent || el.clientHeight < 220 || el.clientWidth < 360) continue;
+      var txt = el.textContent || "";
+      if (txt.indexOf("Сравнение VMG по группе") !== -1 && txt.indexOf("Потери на оверштагах") !== -1 && el.children.length >= 3) {
+        return el;
+      }
+    }
+    return null;
+  }
+
+  function ensureHubAttached() {
+    var target = findVisibleCoachBody();
+    if (!target) return;
+    var hub = document.getElementById("parus-coach-hub");
+    if (!hub) {
+      hub = document.createElement("div");
+      hub.id = "parus-coach-hub";
+      hub.style.cssText = "margin-top:12px;padding:10px;background:#09111f;border:1px solid #38bdf8;border-radius:6px;color:#e2e8f0;font-size:12px;";
+      hub.innerHTML = "<b style='color:#38bdf8;'>Конструктор разбора</b><div id='pch-presets' style='display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;'></div><div id='pch-tools' style='display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;font-size:11.5px;'></div><div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:6px;margin-bottom:8px;'><label>Яхта<select id='pch-sail' class='dark-input'><option>RUS 101</option><option>RUS 102</option><option>RUS 103</option><option>RUS 104</option><option>RUS 105</option><option>RUS 106</option><option>RUS 107</option><option>RUS 108</option><option>RUS 109</option><option>RUS 110</option></select></label><label>Период<select id='pch-period' class='dark-input'><option value='last_regatta'>Последняя регата</option><option value='week'>Неделя</option><option value='month'>Месяц</option><option value='year'>Год</option></select></label><label>Класс<select id='pch-cls' class='dark-input'><option>Оптимист</option><option>Луч</option><option>ILCA 4</option><option>Кадет</option><option>420</option><option>29er</option><option>49er</option><option>Финн</option></select></label><label>Дист. LOA<input id='pch-gap' type='number' step='0.2' value='2.4' class='dark-input'></label><label>Руль °<input id='pch-rud' type='number' step='1' value='8' class='dark-input'></label><label>Ветер уз<input id='pch-tws' type='number' step='1' value='12' class='dark-input'></label><label>Вода<select id='pch-sea' class='dark-input'><option value='smooth'>Гладкая</option><option value='normal' selected>Норма</option><option value='wavy'>Волна</option></select></label></div><button type='button' id='pch-run' class='btn btn-xs btn-success' style='margin-bottom:8px;'>Рассчитать по реальным записям БД</button><div id='pch-out' style='display:flex;flex-direction:column;gap:6px;line-height:1.45;color:#cbd5e1;'></div>";
+    }
+    if (hub.parentNode !== target) target.appendChild(hub);
+  }
+
+  if (window.registerCoachTool) {
+    window.registerCoachTool({
+      id: "eng_debrief_19", label: "Инженерный дебриф (19 каналов · БД)",
+      run: function (p) {
+        var sail = (document.getElementById("pch-sail") || {}).value || "RUS 101";
+        var per = (document.getElementById("pch-period") || {}).value || "last_regatta";
+        var q = "?sail_number=" + encodeURIComponent(sail) + "&period=" + encodeURIComponent(per) + "&boat_class=" + encodeURIComponent(p.boatClass);
+        return fetch("/api/v5/trener_docs/engineering_debrief_from_db" + q).then(function (r) { return r.json(); }).then(function (d) {
+          if (!d.ok) return "<b>Инженерный дебриф (" + sail + ", " + per + "):</b> " + (d.verdict || "Нет точек в БД за выбранный период");
+          var rk = (d.risks || []).map(function (x) { return "<li>[" + x.bucket + "] <b>" + x.metric + ":</b> " + x.note + "</li>"; }).join("");
+          var st = (d.strengths || []).map(function (s) { return "<li>" + s + "</li>"; }).join("");
+          return "<b>Дебриф 19 каналов · " + sail + " (" + per + ", строк БД: " + (d.db_rows_loaded || 0) + ", вода: " + d.water_state + ", тень: " + ((d.quarantine && d.quarantine.shadow_pct) || 0) + "%):</b><br>Сильные стороны:<ul>" + (st || "<li>—</li>") + "</ul>Зоны риска:<ul>" + (rk || "<li>—</li>") + "</ul>";
+        });
+      }
+    });
+  }
+  setInterval(ensureHubAttached, 400);
+})();

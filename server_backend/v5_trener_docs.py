@@ -650,3 +650,38 @@ async def api_engineering_debrief(payload: dict):
     from race_full_pack_analyzer import run_engineering_debrief
     pts = payload.get("samples") or []
     return run_engineering_debrief(pts, str(payload.get("boat_class") or "Оптимист"))
+
+@router.get("/engineering_debrief_from_db")
+async def api_engineering_debrief_from_db(
+    sail_number: str = "RUS 101",
+    period: str = "last_regatta",
+    boat_class: str = "Оптимист",
+):
+    import sqlite3, time as _t
+    from race_full_pack_analyzer import enrich_sample, run_engineering_debrief
+    wind_cfg = _cached_json_load("SIMULATION/wind_config.json", {"wind_dir_deg": 0.0, "wind_speed_kts": 12.0, "gust_pct": 15.0, "shift_deg": 6.5})
+    conn = sqlite3.connect("parus.db")
+    conn.row_factory = sqlite3.Row
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(coach_telemetry_logs)").fetchall()}
+    sail_col = "sail_number" if "sail_number" in cols else ("boat_id" if "boat_id" in cols else "")
+    ts_col = next((c for c in ("ts", "created_at", "timestamp", "ts_epoch") if c in cols), "")
+    sql = "SELECT * FROM coach_telemetry_logs"
+    conds, params = [], []
+    if sail_col and sail_number.strip():
+        conds.append(f"UPPER(TRIM({sail_col})) = ?")
+        params.append(sail_number.strip().upper())
+    win_map = {"week": 7 * 86400, "month": 30 * 86400, "year": 365 * 86400}
+    if period in win_map and ts_col:
+        conds.append(f"CAST({ts_col} AS REAL) >= ?")
+        params.append(_t.time() - win_map[period])
+    if conds:
+        sql += " WHERE " + " AND ".join(conds)
+    sql += " ORDER BY id DESC LIMIT " + ("250" if period == "last_regatta" else "1500")
+    raw_rows = [dict(r) for r in conn.execute(sql, tuple(params)).fetchall()]
+    conn.close()
+    enriched = [enrich_sample(r, wind_cfg, boat_class, "normal") for r in reversed(raw_rows)]
+    res = run_engineering_debrief(enriched, boat_class)
+    res["sail_number"] = sail_number
+    res["period"] = period
+    res["db_rows_loaded"] = len(raw_rows)
+    return res
