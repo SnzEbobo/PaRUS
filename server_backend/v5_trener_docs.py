@@ -633,3 +633,14 @@ async def api_marchaj_search(topic: str = "sail_aero", limit: int = 3):
         found = data["topics"][0]
     ex = (found or {}).get("excerpts") or []
     return {"ok": True, "total_pages": data.get("total_pages", 0), "topic": (found or {}).get("title", ""), "pages_matched": (found or {}).get("pages_matched", 0), "excerpts": ex[:max(1, min(8, int(limit)))]}
+
+@router.post("/full_race_pack")
+async def api_full_race_pack(payload: dict):
+    from race_full_pack_analyzer import enrich_sample, build_athlete_training_plan
+    wind_cfg = _cached_json_load("SIMULATION/wind_config.json", {"wind_dir_deg": 0.0, "wind_speed_kts": 12.0, "gust_pct": 15.0, "shift_deg": 6.5})
+    b_cls = str(payload.get("boat_class") or "Оптимист")
+    sea = str(payload.get("sea_state") or "normal")
+    raw_pts = payload.get("samples") or []
+    enriched = [enrich_sample(pt, wind_cfg, b_cls, sea) for pt in raw_pts]
+    plan = build_athlete_training_plan(enriched)
+    return {"ok": True, "schema_version": "full_pack_v1", "coach": payload.get("coach") or "Ebobo", "source_mode": payload.get("source_mode") or "SIMULATION_SERVER", "wind_config": wind_cfg, "enriched_count": len(enriched), "sample_preview": enriched[:3], "training_plan": plan}
