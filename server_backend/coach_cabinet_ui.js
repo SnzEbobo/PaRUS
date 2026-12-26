@@ -672,3 +672,179 @@ setInterval(function () {
     }
   });
 })();
+
+(function () {
+  var RC_CLASSES = ["MM", "DF-65", "F5-65", "F5-E", "F5-M", "F5-10", "RUBIN", "IOM"];
+
+  function buildRcStation(hub) {
+    var sec = document.createElement("div");
+    sec.id = "pch-rc-section";
+    sec.style.cssText = "display:none;margin-top:6px;padding:8px;background:#060d1a;border:1px solid #f59e0b;border-radius:5px;";
+    var clsOpts = RC_CLASSES.map(function (c) { return "<option value='" + c + "'>" + c + "</option>"; }).join("");
+    sec.innerHTML = "<div style='color:#fbbf24;font-weight:700;margin-bottom:6px;'>Станция разбора РУ-яхт (Дрейер · береговая настройка)</div>" +
+      "<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:6px;margin-bottom:8px;'>" +
+      "<label>РУ-класс<select id='rc-cls' class='dark-input'>" + clsOpts + "</select></label>" +
+      "<label>A грот, мм<input id='rc-a' type='number' step='1' value='100' class='dark-input'></label>" +
+      "<label>B стакс., мм<input id='rc-b' type='number' step='1' value='100' class='dark-input'></label>" +
+      "<label>FLG грот, мм<input id='rc-flg' type='number' step='1' value='45' class='dark-input'></label>" +
+      "<label>FLF стакс., мм<input id='rc-flf' type='number' step='1' value='40' class='dark-input'></label></div>" +
+      "<div id='rc-shared-tools' style='display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;font-size:11.5px;'></div>" +
+      "<button type='button' id='rc-run' class='btn btn-xs btn-warning' style='margin-bottom:6px;'>Рассчитать РУ-настройку и выбранные модули</button>" +
+      "<div id='rc-out' style='display:flex;flex-direction:column;gap:6px;color:#cbd5e1;'></div>";
+    hub.appendChild(sec);
+    return sec;
+  }
+
+  window._parusBuildRcStation = buildRcStation;
+})();
+
+(function () {
+  var rcShared = { up: true, dw: false, trim: true, prot: true };
+
+  function mountRcDivisionTab() {
+    var hub = document.getElementById("parus-coach-hub");
+    if (!hub || hub.dataset.rcDivReady === "1" || !window._parusBuildRcStation) return;
+    hub.dataset.rcDivReady = "1";
+
+    var tBox = hub.querySelector("#pch-tools");
+    if (tBox) {
+      tBox.querySelectorAll("label").forEach(function (lbl) {
+        if ((lbl.textContent || "").indexOf("Дрейер") !== -1) lbl.style.display = "none";
+      });
+    }
+
+    var nav = document.createElement("div");
+    nav.style.cssText = "display:flex;gap:6px;margin:6px 0 8px;";
+    var btnCrew = document.createElement("button");
+    btnCrew.type = "button";
+    btnCrew.className = "btn btn-xs btn-primary";
+    btnCrew.textContent = "Экипажные яхты";
+    var btnRc = document.createElement("button");
+    btnRc.type = "button";
+    btnRc.className = "btn btn-xs btn-dark";
+    btnRc.textContent = "Тренер РУ-Яхт";
+    nav.appendChild(btnCrew);
+    nav.appendChild(btnRc);
+    hub.insertBefore(nav, hub.children[1] || null);
+
+    var rcSec = window._parusBuildRcStation(hub);
+    var sharedBox = rcSec.querySelector("#rc-shared-tools");
+    (window.CoachToolRegistry || []).forEach(function (tool) {
+      if (tool.id === "rc_dreyer") return;
+      var lbl = document.createElement("label");
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = Boolean(rcShared[tool.id]);
+      cb.onchange = function () { rcShared[tool.id] = cb.checked; };
+      lbl.appendChild(cb);
+      lbl.appendChild(document.createTextNode(" " + tool.label));
+      sharedBox.appendChild(lbl);
+    });
+
+    function setDiv(isRc) {
+      btnCrew.className = "btn btn-xs " + (isRc ? "btn-dark" : "btn-primary");
+      btnRc.className = "btn btn-xs " + (isRc ? "btn-warning" : "btn-dark");
+      rcSec.style.display = isRc ? "block" : "none";
+      ["#pch-presets", "#pch-tools", "#pch-run", "#pch-out"].forEach(function (sel) {
+        var el = hub.querySelector(sel);
+        if (el) el.style.display = isRc ? "none" : "";
+      });
+    }
+    btnCrew.onclick = function () { setDiv(false); };
+    btnRc.onclick = function () { setDiv(true); };
+
+    rcSec.querySelector("#rc-run").onclick = async function () {
+      var a = Number(rcSec.querySelector("#rc-a").value || 100);
+      var b = Number(rcSec.querySelector("#rc-b").value || 100);
+      var flg = Number(rcSec.querySelector("#rc-flg").value || 45);
+      var flf = Number(rcSec.querySelector("#rc-flf").value || 40);
+      var cls = rcSec.querySelector("#rc-cls").value;
+      var q = "?arm_main_a=" + a + "&arm_jib_b=" + b + "&free_main_flg=" + flg + "&free_jib_flf=" + flf;
+      var d = await fetch("/api/v5/trener_docs/rc_rig_card" + q).then(function (r) { return r.json(); });
+      var cards = ["<div style='padding:6px 8px;background:#0b1220;border:1px solid #f59e0b;border-radius:4px;'><b>" + cls + " (A=" + a + ", B=" + b + ", FLG=" + flg + ", FLF=" + flf + " мм):</b> " + (d.sheet_balance || "") + "<br>Складки: " + ((d.wrinkles && d.wrinkles.diagonal_mid_to_clew) || "") + "</div>"];
+      var baseParams = { coachId: "Ebobo", vfpsId: "VIRTUAL-EBOBO", boatClass: cls, gap: Number((hub.querySelector("#pch-gap") || {}).value || 2.4), rud: Number((hub.querySelector("#pch-rud") || {}).value || 8), tws: Number((hub.querySelector("#pch-tws") || {}).value || 10), sea: (hub.querySelector("#pch-sea") || {}).value || "normal", mid: true, clean: true };
+      var extras = (window.CoachToolRegistry || []).filter(function (t) { return t.id !== "rc_dreyer" && rcShared[t.id]; });
+      var extraHtml = await Promise.all(extras.map(function (t) { return t.run(baseParams); }));
+      extraHtml.forEach(function (h) { cards.push("<div style='padding:6px 8px;background:#060c18;border:1px solid #1e293b;border-radius:4px;'>" + h + "</div>"); });
+      rcSec.querySelector("#rc-out").innerHTML = cards.join("");
+    };
+  }
+  setInterval(mountRcDivisionTab, 480);
+})();
+
+(function () {
+  var LS_KEY = "parus_rc_boat_presets_v1";
+  var DEFAULTS = [
+    { name: "MM #15 — слабый ветер", cls: "MM", a: 100, b: 100, flg: 45, flf: 40 },
+    { name: "DF-65 — свежий ветер", cls: "DF-65", a: 110, b: 105, flg: 42, flf: 36 }
+  ];
+
+  function loadPresets() {
+    try {
+      var saved = JSON.parse(localStorage.getItem(LS_KEY) || "null");
+      if (Array.isArray(saved) && saved.length) return saved;
+    } catch (_) {}
+    return DEFAULTS.slice();
+  }
+
+  function mountRcPresets() {
+    var sec = document.getElementById("pch-rc-section");
+    if (!sec || sec.dataset.presetsReady === "1") return;
+    sec.dataset.presetsReady = "1";
+
+    var bar = document.createElement("div");
+    bar.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;";
+    var sel = document.createElement("select");
+    sel.className = "dark-input";
+    sel.style.minWidth = "190px";
+    var nameIn = document.createElement("input");
+    nameIn.className = "dark-input";
+    nameIn.style.width = "165px";
+    nameIn.placeholder = "Имя пресета лодки";
+    var btnSave = document.createElement("button");
+    btnSave.type = "button";
+    btnSave.className = "btn btn-xs btn-success";
+    btnSave.textContent = "Сохранить пресет";
+
+    function repaint() {
+      sel.innerHTML = "";
+      loadPresets().forEach(function (p, idx) {
+        var o = document.createElement("option");
+        o.value = String(idx);
+        o.textContent = p.name + " (" + p.cls + ")";
+        sel.appendChild(o);
+      });
+    }
+    sel.onchange = function () {
+      var p = loadPresets()[Number(sel.value)];
+      if (!p) return;
+      sec.querySelector("#rc-cls").value = p.cls;
+      sec.querySelector("#rc-a").value = p.a;
+      sec.querySelector("#rc-b").value = p.b;
+      sec.querySelector("#rc-flg").value = p.flg;
+      sec.querySelector("#rc-flf").value = p.flf;
+    };
+    btnSave.onclick = function () {
+      var list = loadPresets();
+      var item = {
+        name: nameIn.value.trim() || (sec.querySelector("#rc-cls").value + " замер"),
+        cls: sec.querySelector("#rc-cls").value,
+        a: Number(sec.querySelector("#rc-a").value || 100),
+        b: Number(sec.querySelector("#rc-b").value || 100),
+        flg: Number(sec.querySelector("#rc-flg").value || 45),
+        flf: Number(sec.querySelector("#rc-flf").value || 40)
+      };
+      list.push(item);
+      localStorage.setItem(LS_KEY, JSON.stringify(list));
+      nameIn.value = "";
+      repaint();
+      sel.value = String(list.length - 1);
+    };
+    bar.appendChild(sel);
+    bar.appendChild(nameIn);
+    bar.appendChild(btnSave);
+    sec.insertBefore(bar, sec.children[1] || null);
+    repaint();
+  }
+  setInterval(mountRcPresets, 500);
+})();
