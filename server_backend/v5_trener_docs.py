@@ -735,3 +735,20 @@ async def api_apply_debrief_cycle(payload: dict):
     conn.close()
     skills = apply_debrief_feedback(sail, deb)
     return {"ok": True, "sail_number": sail, "row_id": rd["id"], "computed_physics": calc, "debrief": deb, "updated_skills": skills}
+
+@router.post("/apply_debrief_batch_10")
+async def api_apply_debrief_batch_10(payload: dict = {}):
+    from physics_telemetry_loop import PROFILES_10, sanity_check_race_row
+    out = []
+    for sail, prof in PROFILES_10.items():
+        res = await api_apply_debrief_cycle({"sail_number": sail, "crew_mass_kg": prof["weight_kg"], "boat_class": str((payload or {}).get("boat_class") or "Оптимист")})
+        if res.get("ok"):
+            res["profile"] = prof
+            res["sanity_warnings"] = sanity_check_race_row({"avg_sog": res["computed_physics"]["max_sog"] * 0.85, "avg_vmg": res["computed_physics"]["max_sog"] * 0.6}, res["computed_physics"])
+        out.append(res)
+    return {"ok": True, "processed": sum(1 for x in out if x.get("ok")), "results": out}
+
+@router.get("/athlete_skill_history")
+async def api_athlete_skill_history(sail_number: str = "RUS 101", bucket: str = "day"):
+    from physics_telemetry_loop import filter_skill_history
+    return {"ok": True, **filter_skill_history(sail_number, bucket)}

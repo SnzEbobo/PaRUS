@@ -957,3 +957,40 @@ setInterval(function () {
   }
   setInterval(ensureHubAttached, 400);
 })();
+
+(function () {
+  function mountBatchBtn() {
+    var hub = document.getElementById("parus-coach-hub");
+    if (!hub || document.getElementById("pch-batch-10")) return;
+    var b1 = document.createElement("button");
+    b1.id = "pch-batch-10";
+    b1.type = "button";
+    b1.className = "btn btn-xs btn-warning";
+    b1.style.marginLeft = "6px";
+    b1.textContent = "Прогнать цикл дебриф → навыки (10 яхт)";
+    b1.onclick = async function () {
+      var d = await fetch("/api/v5/trener_docs/apply_debrief_batch_10", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(function (r) { return r.json(); });
+      document.getElementById("pch-out").innerHTML = "<b>Цикл выполнен для яхт:</b> " + (d.processed || 0) + " / 10";
+    };
+    var b2 = document.createElement("button");
+    b2.type = "button";
+    b2.className = "btn btn-xs btn-primary";
+    b2.style.marginLeft = "6px";
+    b2.textContent = "История навыков гонщика";
+    b2.onclick = async function () {
+      var sail = (document.getElementById("pch-sail") || {}).value || "RUS 101";
+      var per = (document.getElementById("pch-period") || {}).value || "day";
+      var bk = per === "last_regatta" ? "hour" : (per === "year" ? "month" : "day");
+      var h = await fetch("/api/v5/trener_docs/athlete_skill_history?sail_number=" + encodeURIComponent(sail) + "&bucket=" + bk).then(function (r) { return r.json(); });
+      var pf = h.profile || {};
+      var keys = Object.keys(h.periods || {});
+      document.getElementById("pch-out").innerHTML = "<b>" + sail + " (" + (pf.age || "-") + " лет, " + (pf.height_cm || "-") + " см, " + (pf.weight_kg || "-") + " кг, характер: " + (pf.trait || "-") + ")</b><br>Периодов с ростом навыков (" + bk + "): " + keys.length;
+    };
+    var runBtn = hub.querySelector("#pch-run");
+    if (runBtn && runBtn.parentNode) {
+      runBtn.parentNode.insertBefore(b1, runBtn.nextSibling);
+      runBtn.parentNode.insertBefore(b2, b1.nextSibling);
+    }
+  }
+  setInterval(mountBatchBtn, 500);
+})();

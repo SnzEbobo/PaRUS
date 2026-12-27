@@ -104,3 +104,76 @@ def apply_debrief_feedback(sail_number: str, debrief: Dict) -> Dict:
     SKILL_PATH.parent.mkdir(parents=True, exist_ok=True)
     SKILL_PATH.write_text(json.dumps(db, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return cur
+
+PROFILES_10 = {
+    "RUS 101": {"age": 10, "height_cm": 138, "weight_kg": 20.0, "trait": "осторожный"},
+    "RUS 102": {"age": 10, "height_cm": 141, "weight_kg": 23.3, "trait": "ровный"},
+    "RUS 103": {"age": 11, "height_cm": 145, "weight_kg": 26.7, "trait": "азартный"},
+    "RUS 104": {"age": 11, "height_cm": 148, "weight_kg": 30.0, "trait": "тактик"},
+    "RUS 105": {"age": 12, "height_cm": 152, "weight_kg": 33.3, "trait": "скоростной"},
+    "RUS 106": {"age": 12, "height_cm": 155, "weight_kg": 36.7, "trait": "выносливый"},
+    "RUS 107": {"age": 13, "height_cm": 159, "weight_kg": 40.0, "trait": "агрессивный"},
+    "RUS 108": {"age": 13, "height_cm": 162, "weight_kg": 43.3, "trait": "расчётливый"},
+    "RUS 109": {"age": 14, "height_cm": 166, "weight_kg": 46.7, "trait": "стабильный"},
+    "RUS 110": {"age": 14, "height_cm": 170, "weight_kg": 50.0, "trait": "силовой"},
+}
+
+def sanity_check_race_row(rd: Dict, calc: Dict) -> list:
+    warns = []
+    sog = float(rd.get("avg_sog") or 0.0)
+    vmg = float(rd.get("avg_vmg") or 0.0)
+    if vmg > sog * 1.02:
+        warns.append(f"Аномалия: avg_vmg ({vmg}) > avg_sog ({sog})")
+    if float(calc.get("max_sog") or 0.0) < sog:
+        warns.append("Аномалия: max_sog ниже avg_sog")
+    if not (90 <= int(calc.get("avg_hr") or 0) <= 205):
+        warns.append("Аномалия пульса avg_hr вне 90–205 уд/мин")
+    return warns
+
+def filter_skill_history(sail_number: str, bucket: str = "day") -> Dict:
+    cur = get_athlete_skills(sail_number)
+    hist = list(cur.get("history") or [])
+    grouped = {}
+    for ev in hist:
+        ts = str(ev.get("ts") or "")
+        key = ts[:13] if bucket == "hour" else (ts[:7] if bucket == "month" else ts[:10])
+        grouped.setdefault(key or "unknown", []).append(ev)
+    return {"sail_number": sail_number, "profile": PROFILES_10.get(sail_number, {}), "skills": cur, "bucket": bucket, "periods": grouped}
+
+def auto_enrich_recent_rows(db_path: str = "parus.db", limit: int = 20) -> int:
+    import sqlite3
+    from race_full_pack_analyzer import enrich_sample, run_engineering_debrief
+    wp = Path("SIMULATION/wind_config.json")
+    wind_cfg = json.loads(wp.read_text(encoding="utf-8-sig")) if wp.is_file() else {"wind_dir_deg": 0.0, "wind_speed_kts": 12.0, "gust_pct": 15.0, "shift_deg": 6.5}
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    rows = conn.execute(
+        "SELECT * FROM coach_telemetry_logs WHERE max_sog IS NULL OR sail_camber_pct IS NULL ORDER BY id DESC LIMIT ?",
+        (int(limit),),
+    ).fetchall()
+    done = 0
+    for r in rows:
+        rd = dict(r)
+        sail = str(rd.get("sail_number") or "RUS 101").strip()
+        prof = PROFILES_10.get(sail) or {"weight_kg": 35.0}
+        enr = enrich_sample(rd, wind_cfg, "Оптимист", "normal")
+        deb = run_engineering_debrief([enr], "Оптимист")
+        calc = compute_physics_race_fields(
+            sail_number=sail,
+            crew_mass_kg=float(prof["weight_kg"]),
+            hull_mass_kg=35.0,
+            sail_area_m2=3.5,
+            tws_kts=float(wind_cfg.get("wind_speed_kts") or 12.0),
+            gust_pct=float(wind_cfg.get("gust_pct") or 15.0),
+            shift_deg=float(wind_cfg.get("shift_deg") or 6.5),
+            avg_sog=float(rd.get("avg_sog") or 4.0),
+            avg_heel=float(rd.get("avg_heel") or 10.0),
+            water_state=str(deb.get("water_state") or "normal"),
+        )
+        sets = ", ".join(f"{k}=?" for k in calc)
+        conn.execute(f"UPDATE coach_telemetry_logs SET {sets} WHERE id=?", tuple(list(calc.values()) + [rd["id"]]))
+        apply_debrief_feedback(sail, deb)
+        done += 1
+    conn.commit()
+    conn.close()
+    return done

@@ -305,3 +305,9 @@ async def run_simulation():
 
 if __name__ == "__main__":
     asyncio.run(run_simulation())
+
+try:
+    from physics_telemetry_loop import auto_enrich_recent_rows as _parus_auto_enrich
+    _parus_auto_enrich('parus.db', 20)
+except Exception:
+    pass

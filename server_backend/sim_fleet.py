@@ -24,3 +24,9 @@ if __name__ == "__main__":
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     asyncio.run(mod.run_simulation())
+
+try:
+    from physics_telemetry_loop import auto_enrich_recent_rows as _parus_auto_enrich
+    _parus_auto_enrich('parus.db', 20)
+except Exception:
+    pass
