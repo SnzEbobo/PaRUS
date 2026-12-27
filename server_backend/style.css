@@ -485,3 +485,20 @@ html, body { max-width: 100vw; overflow-x: hidden; }
 @media (max-width: 768px) {
   #mobile-track-menu-btn { bottom: 58px !important; }
 }
+
+#pch-crew-pane label, #pch-kb-checks label { font-size: 12.5px !important; }
+#pch-kb-checks input[type='checkbox'] { width: 18px !important; height: 18px !important; }
+.topbar button, .topbar a { padding-left: 6px !important; padding-right: 6px !important; }
+.muted, .text-muted { color: #cbd5e1 !important; }
+
+#parus-mob-trk-btn { display: none !important; }
+@media (max-width: 768px) {
+  #parus-mob-trk-btn { display: inline-flex !important; bottom: 58px !important; right: 8px !important; }
+}
+#parus-coach-cab-body table td, #parus-coach-cab-body table th {
+  padding: 4px 7px !important;
+  height: 28px !important;
+  vertical-align: middle !important;
+}
+#parus-coach-cab-body > div { align-items: start !important; }
+#pch-crew-pane label { display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; }
