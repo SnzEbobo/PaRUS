@@ -177,3 +177,46 @@ def auto_enrich_recent_rows(db_path: str = "parus.db", limit: int = 20) -> int:
     conn.commit()
     conn.close()
     return done
+
+def _lookup_class_phys(boat_class: str) -> Dict:
+    sp = Path("rules_base/class_specs_v5.json")
+    tbl = {}
+    if sp.is_file():
+        tbl = (json.loads(sp.read_text(encoding="utf-8-sig")) or {}).get("rig_physics_defaults") or {}
+    key = str(boat_class or "оптимист").strip().lower()
+    row = tbl.get(key)
+    if not row:
+        row = next((v for k, v in tbl.items() if k in key or key in k), {})
+    return {
+        "hull_mass_kg": float(row.get("hull_mass_kg") or 35.0),
+        "sail_area_m2": float(row.get("sail_area_m2") or 3.5),
+    }
+
+def build_full_telemetry_row(
+    sail_number: str,
+    boat_class: str,
+    avg_sog: float,
+    avg_heel: float,
+    tws_kts: float = 12.0,
+    gust_pct: float = 15.0,
+    shift_deg: float = 6.5,
+    water_state: str = "normal",
+    race_minutes: float = 35.0,
+) -> Dict:
+    prof = PROFILES_10.get(str(sail_number).strip()) or {"weight_kg": 35.0}
+    cphys = _lookup_class_phys(boat_class)
+    fields = compute_physics_race_fields(
+        sail_number=str(sail_number).strip(),
+        crew_mass_kg=float(prof["weight_kg"]),
+        hull_mass_kg=cphys["hull_mass_kg"],
+        sail_area_m2=cphys["sail_area_m2"],
+        tws_kts=float(tws_kts),
+        gust_pct=float(gust_pct),
+        shift_deg=float(shift_deg),
+        avg_sog=float(avg_sog),
+        avg_heel=float(avg_heel),
+        water_state=water_state,
+        race_minutes=float(race_minutes),
+    )
+    fields["boat_class"] = str(boat_class or "Оптимист").strip()
+    return fields

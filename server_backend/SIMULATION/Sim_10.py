@@ -1,3 +1,4 @@
+from physics_telemetry_loop import build_full_telemetry_row
 import os as _os, sys as _sys
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 if _ROOT not in _sys.path:
@@ -328,8 +329,3 @@ async def run_simulation():
 if __name__ == "__main__":
     asyncio.run(run_simulation())
 
-try:
-    from physics_telemetry_loop import auto_enrich_recent_rows as _parus_auto_enrich
-    _parus_auto_enrich('parus.db', 20)
-except Exception:
-    pass

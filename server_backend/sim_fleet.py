@@ -1,3 +1,4 @@
+from physics_telemetry_loop import build_full_telemetry_row
 import os, json, sys, asyncio, importlib.util
 
 SIM_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "SIMULATION")
@@ -25,8 +26,3 @@ if __name__ == "__main__":
     spec.loader.exec_module(mod)
     asyncio.run(mod.run_simulation())
 
-try:
-    from physics_telemetry_loop import auto_enrich_recent_rows as _parus_auto_enrich
-    _parus_auto_enrich('parus.db', 20)
-except Exception:
-    pass
