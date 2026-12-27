@@ -380,20 +380,20 @@ async def update_athlete_level(payload: dict):
     _atomic_json_dump(fp, st, indent=2)
     return {"ok": True, "sail_number": sail, "level": rec["level"], "xp": rec["xp"], "skill_bonus": rec["skill_bonus"]}
 
-@router.get("/match_race_notebook_template")
+@router.get("/api/v5/trener_docs/match_race_notebook_template")
 async def api_match_race_notebook_template():
     g = _cached_json_load("rules_base/match_racing_guide_v1.json", {})
     secs = g.get("coach_notebook_sections") or []
     return {"ok": True, "sections": secs, "extra_section": {"key": "questions", "ru": "Вопросы тренеру и ампайру", "en": "Questions for Coach & Umpire"}}
 
-@router.post("/match_race_penalty_pull/{regatta_id}")
+@router.post("/api/v5/trener_docs/match_race_penalty_pull/{regatta_id}")
 async def api_match_race_penalty_pull(regatta_id: int, payload: dict):
     import v5_stage34_ops as s34
     body = dict(payload or {})
     body["reason"] = "PENALTY_KILLING"
     return await s34.api_request_pull_window(regatta_id, body)
 
-@router.get("/protest_skipper_card")
+@router.get("/api/v5/trener_docs/protest_skipper_card")
 async def api_protest_skipper_card(boat_class: str = "Оптимист", tws: float = 12.0):
     from unified_boat_math import CLASS_LOA_M, base_polar_kts
     guide = _cached_json_load("rules_base/protest_prep_guide_v1.json", {})
@@ -414,7 +414,7 @@ async def api_protest_skipper_card(boat_class: str = "Оптимист", tws: fl
     }
     return {"ok": True, "boat_performance_table": table, "answer_discipline": guide.get("answer_discipline_3_steps") or [], "hearing_stages": guide.get("hearing_stages_appendix_m") or [], "overlap_checklist": ["Была ли связанность (overlap)?", "Дистанция между бортами в длинах корпуса (LOA)?", "Сколько секунд оставалось до контакта?"], "rrs_map": guide.get("legacy_to_rrs2025_map") or []}
 
-@router.get("/upwind_trim_card")
+@router.get("/api/v5/trener_docs/upwind_trim_card")
 async def api_upwind_trim_card(boat_class: str = "Оптимист", tws: float = 10.0, sea_state: str = "normal"):
     g = _cached_json_load("rules_base/upwind_trim_guide_v1.json", {})
     mat = g.get("wind_and_sea_matrix") or {}
@@ -440,7 +440,7 @@ async def api_upwind_trim_card(boat_class: str = "Оптимист", tws: float 
         "glossary_pairs": g.get("glossary_pairs") or [],
     }
 
-@router.get("/downwind_1v1_interpret")
+@router.get("/api/v5/trener_docs/downwind_1v1_interpret")
 async def api_downwind_1v1_interpret(
     coach: str = "Ebobo",
     boat_class: str = "Оптимист",
@@ -470,7 +470,7 @@ async def api_downwind_1v1_interpret(
         findings.append("Слабый ветер (< 8 уз): не затягивать Soak и избегать ветровой тени наветренной лодки при Cross Over")
     return {"ok": True, "coach": coach, "boat_class": boat_class, "athletes_count": len(roster[:10]), "athletes": [a.get("name") or a.get("sail_number") for a in roster[:10]], "findings": findings, "tactical_states": g.get("tactical_states") or [], "checks": g.get("athlete_checks") or []}
 
-@router.get("/upwind_1v1_interpret")
+@router.get("/api/v5/trener_docs/upwind_1v1_interpret")
 async def api_upwind_1v1_interpret(
     coach: str = "Ebobo",
     boat_class: str = "Оптимист",
@@ -499,7 +499,7 @@ async def api_upwind_1v1_interpret(
         findings.append("Лодка в отработанном воздухе: увалиться на 3–5° для разгона или уйти коротким контргалсом")
     return {"ok": True, "coach": coach, "boat_class": boat_class, "athletes_count": len(roster[:10]), "findings": findings, "checks": g.get("athlete_checks") or [], "source_excerpt": (g.get("source_excerpt") or "")[:900]}
 
-@router.get("/upwind_1v1_interpret")
+@router.get("/api/v5/trener_docs/upwind_1v1_interpret")
 async def api_upwind_1v1_interpret(
     coach: str = "Ebobo",
     boat_class: str = "Оптимист",
@@ -528,12 +528,12 @@ async def api_upwind_1v1_interpret(
         findings.append("Лодка в отработанном воздухе: увалиться на 3–5° для разгона или уйти коротким контргалсом")
     return {"ok": True, "coach": coach, "boat_class": boat_class, "athletes_count": len(roster[:10]), "findings": findings, "checks": g.get("athlete_checks") or [], "source_excerpt": (g.get("source_excerpt") or "")[:900]}
 
-@router.get("/prestart_card")
+@router.get("/api/v5/trener_docs/prestart_card")
 async def api_prestart_card(phase: str = "all"):
     g = _cached_json_load("rules_base/prestart_guide_v1.json", {})
     return {"ok": True, "phase": phase, "entry": g.get("entry") or {}, "first_meeting": g.get("first_meeting") or {}, "middle_phase": g.get("middle_phase") or {}, "final_approach": g.get("final_approach") or {}, "both_rule": g.get("both_rule") or ""}
 
-@router.get("/heavy_puff_card")
+@router.get("/api/v5/trener_docs/heavy_puff_card")
 async def api_heavy_puff_card(boat_class: str = "Оптимист", tws: float = 17.0):
     g = _cached_json_load("rules_base/heavy_puff_guide_v1.json", {})
     low = boat_class.strip().lower()
@@ -545,7 +545,7 @@ async def api_heavy_puff_card(boat_class: str = "Оптимист", tws: float =
     thr = g.get("heavy_air_threshold_kts") or {"min": 15, "max": 20}
     return {"ok": True, "boat_class": boat_class, "tws_kts": tws, "is_heavy_air": float(tws) >= float(thr.get("min") or 15), "countdown_call": g.get("countdown_call") or "Puff in 3-2-1!", "physics": g.get("physics") or "", "sequence": g.get("sequence") or [], "class_mechanism": mech, "all_mechanisms": mech_map}
 
-@router.get("/penalty_c7_calc")
+@router.get("/api/v5/trener_docs/penalty_c7_calc")
 async def api_penalty_c7_calc(leg: int = 1, lead_loa: float = 3.5, in_mark_zone: bool = False, is_finish_zone: bool = False, gate_bias_deg: float = 0.0):
     g = _cached_json_load("rules_base/match_playbook_4ed_v1.json", {})
     pe = g.get("penalty_engine") or {}
@@ -557,14 +557,14 @@ async def api_penalty_c7_calc(leg: int = 1, lead_loa: float = 3.5, in_mark_zone:
     gate_warn = "Перекос ворот >= 10°: выгоднее идти на наветренный знак ворот" if gate_bias_deg >= 10.0 else "Ворота 3 LOA в допуске"
     return {"ok": True, "leg": leg, "maneuver": cfg.get("maneuver") or "", "required_lead_loa": need, "play_2_loa": 2.0, "verdict": verdict, "gate_status": gate_warn}
 
-@router.get("/drills_catalog")
+@router.get("/api/v5/trener_docs/drills_catalog")
 async def api_drills_catalog(group: str = "all"):
     cat = (_cached_json_load("rules_base/match_playbook_4ed_v1.json", {})).get("drills_catalog") or {}
     keys = [group] if group in cat else list(cat.keys())
     items = [{"group": k, "drill": d} for k in keys for d in (cat.get(k) or [])]
     return {"ok": True, "total": len(items), "items": items}
 
-@router.get("/kb_registry_audit")
+@router.get("/api/v5/trener_docs/kb_registry_audit")
 async def api_kb_registry_audit():
     import os
     want = [
@@ -585,7 +585,7 @@ async def api_kb_registry_audit():
     status = {fn: os.path.isfile(os.path.join(rdir, fn)) for fn in want}
     return {"ok": all(status.values()), "active_count": sum(status.values()), "total_expected": len(want), "files": status}
 
-@router.get("/rc_rig_card")
+@router.get("/api/v5/trener_docs/rc_rig_card")
 async def api_rc_rig_card(arm_main_a: float = 100.0, arm_jib_b: float = 100.0, free_main_flg: float = 45.0, free_jib_flf: float = 40.0):
     g = _cached_json_load("rules_base/rc_rig_tuning_dreyer_v1.json", {})
     ratio_main = free_main_flg / max(1.0, arm_main_a)
@@ -598,7 +598,7 @@ async def api_rc_rig_card(arm_main_a: float = 100.0, arm_jib_b: float = 100.0, f
         verdict = "Оптимум по Дрейеру: SWF равен или чуть меньше SWG (закрыто 1°/4°, открыто 85°)"
     return {"ok": True, "sheet_balance": verdict, "slot_and_sheet_travel": g.get("slot_and_sheet_travel") or {}, "mast_rake": g.get("mast_rake_and_balance") or {}, "wrinkles": g.get("wrinkle_diagnostics") or {}}
 
-@router.get("/ws_casebook_search")
+@router.get("/api/v5/trener_docs/ws_casebook_search")
 async def api_ws_casebook_search(rule: str = "", q: str = "", limit: int = 5):
     data = _cached_json_load("rules_base/ws_casebook_index_v1.json", {})
     r_clean = rule.strip()
@@ -614,7 +614,7 @@ async def api_ws_casebook_search(rule: str = "", q: str = "", limit: int = 5):
             break
     return {"ok": True, "active_cases_total": data.get("active_cases_count", 0), "matches": hits}
 
-@router.get("/elvstrom_search")
+@router.get("/api/v5/trener_docs/elvstrom_search")
 async def api_elvstrom_search(topic: str = "tacking", limit: int = 3):
     data = _cached_json_load("rules_base/elvstrom_technique_index_v1.json", {})
     t_key = topic.strip().lower()
@@ -624,7 +624,7 @@ async def api_elvstrom_search(topic: str = "tacking", limit: int = 3):
     ex = (found or {}).get("excerpts") or []
     return {"ok": True, "total_pages": data.get("total_pages", 0), "topic": (found or {}).get("title", ""), "pages_matched": (found or {}).get("pages_matched", 0), "excerpts": ex[:max(1, min(8, int(limit)))]}
 
-@router.get("/marchaj_search")
+@router.get("/api/v5/trener_docs/marchaj_search")
 async def api_marchaj_search(topic: str = "sail_aero", limit: int = 3):
     data = _cached_json_load("rules_base/marchaj_aero_hydro_index_v1.json", {})
     t_key = topic.strip().lower()
@@ -634,7 +634,7 @@ async def api_marchaj_search(topic: str = "sail_aero", limit: int = 3):
     ex = (found or {}).get("excerpts") or []
     return {"ok": True, "total_pages": data.get("total_pages", 0), "topic": (found or {}).get("title", ""), "pages_matched": (found or {}).get("pages_matched", 0), "excerpts": ex[:max(1, min(8, int(limit)))]}
 
-@router.post("/full_race_pack")
+@router.post("/api/v5/trener_docs/full_race_pack")
 async def api_full_race_pack(payload: dict):
     from race_full_pack_analyzer import enrich_sample, build_athlete_training_plan
     wind_cfg = _cached_json_load("SIMULATION/wind_config.json", {"wind_dir_deg": 0.0, "wind_speed_kts": 12.0, "gust_pct": 15.0, "shift_deg": 6.5})
@@ -645,13 +645,13 @@ async def api_full_race_pack(payload: dict):
     plan = build_athlete_training_plan(enriched)
     return {"ok": True, "schema_version": "full_pack_v1", "coach": payload.get("coach") or "Ebobo", "source_mode": payload.get("source_mode") or "SIMULATION_SERVER", "wind_config": wind_cfg, "enriched_count": len(enriched), "sample_preview": enriched[:3], "training_plan": plan}
 
-@router.post("/engineering_debrief")
+@router.post("/api/v5/trener_docs/engineering_debrief")
 async def api_engineering_debrief(payload: dict):
     from race_full_pack_analyzer import run_engineering_debrief
     pts = payload.get("samples") or []
     return run_engineering_debrief(pts, str(payload.get("boat_class") or "Оптимист"))
 
-@router.get("/engineering_debrief_from_db")
+@router.get("/api/v5/trener_docs/engineering_debrief_from_db")
 async def api_engineering_debrief_from_db(
     sail_number: str = "RUS 101",
     period: str = "last_regatta",
@@ -700,7 +700,7 @@ async def api_engineering_debrief_from_db(
     res["db_rows_loaded"] = len(raw_rows)
     return res
 
-@router.post("/apply_debrief_cycle")
+@router.post("/api/v5/trener_docs/apply_debrief_cycle")
 async def api_apply_debrief_cycle(payload: dict):
     import sqlite3
     from physics_telemetry_loop import compute_physics_race_fields, apply_debrief_feedback
@@ -736,7 +736,7 @@ async def api_apply_debrief_cycle(payload: dict):
     skills = apply_debrief_feedback(sail, deb)
     return {"ok": True, "sail_number": sail, "row_id": rd["id"], "computed_physics": calc, "debrief": deb, "updated_skills": skills}
 
-@router.post("/apply_debrief_batch_10")
+@router.post("/api/v5/trener_docs/apply_debrief_batch_10")
 async def api_apply_debrief_batch_10(payload: dict = {}):
     from physics_telemetry_loop import PROFILES_10, sanity_check_race_row
     out = []
@@ -748,7 +748,7 @@ async def api_apply_debrief_batch_10(payload: dict = {}):
         out.append(res)
     return {"ok": True, "processed": sum(1 for x in out if x.get("ok")), "results": out}
 
-@router.get("/athlete_skill_history")
+@router.get("/api/v5/trener_docs/athlete_skill_history")
 async def api_athlete_skill_history(sail_number: str = "RUS 101", bucket: str = "day"):
     from physics_telemetry_loop import filter_skill_history
     return {"ok": True, **filter_skill_history(sail_number, bucket)}
