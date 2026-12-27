@@ -86,3 +86,44 @@ def diagnose_symptoms(stw_pct: float, twa_delta_deg: float, vmg_pct: float, vmc_
     if vmg_pct >= 98.0 and vmc_pct < 95.0:
         return "Тактика / течение: VMG по воде в норме, но падает VMC к знаку — проверить снос течением и лейлайн"
     return "Ход вдоль касательной поляры в рабочем коридоре"
+
+def diagnose_row_symptoms(row: Dict) -> Dict:
+    era = classify_row_era(row)
+    findings = []
+    avg_sog = row.get("avg_sog")
+    avg_vmg = row.get("avg_vmg")
+    avg_heel = row.get("avg_heel")
+    heel_std = row.get("heel_std")
+    avg_rudder = row.get("avg_rudder")
+    avg_tack_loss_m = row.get("avg_tack_loss_m")
+    if avg_sog and avg_vmg is not None:
+        vmg_ratio = float(avg_vmg) / float(avg_sog)
+        if vmg_ratio < 0.65:
+            findings.append(["technique_or_current", f"low_vmg_ratio={vmg_ratio:.3f}"])
+    if avg_heel and heel_std is not None and (float(heel_std) / max(1.0, abs(float(avg_heel)))) > 0.25:
+        findings.append(["trim_or_gust", f"unstable_heel_cv={float(heel_std) / abs(float(avg_heel)):.2f}"])
+    if avg_rudder is not None and abs(float(avg_rudder)) > 6.0:
+        findings.append(["boat_balance", f"heavy_helm_deg={float(avg_rudder):.1f}"])
+    if avg_tack_loss_m is not None and float(avg_tack_loss_m) > 3.0:
+        findings.append(["maneuver_technique", f"high_tack_loss_m={float(avg_tack_loss_m):.1f}"])
+    if era == "full_computed":
+        if row.get("stamina_end_pct") is not None and float(row["stamina_end_pct"]) < 45.0:
+            findings.append(["model_estimated_fatigue", f"stamina_end_pct={row['stamina_end_pct']}"])
+        if row.get("sail_twist_deg") is not None and float(row["sail_twist_deg"]) > 15.0:
+            findings.append(["model_estimated_depower", f"sail_twist_deg={row['sail_twist_deg']}"])
+    return {
+        "schema_era": era,
+        "computed_cols_source": "none_legacy_null" if era == "legacy_partial" else "model_estimated",
+        "findings": findings,
+    }
+
+def build_engineering_debrief_payload(rows: List[Dict]) -> Dict:
+    tagged = [{**r, "_diag": diagnose_row_symptoms(r)} for r in rows]
+    full_rows = [r for r in tagged if r["_diag"]["schema_era"] == "full_computed"]
+    legacy_rows = [r for r in tagged if r["_diag"]["schema_era"] == "legacy_partial"]
+    return {
+        "counts": {"total": len(tagged), "full_computed": len(full_rows), "legacy_partial": len(legacy_rows)},
+        "core_kinematics_rows": len(tagged),
+        "physics_model_rows": len(full_rows),
+        "debrief_rows": [{"id": r.get("id"), "race_num": r.get("race_num"), **r["_diag"]} for r in tagged],
+    }

@@ -695,6 +695,8 @@ async def api_engineering_debrief_from_db(
             expanded.append(enrich_sample(r, wind_cfg, boat_class, "normal"))
     enriched = expanded
     res = run_engineering_debrief(enriched, boat_class)
+    from sailing_physics_v2 import build_engineering_debrief_payload
+    res["era_debrief"] = build_engineering_debrief_payload(raw_rows[:30])
     res["sail_number"] = sail_number
     res["period"] = period
     res["db_rows_loaded"] = len(raw_rows)

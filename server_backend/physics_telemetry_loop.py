@@ -38,20 +38,21 @@ def compute_physics_race_fields(
     total_mass = max(40.0, hull_mass_kg + crew_mass_kg)
     tws_ms = tws_kts * 0.5144
     peak_tws_ms = tws_ms * (1.0 + max(0.0, gust_pct) / 100.0)
-    q_dyn = 0.5 * 1.225 * (peak_tws_ms ** 2)
+    aws_est_ms = peak_tws_ms * 1.18
+    q_dyn = 0.5 * 1.225 * (aws_est_ms ** 2)
     heel_rad = math.radians(max(2.0, abs(avg_heel)))
-    aero_moment_nm = q_dyn * sail_area_m2 * 1.85 * math.cos(heel_rad)
-    righting_cap_nm = (hull_mass_kg * 0.28 + crew_mass_kg * 0.72) * 9.81
+    aero_moment_nm = q_dyn * 1.25 * sail_area_m2 * 1.85 * math.cos(heel_rad)
+    righting_cap_nm = (hull_mass_kg * 0.28 + crew_mass_kg * 0.72) * 0.70 * 9.81
     load_ratio = min(1.6, aero_moment_nm / max(40.0, righting_cap_nm))
 
-    light_depower = max(0.0, load_ratio - 0.85) * (1.15 - 0.35 * sk["gust_trim"])
+    light_depower = max(0.0, load_ratio - 0.85) * (0.85 + 0.35 * sk["gust_trim"])
     wave_draft = 1.4 if water_state == "wavy" else (-0.6 if water_state == "smooth" else 0.0)
     sail_camber_pct = round(max(6.5, min(14.0, 11.2 - 3.2 * light_depower + wave_draft)), 1)
     sail_twist_deg = round(max(6.0, min(22.0, 8.5 + 8.5 * light_depower + (2.0 if water_state == "wavy" else 0.0))), 1)
 
     gust_gain = 1.0 + 0.42 * (gust_pct / 100.0) * (0.7 + 0.3 * sk["gust_trim"])
-    heel_penalty = max(0.84, 1.0 - max(0.0, abs(avg_heel) - 12.0) * 0.015)
-    max_sog = round(max(avg_sog, avg_sog * gust_gain * heel_penalty), 2)
+    wind_scale = max(0.85, min(1.25, (max(2.0, tws_kts) / 12.0) ** 0.35))
+    max_sog = round(max(avg_sog, avg_sog * gust_gain * wind_scale), 2)
 
     wave_tack_factor = 0.82 if water_state == "wavy" else 1.0
     tacks_count = max(4, int(round((race_minutes / 3.2) * (0.75 + abs(shift_deg) / 14.0) * wave_tack_factor)))
