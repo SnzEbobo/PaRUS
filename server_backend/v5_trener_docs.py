@@ -1,3 +1,4 @@
+from debrief_schemas_v52 import EngineeringDebriefResponse
 _JSON_MTIME_CACHE = {}
 
 def _cached_json_load(path, default=None):
@@ -716,7 +717,8 @@ async def api_engineering_debrief_from_db(
     _mh = compute_model_hashes("optimist")
     _rmap = {r["id"]: {"venue_type": venue_type, "season_bucket": "winter_or_offseason", "class_key": "optimist", "physics_model_version": _mh["physics_model_version"], "skill_state_hash": _mh["skill_state_hash"]} for r in raw_rows if "id" in r}
     _contract = build_engineering_debrief_response(raw_rows[:25], _specs, row_meta_by_id=_rmap, race_minutes=35.0)
-    res.update(_contract)
+    from debrief_schemas_v52 import EngineeringDebriefResponse
+    res.update(EngineeringDebriefResponse.model_validate(_contract).model_dump())
     res["sail_number"] = sail_number
     res["period"] = period
     res["db_rows_loaded"] = len(raw_rows)
@@ -860,3 +862,9 @@ async def api_field_experiments_card(sail_number: str = "RUS 110", symptom: str 
         "tuning_matrix_ready": len(elite) >= 10,
         "top_quartile_samples": elite[:5],
     }
+
+@router.get("/api/v5/trener_docs/engineering_debrief_strict", response_model=EngineeringDebriefResponse, tags=["trener_docs"])
+async def api_engineering_debrief_strict(sail_number: str = "RUS 110", period: str = "last_regatta", boat_class: str = "Оптимист", venue_type: str = "inland_lake", leg_length_m: float = 400.0):
+    d = await api_engineering_debrief_from_db(sail_number=sail_number, period=period, boat_class=boat_class, venue_type=venue_type, leg_length_m=leg_length_m)
+    sub = {k: d[k] for k in ("endpoint", "contract_version", "counts", "items") if k in d}
+    return EngineeringDebriefResponse.model_validate(sub)
