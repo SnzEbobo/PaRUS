@@ -185,7 +185,7 @@ window.openV5CoachZone = window.openV5CoachZone || function () { if (window.open
     }, [head, menu, el("div", { id: "parus-coach-cab-body", text: "Загрузка..." })]));
   };
 
-  window.openCoachDebriefCabinet = function () {
+  window._legacyCoachCab = function () {
     window.ensureCoachModalDom();
     document.getElementById("parus-coach-cab-modal").style.display = "block";
     window.loadCoachDebriefCabinet();
@@ -391,7 +391,7 @@ setInterval(function () {
     };
     if (anchor.nextSibling && anchor.nextSibling.parentNode === anchor.parentNode) anchor.parentNode.insertBefore(b, anchor.nextSibling); else anchor.parentNode.appendChild(b);
   }
-  setInterval(mountCoachTabAnyTag, 350);
+  
 })();
 
 
@@ -494,7 +494,7 @@ window._renderParusCoachHubInto = function (box, selSail) {
     var gap = encodeURIComponent(hub.querySelector("#pch-gap").value || 2.4);
     var rud = encodeURIComponent(hub.querySelector("#pch-rud").value || 8);
     var map = {
-      deb19: "/api/v5/trener_docs/engineering_debrief_from_db?sail_number=" + s + "&period=" + per + "&boat_class=" + cls + "&venue_type=" + encodeURIComponent(hub.querySelector("#pch-venue").value) + "&leg_length_m=" + encodeURIComponent(hub.querySelector("#pch-leg").value || 400),
+      deb19: "/api/v5/trener_docs/engineering_debrief_from_db?era=full_computed&sail_number=" + s + "&period=" + per + "&boat_class=" + cls + "&venue_type=" + encodeURIComponent(hub.querySelector("#pch-venue").value) + "&leg_length_m=" + encodeURIComponent(hub.querySelector("#pch-leg").value || 400),
       matrix: "/api/v5/trener_docs/training_cycle_matrix?sail_number=" + s + "&coach_id=Ebobo",
       field6: "/api/v5/trener_docs/field_experiments_card?sail_number=" + s + "&venue_type=" + encodeURIComponent(hub.querySelector("#pch-venue").value),
       rt6: "/api/v5/trener_docs/realtime_methods_card?sail_number=" + s,
