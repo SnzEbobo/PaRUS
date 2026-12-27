@@ -756,3 +756,41 @@ async def api_apply_debrief_batch_10(payload: dict = {}):
 async def api_athlete_skill_history(sail_number: str = "RUS 101", bucket: str = "day"):
     from physics_telemetry_loop import filter_skill_history
     return {"ok": True, **filter_skill_history(sail_number, bucket)}
+
+@router.post("/api/v5/trener_docs/rig_ab_log")
+async def api_rig_ab_log(payload: dict):
+    import sqlite3, time as _t
+    conn = sqlite3.connect("parus.db")
+    conn.execute("CREATE TABLE IF NOT EXISTS rig_ab_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, race_date TEXT, race_num INTEGER, sail_number TEXT, note TEXT, created_at REAL)")
+    conn.execute(
+        "INSERT INTO rig_ab_changes (race_date, race_num, sail_number, note, created_at) VALUES (?, ?, ?, ?, ?)",
+        (str(payload.get("race_date") or _t.strftime("%Y-%m-%d")), int(payload.get("race_num") or 1), str(payload.get("sail_number") or "RUS 101").strip(), str(payload.get("note") or "").strip(), _t.time()),
+    )
+    conn.commit()
+    conn.close()
+    return {"ok": True}
+
+@router.get("/api/v5/trener_docs/training_cycle_matrix")
+async def api_training_cycle_matrix(sail_number: str = "RUS 110", coach_id: str = "Ebobo"):
+    import sqlite3
+    from sailing_physics_v2 import classify_row_era, percentile_rank
+    conn = sqlite3.connect("parus.db")
+    conn.row_factory = sqlite3.Row
+    all_rows = [dict(r) for r in conn.execute("SELECT id, race_num, sail_number, coach_id, avg_vmg, heel_std, avg_rudder, max_sog, tacks_count, avg_hr, max_hr, avg_power_w, stamina_end_pct, pumping_count, sail_camber_pct, sail_twist_deg, date(ts) AS race_date FROM coach_telemetry_logs").fetchall()]
+    ab_notes = [dict(r) for r in conn.execute("SELECT race_date, race_num, sail_number, note FROM rig_ab_changes WHERE sail_number=? ORDER BY id DESC LIMIT 10", (sail_number,)).fetchall()] if conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='rig_ab_changes'").fetchone() else []
+    conn.close()
+    by_race = {}
+    for r in all_rows:
+        if r.get("avg_vmg") is not None:
+            by_race.setdefault((r["race_date"], r["race_num"]), []).append(float(r["avg_vmg"]))
+    mine = [r for r in all_rows if r.get("sail_number") == sail_number and r.get("coach_id") == coach_id]
+    pcts = sorted(p for r in mine for p in [percentile_rank(r.get("avg_vmg"), by_race.get((r["race_date"], r["race_num"]), []))] if p is not None)
+    def pick(q):
+        return pcts[min(len(pcts) - 1, int(round((len(pcts) - 1) * q)))] if pcts else None
+    p25, p75, p90 = pick(0.25), pick(0.75), pick(0.90)
+    iqr = round(p75 - p25, 1) if (p25 is not None and p75 is not None) else None
+    r1 = [float(r["heel_std"]) for r in mine if r.get("race_num") == 1 and r.get("heel_std") is not None]
+    r34 = [float(r["heel_std"]) for r in mine if r.get("race_num") in (3, 4) and r.get("heel_std") is not None]
+    fatigue_delta = round((sum(r34) / len(r34)) - (sum(r1) / len(r1)), 2) if (r1 and r34) else None
+    eras = {e: sum(1 for r in mine if classify_row_era(r) == e) for e in ("full_computed", "legacy_partial")}
+    return {"ok": True, "sail_number": sail_number, "coach_id": coach_id, "eras": eras, "vmg_pct_p90": p90, "vmg_pct_iqr": iqr, "heel_std_delta_r34_vs_r1": fatigue_delta, "ab_notes": ab_notes}

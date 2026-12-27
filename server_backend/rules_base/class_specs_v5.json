@@ -100,5 +100,71 @@
     "rule_ref": "ВФПС / IMCCA / ORC Club",
     "source_doc": "orc_ims_2026_rules.json",
     "doc_verified": true
+  },
+  "rig_physics_defaults": {
+    "оптимист": {
+      "crew": 1,
+      "hull_mass_kg": 35.0,
+      "loa_m": 2.36,
+      "beam_m": 1.12,
+      "lwl_m": 2.18,
+      "sail_area_m2": 3.5,
+      "mast_m": 2.26,
+      "crew_kg_range": "20-50"
+    },
+    "optimist": {
+      "crew": 1,
+      "hull_mass_kg": 35.0,
+      "loa_m": 2.36,
+      "beam_m": 1.12,
+      "lwl_m": 2.18,
+      "sail_area_m2": 3.5,
+      "mast_m": 2.26,
+      "crew_kg_range": "20-50"
+    },
+    "zoom 8": {
+      "crew": 1,
+      "hull_mass_kg": 44.0,
+      "loa_m": 2.65,
+      "beam_m": 1.45,
+      "sail_area_m2": 4.85,
+      "crew_kg_range": "35-65"
+    },
+    "ilca 4": {
+      "crew": 1,
+      "hull_mass_kg": 59.0,
+      "loa_m": 4.23,
+      "sail_area_m2": 4.7,
+      "lower_mast_mm": 1810,
+      "mast_m": 5.41,
+      "crew_kg_range": "35-55 (ILCA AU 50-65)"
+    },
+    "ilca 6": {
+      "crew": 1,
+      "hull_mass_kg": 59.0,
+      "loa_m": 4.23,
+      "sail_area_m2": 5.76,
+      "lower_mast_mm": 2262,
+      "mast_m": 5.86,
+      "crew_kg_range": "55-75 (opt 65-72)"
+    },
+    "ilca 7": {
+      "crew": 1,
+      "hull_mass_kg": 59.0,
+      "loa_m": 4.23,
+      "sail_area_m2": 7.06,
+      "lower_mast_mm": 2865,
+      "mast_m": 6.46,
+      "crew_kg_range": "75+ (opt 82-85)"
+    },
+    "420": {
+      "crew": 2,
+      "hull_mass_kg": 101.0,
+      "correctors_max_kg": 2.0,
+      "loa_m": 4.2,
+      "sail_area_m2": 10.25,
+      "spinnaker_m2": 9.0,
+      "crew_kg_range": "110-135 (pair)"
+    }
   }
 }
