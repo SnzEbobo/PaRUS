@@ -15,6 +15,9 @@ DEFAULT_SKILLS = {
 def load_skills() -> Dict:
     if SKILL_PATH.is_file():
         return json.loads(SKILL_PATH.read_text(encoding="utf-8-sig"))
+    _sk_t = get_athlete_skills(str(sail_number).strip())
+    _wave_m = 0.55 if water_state == "wavy" else (-0.2 if water_state == "smooth" else 0.0)
+    _tack_loss = round(max(0.8, 3.1 - 1.45 * _sk_t["tack_precision"] + 0.04 * abs(shift_deg) + _wave_m), 2)
     return {}
 
 def get_athlete_skills(sail_number: str) -> Dict:
