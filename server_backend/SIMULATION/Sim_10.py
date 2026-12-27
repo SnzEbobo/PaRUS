@@ -1,4 +1,3 @@
-from physics_telemetry_loop import build_full_telemetry_row
 import os as _os, sys as _sys
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 if _ROOT not in _sys.path:
@@ -10,6 +9,7 @@ import sailing_math_engine as sm
 import wind_shadow as wsh
 import coach_learning_engine as cle
 from SIMULATION import fleet_ai as fai
+from physics_telemetry_loop import build_full_telemetry_row
 
 BASE_HTTP = os.environ.get("PARUS_BASE_HTTP", "http://127.0.0.1:8000")
 WS_BASE = os.environ.get("PARUS_WS_BASE", "ws://127.0.0.1:8000/ws/racer")
@@ -310,7 +310,9 @@ async def run_simulation():
             c_log = get_db()
             for bt in boats:
                 avg_s = round(statistics.mean(bt["sog_log"]), 2) if bt["sog_log"] else 3.8
-                safe_insert(c_log, "coach_telemetry_logs", {"race_num": r_num, "sail_number": bt["sail"], "coach_id": bt["coach_id"], "athlete_name": bt["helm"], "avg_sog": avg_s, "max_sog": round(max(bt["sog_log"]) if bt["sog_log"] else 4.5, 2), "avg_vmg": round(avg_s * 0.71, 2), "avg_heel": round(statistics.mean(bt["heel_log"]), 1) if bt.get("heel_log") else 10.0, "heel_std": round(statistics.pstdev(bt["heel_log"]), 2) if len(bt.get("heel_log", [])) > 1 else 1.2, "avg_rudder": 3.1, "tacks_count": 4, "avg_tack_loss_m": 1.6, "avg_hr": 146, "max_hr": 168, "avg_power_w": 185, "stamina_end_pct": 94.0, "pumping_count": 1, "sail_camber_pct": 12.0, "sail_twist_deg": 9.5, "compact_track_json": json.dumps([round(v, 1) for v in (bt.get("heel_log") or [])[::max(1, len(bt.get("heel_log") or []) // 24)]])})
+                _ah = round(statistics.mean(bt["heel_log"]), 1) if bt.get("heel_log") else 10.0
+                _ph = build_full_telemetry_row(bt["sail"], _load_sim_cfg()["boat_class"], avg_s, _ah, tws_kts=ws_base, gust_pct=float(m.get("_gust_pct", 15.0)), shift_deg=float(m.get("_shift_deg", 6.5)))
+                safe_insert(c_log, "coach_telemetry_logs", {"race_num": r_num, "sail_number": bt["sail"], "coach_id": bt["coach_id"], "athlete_name": bt["helm"], "avg_sog": avg_s, "max_sog": _ph["max_sog"], "avg_vmg": round(avg_s * 0.71, 2), "avg_heel": _ah, "heel_std": round(statistics.pstdev(bt["heel_log"]), 2) if len(bt.get("heel_log", [])) > 1 else 1.2, "avg_rudder": 3.1, "tacks_count": _ph["tacks_count"], "avg_tack_loss_m": 1.6, "avg_hr": _ph["avg_hr"], "max_hr": _ph["max_hr"], "avg_power_w": _ph["avg_power_w"], "stamina_end_pct": _ph["stamina_end_pct"], "pumping_count": _ph["pumping_count"], "sail_camber_pct": _ph["sail_camber_pct"], "sail_twist_deg": _ph["sail_twist_deg"], "compact_track_json": json.dumps([round(v, 1) for v in (bt.get("heel_log") or [])[::max(1, len(bt.get("heel_log") or []) // 24)]])})
             c_log.commit(); c_log.close()
             _br = _update_fleet_brain(boats, m, wd)
             _bdeg, _bgain, _bfrac = _compute_line_bias(m, wd)
