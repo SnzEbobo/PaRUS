@@ -110,11 +110,11 @@ window.applyParusTheme();
 
         <div class="tb-group">
             <span class="lbl">Ветер:</span>
-            <input type="number" id="w-dir" value="0" min="0" max="359" onchange="sendWind()">°
-            <input type="number" id="w-spd" value="12" min="0" max="60" step="0.5" onchange="sendWind()">уз
+            <input aria-label="Поле ввода" type="number" id="w-dir" value="0" min="0" max="359" onchange="sendWind()">°
+            <input aria-label="Поле ввода" type="number" id="w-spd" value="12" min="0" max="60" step="0.5" onchange="sendWind()">уз
             <span class="sep">|</span>
             <span class="timer" id="race-timer">03:00</span>
-            <select id="prep-flag">
+            <select aria-label="Выбор параметра" id="prep-flag">
                 <option value="P">Флаг P</option>
                 <option value="I">Флаг I</option>
                 <option value="Z">Флаг Z</option>
@@ -154,7 +154,7 @@ window.applyParusTheme();
             <div class="glass-card flex-col">
                 <div class="acc-head">
                     <span>🏆 ЛИДЕРБОРД · VPP</span>
-                    <select id="lb-sort" class="mini-sel" onchange="renderSidebar()">
+                    <select aria-label="Выбор параметра" id="lb-sort" class="mini-sel" onchange="renderSidebar()">
                         <option value="GAP">Интервал (м)</option>
                         <option value="LEAD">От лидера (м)</option>
                         <option value="SOG">Скорость (км/ч)</option>
@@ -188,21 +188,21 @@ window.applyParusTheme();
                     <div class="sec-lbl">ПОДЛОЖКА И СПУТНИК</div>
                     <div class="sw-row">
                         <span>Слой «Спутник»</span>
-                        <label class="switch"><input type="checkbox" id="chk-sat" checked onchange="updateSatLayer()"><i></i></label>
+                        <label class="switch"><input aria-label="Поле ввода" type="checkbox" id="chk-sat" checked onchange="updateSatLayer()"><i></i></label>
                     </div>
                     <div class="sw-row">
                         <span>Прозрачность</span>
-                        <input type="range" id="sat-opacity" min="0" max="100" value="55" oninput="updateSatLayer()">
+                        <input aria-label="Поле ввода" type="range" id="sat-opacity" min="0" max="100" value="55" oninput="updateSatLayer()">
                     </div>
                 </div>
                 <div class="drawer-sec">
                     <div class="sec-lbl">ВЕКТОРНЫЙ ВЕТЕР И AR</div>
-                    <div class="sw-row"><span>Потоки ветра</span><label class="switch"><input type="checkbox" id="chk-windflow" checked><i></i></label></div>
-                    <div class="sw-row"><span>Квадрат дистанции</span><label class="switch"><input type="checkbox" id="chk-boundary" checked onchange="redraw()"><i></i></label></div>
-                    <div class="sw-row"><span>Лейнлайны</span><label class="switch"><input type="checkbox" id="chk-laylines" checked onchange="redraw()"><i></i></label></div>
-                    <div class="sw-row"><span>Зоны 3×LOA</span><label class="switch"><input type="checkbox" id="chk-zones" checked onchange="redraw()"><i></i></label></div>
-                    <div class="sw-row"><span>Шлейфы</span><label class="switch"><input type="checkbox" id="chk-trails" checked onchange="redraw()"><i></i></label></div>
-                    <div class="sw-row"><span>Номера парусов</span><label class="switch"><input type="checkbox" id="chk-labels" checked onchange="redraw()"><i></i></label></div>
+                    <div class="sw-row"><span>Потоки ветра</span><label class="switch"><input aria-label="Поле ввода" type="checkbox" id="chk-windflow" checked><i></i></label></div>
+                    <div class="sw-row"><span>Квадрат дистанции</span><label class="switch"><input aria-label="Поле ввода" type="checkbox" id="chk-boundary" checked onchange="redraw()"><i></i></label></div>
+                    <div class="sw-row"><span>Лейнлайны</span><label class="switch"><input aria-label="Поле ввода" type="checkbox" id="chk-laylines" checked onchange="redraw()"><i></i></label></div>
+                    <div class="sw-row"><span>Зоны 3×LOA</span><label class="switch"><input aria-label="Поле ввода" type="checkbox" id="chk-zones" checked onchange="redraw()"><i></i></label></div>
+                    <div class="sw-row"><span>Шлейфы</span><label class="switch"><input aria-label="Поле ввода" type="checkbox" id="chk-trails" checked onchange="redraw()"><i></i></label></div>
+                    <div class="sw-row"><span>Номера парусов</span><label class="switch"><input aria-label="Поле ввода" type="checkbox" id="chk-labels" checked onchange="redraw()"><i></i></label></div>
                 </div>
             </div>
             <div class="br-controls">
@@ -248,15 +248,15 @@ window.applyParusTheme();
     <button type="button" onclick="document.getElementById('parus-mark-sheet').style.display='none'">X</button>
   </div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
-    <select id="mr-code"><option>M1</option><option selected>M2</option><option>SP</option><option>RC</option><option>FPIN</option><option>FRC</option></select>
-    <select id="mr-color"><option selected>—</option><option>—</option><option>—</option><option>—</option><option>—</option></select>
-    <select id="mr-shape"><option selected>—</option><option>—</option><option>—</option><option>M</option></select>
-    <select id="mr-size"><option>0.8?</option><option selected>1.2?</option><option>1.8?</option></select>
-    <select id="mr-rounding" style="grid-column:span 2;"><option value="STARBOARD" selected>—: — (Starboard)</option><option value="PORT">—: — (Port)</option></select>
-    <input id="mr-lat" type="number" step="0.000001" placeholder="—">
-    <input id="mr-lon" type="number" step="0.000001" placeholder="—">
+    <select aria-label="Выбор параметра" id="mr-code"><option>M1</option><option selected>M2</option><option>SP</option><option>RC</option><option>FPIN</option><option>FRC</option></select>
+    <select aria-label="Выбор параметра" id="mr-color"><option selected>—</option><option>—</option><option>—</option><option>—</option><option>—</option></select>
+    <select aria-label="Выбор параметра" id="mr-shape"><option selected>—</option><option>—</option><option>—</option><option>M</option></select>
+    <select aria-label="Выбор параметра" id="mr-size"><option>0.8?</option><option selected>1.2?</option><option>1.8?</option></select>
+    <select aria-label="Выбор параметра" id="mr-rounding" style="grid-column:span 2;"><option value="STARBOARD" selected>—: — (Starboard)</option><option value="PORT">—: — (Port)</option></select>
+    <input aria-label="Поле ввода" id="mr-lat" type="number" step="0.000001" placeholder="—">
+    <input aria-label="Поле ввода" id="mr-lon" type="number" step="0.000001" placeholder="—">
   </div>
-  <input id="mr-note" type="text" style="width:100%;margin-bottom:8px;" value="— — — —">
+  <input aria-label="Поле ввода" id="mr-note" type="text" style="width:100%;margin-bottom:8px;" value="— — — —">
   <div style="display:flex;flex-wrap:wrap;gap:6px;">
     <button type="button" class="btn-secondary" onclick="window.fillMarkGps()">GPS ? —</button>
     <button type="button" class="btn-success" onclick="window.submitMarkReplace()">— ? ? TG</button>
@@ -323,8 +323,8 @@ window.shareMarkTg = function() {
     <button type="button" style="min-height:52px;background:#162133 !important;border-color:#94a3b8 !important;" onclick="window.umpAct('C')">1 (—)</button>
   </div>
   <div style="display:flex;gap:6px;margin-top:8px;">
-    <label><input type="radio" name="ump-clr" value="Y" checked> Y</label>
-    <label><input type="radio" name="ump-clr" value="B"> B</label>
+    <label><input aria-label="Поле ввода" type="radio" name="ump-clr" value="Y" checked> Y</label>
+    <label><input aria-label="Поле ввода" type="radio" name="ump-clr" value="B"> B</label>
     <span id="ump-log" style="margin-left:auto;color:#fca5a5;"></span>
   </div>
 </div>
@@ -348,7 +348,7 @@ window.umpAct = function(code) {
   document.getElementById("ump-score").textContent = "Y: " + yTxt + " | B: " + bTxt;
 };
 </script>
-<script src="mobile_track_menu.js?v=1798091591"></script>
+<script src="/mobile_track_menu.js?v=1798091591"></script>
 
 <style id='parus-plate-style'>
 :root {
@@ -414,7 +414,7 @@ window.umpAct = function(code) {
   setTimeout(() => window.applyParusPlateCfg(), 500);
 })();
 </script>
-<script src="coach_cabinet_ui.js"></script>
+<script src="/coach_cabinet_ui.js?v=1798091592"></script>
 <script id='parus-audit-throttle'>
 (function () {
   if (!window.fetch || window._parusAuditThrottleInstalled) return;
@@ -440,7 +440,7 @@ window.umpAct = function(code) {
   };
 })();
 </script>
-<script src="v5_secretary_stage12_ui.js"></script>
+<script src="/v5_secretary_stage12_ui.js?v=1798091592"></script>
 </body>
 </html>
 
