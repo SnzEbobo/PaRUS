@@ -395,7 +395,7 @@ window._renderParusCoachHubInto = function (box, selSail) {
     }).join("") +
     "</select></label>" +
     "<label>Период<select id='pch-period' class='dark-input'><option value='last_regatta'>Последняя регата</option><option value='week'>Неделя</option><option value='month'>Месяц</option><option value='year'>Год</option></select></label>" +
-    "<label>Класс<select id='pch-cls' class='dark-input'><option>Оптимист</option><option>Луч</option><option>ILCA 4</option><option>Кадет</option><option>420</option><option>29er</option><option>49er</option><option>Финн</option></select></label>" +
+    "<label>Класс<select id='pch-cls' class='dark-input'><option>Оптимист</option><option>Zoom 8</option><option>Кадет</option><option>Луч Мини</option><option>Луч Радиал</option><option>Луч Стандарт</option><option>ILCA 4</option><option>ILCA 6</option><option>ILCA 7</option><option>Финн</option><option>420</option><option>470</option><option>29er</option><option>49er</option><option>49erFX</option><option>Nacra 17</option></select></label>" +
     "<label>Ветер уз<input id='pch-tws' type='number' step='1' value='12' class='dark-input'></label>" +
     "<label>Вода<select id='pch-sea' class='dark-input'><option value='smooth'>Гладкая</option><option value='normal' selected>Норма</option><option value='wavy'>Волна</option></select></label>" +
     "<label>Дист. LOA<input id='pch-gap' type='number' step='0.2' value='2.4' class='dark-input'></label>" +

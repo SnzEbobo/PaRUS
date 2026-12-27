@@ -42,7 +42,7 @@ def compute_physics_race_fields(
     q_dyn = 0.5 * 1.225 * (aws_est_ms ** 2)
     heel_rad = math.radians(max(2.0, abs(avg_heel)))
     aero_moment_nm = q_dyn * 1.25 * sail_area_m2 * 1.85 * math.cos(heel_rad)
-    righting_cap_nm = (hull_mass_kg * 0.28 + crew_mass_kg * 0.72) * 0.70 * 9.81
+    righting_cap_nm = (hull_mass_kg * 0.28 + crew_mass_kg * 0.72) * (0.70 if crew_mass_kg <= 55.0 else 1.05) * 9.81
     _raw_lr = aero_moment_nm / max(40.0, righting_cap_nm)
     load_ratio = _raw_lr if _raw_lr <= 1.4 else (1.4 + math.log1p(_raw_lr - 1.4))
 
@@ -206,10 +206,13 @@ def build_full_telemetry_row(
     race_minutes: float = 35.0,
 ) -> Dict:
     prof = PROFILES_10.get(str(sail_number).strip()) or {"weight_kg": 35.0}
-    cphys = _lookup_class_phys(boat_class)
+    cphys = resolve_class_spec(boat_class)
+    lo_m, hi_m = float(cphys["crew_mass_range_kg"][0]), float(cphys["crew_mass_range_kg"][1])
+    eff_crew = float(prof["weight_kg"]) * cphys["crew_count"]
+    eff_crew = max(lo_m, min(hi_m, eff_crew))
     fields = compute_physics_race_fields(
         sail_number=str(sail_number).strip(),
-        crew_mass_kg=float(prof["weight_kg"]),
+        crew_mass_kg=eff_crew,
         hull_mass_kg=cphys["hull_mass_kg"],
         sail_area_m2=cphys["sail_area_m2"],
         tws_kts=float(tws_kts),
@@ -222,3 +225,35 @@ def build_full_telemetry_row(
     )
     fields["boat_class"] = str(boat_class or "Оптимист").strip()
     return fields
+
+
+CLASS_ALIASES = {
+    "оптимист": "optimist", "optimist": "optimist", "zoom 8": "zoom8", "zoom8": "zoom8",
+    "кадет": "cadet", "cadet": "cadet", "луч мини": "luch_mini", "луч радиал": "luch_radial",
+    "луч стандарт": "luch_standard", "луч": "luch_standard", "ilca 4": "ilca_4",
+    "ilca 6": "ilca_6", "ilca 7": "ilca_7", "финн": "finn", "finn": "finn",
+    "420": "int_420", "470": "int_470", "29er": "skiff_29er", "49er": "skiff_49er",
+    "49erfx": "skiff_49erfx", "nacra 17": "nacra_17",
+}
+TRAPEZE_CLASSES = {"int_420", "int_470", "skiff_29er", "skiff_49er", "skiff_49erfx", "nacra_17"}
+
+def resolve_class_spec(boat_class: str) -> Dict:
+    sp = Path("rules_base/class_specs_v5.json")
+    data = json.loads(sp.read_text(encoding="utf-8-sig")) if sp.is_file() else {}
+    classes = data.get("classes") or {}
+    raw = str(boat_class or "optimist").strip().lower()
+    cid = raw if raw in classes else CLASS_ALIASES.get(raw, "optimist")
+    row = dict(classes.get(cid) or {})
+    beam = float(row.get("beam_m") or 1.12)
+    arm_m = round(beam * 0.55 + (0.45 if cid in TRAPEZE_CLASSES else 0.08), 2)
+    return {
+        "class_id": cid,
+        "crew_count": int(row.get("crew_count") or 1),
+        "hull_mass_kg": float(row.get("hull_mass_kg") or 35.0),
+        "sail_area_m2": float(row.get("sail_area_m2") or 3.5),
+        "downwind_extra_m2": float(row.get("downwind_extra_m2") or 0.0),
+        "beam_m": beam,
+        "righting_arm_m": arm_m,
+        "crew_mass_range_kg": row.get("crew_mass_range_kg") or [20.0, 50.0],
+    }
+

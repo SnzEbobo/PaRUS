@@ -166,5 +166,255 @@
       "spinnaker_m2": 9.0,
       "crew_kg_range": "110-135 (pair)"
     }
+  },
+  "schema_version": "class_specs_v5",
+  "sail_area_basis": "upwind_working_area_m2",
+  "classes": {
+    "optimist": {
+      "label": "Optimist (IODA)",
+      "region_scope": "ru_and_international",
+      "crew_count": 1,
+      "hull_mass_kg": 35.0,
+      "weight_basis": "min_hull_mass",
+      "loa_m": 2.36,
+      "beam_m": 1.12,
+      "sail_area_m2": 3.5,
+      "downwind_extra_m2": 0.0,
+      "crew_mass_range_kg": [
+        20.0,
+        50.0
+      ]
+    },
+    "zoom8": {
+      "label": "Zoom 8",
+      "region_scope": "ru_and_international",
+      "crew_count": 1,
+      "hull_mass_kg": 44.0,
+      "weight_basis": "nominal_hull_mass",
+      "loa_m": 2.65,
+      "beam_m": 1.45,
+      "sail_area_m2": 4.9,
+      "downwind_extra_m2": 0.0,
+      "crew_mass_range_kg": [
+        35.0,
+        65.0
+      ]
+    },
+    "cadet": {
+      "label": "International Cadet",
+      "region_scope": "ru_and_international",
+      "crew_count": 2,
+      "hull_mass_kg": 54.0,
+      "weight_basis": "min_hull_mass_rule_D_10_1",
+      "loa_m": 3.22,
+      "beam_m": 1.27,
+      "sail_area_m2": 5.16,
+      "mainsail_m2": 3.9,
+      "jib_m2": 1.26,
+      "downwind_extra_m2": 4.25,
+      "crew_mass_range_kg": [
+        60.0,
+        105.0
+      ]
+    },
+    "luch_mini": {
+      "label": "Луч Мини",
+      "region_scope": "ru_national",
+      "crew_count": 1,
+      "hull_mass_kg": 60.0,
+      "weight_basis": "nominal_hull_mass",
+      "loa_m": 4.2,
+      "beam_m": 1.37,
+      "sail_area_m2": 5.2,
+      "sail_area_variants_m2": [
+        4.7,
+        5.2
+      ],
+      "downwind_extra_m2": 0.0,
+      "crew_mass_range_kg": [
+        38.0,
+        58.0
+      ]
+    },
+    "luch_radial": {
+      "label": "Луч Радиал",
+      "region_scope": "ru_national",
+      "crew_count": 1,
+      "hull_mass_kg": 60.0,
+      "weight_basis": "nominal_hull_mass",
+      "loa_m": 4.2,
+      "beam_m": 1.37,
+      "sail_area_m2": 5.76,
+      "downwind_extra_m2": 0.0,
+      "crew_mass_range_kg": [
+        55.0,
+        75.0
+      ]
+    },
+    "luch_standard": {
+      "label": "Луч Стандарт",
+      "region_scope": "ru_national",
+      "crew_count": 1,
+      "hull_mass_kg": 60.0,
+      "weight_basis": "nominal_hull_mass",
+      "loa_m": 4.2,
+      "beam_m": 1.37,
+      "sail_area_m2": 7.06,
+      "downwind_extra_m2": 0.0,
+      "crew_mass_range_kg": [
+        72.0,
+        95.0
+      ]
+    },
+    "ilca_4": {
+      "label": "ILCA 4",
+      "region_scope": "ru_and_international",
+      "crew_count": 1,
+      "hull_mass_kg": 59.0,
+      "weight_basis": "shared_ilca_hull_nominal",
+      "loa_m": 4.2,
+      "beam_m": 1.39,
+      "sail_area_m2": 4.7,
+      "downwind_extra_m2": 0.0,
+      "crew_mass_range_kg": [
+        35.0,
+        65.0
+      ]
+    },
+    "ilca_6": {
+      "label": "ILCA 6",
+      "region_scope": "ru_and_international",
+      "crew_count": 1,
+      "hull_mass_kg": 59.0,
+      "weight_basis": "shared_ilca_hull_nominal",
+      "loa_m": 4.2,
+      "beam_m": 1.39,
+      "sail_area_m2": 5.76,
+      "downwind_extra_m2": 0.0,
+      "crew_mass_range_kg": [
+        55.0,
+        75.0
+      ]
+    },
+    "ilca_7": {
+      "label": "ILCA 7",
+      "region_scope": "ru_and_international",
+      "crew_count": 1,
+      "hull_mass_kg": 59.0,
+      "weight_basis": "shared_ilca_hull_nominal",
+      "loa_m": 4.2,
+      "beam_m": 1.39,
+      "sail_area_m2": 7.06,
+      "downwind_extra_m2": 0.0,
+      "crew_mass_range_kg": [
+        75.0,
+        95.0
+      ]
+    },
+    "finn": {
+      "label": "International Finn",
+      "region_scope": "ru_and_international",
+      "crew_count": 1,
+      "hull_mass_kg": 116.0,
+      "weight_basis": "min_hull_and_centreboard_dry",
+      "loa_m": 4.5,
+      "beam_m": 1.51,
+      "sail_area_m2": 10.0,
+      "downwind_extra_m2": 0.0,
+      "crew_mass_range_kg": [
+        85.0,
+        110.0
+      ]
+    },
+    "int_420": {
+      "label": "International 420",
+      "region_scope": "ru_and_international",
+      "crew_count": 2,
+      "hull_mass_kg": 101.0,
+      "weight_basis": "min_boat_with_compass",
+      "loa_m": 4.2,
+      "beam_m": 1.63,
+      "sail_area_m2": 10.25,
+      "downwind_extra_m2": 9.0,
+      "crew_mass_range_kg": [
+        95.0,
+        130.0
+      ]
+    },
+    "int_470": {
+      "label": "International 470",
+      "region_scope": "ru_and_international",
+      "crew_count": 2,
+      "hull_mass_kg": 120.0,
+      "weight_basis": "min_dry_boat_rule_C_6_1",
+      "loa_m": 4.7,
+      "beam_m": 1.68,
+      "sail_area_m2": 12.7,
+      "downwind_extra_m2": 13.0,
+      "crew_mass_range_kg": [
+        115.0,
+        145.0
+      ]
+    },
+    "skiff_29er": {
+      "label": "29er",
+      "region_scope": "ru_and_international",
+      "crew_count": 2,
+      "hull_mass_kg": 74.0,
+      "weight_basis": "nominal_hull_mass",
+      "loa_m": 4.4,
+      "beam_m": 1.7,
+      "sail_area_m2": 13.19,
+      "downwind_extra_m2": 16.83,
+      "crew_mass_range_kg": [
+        105.0,
+        135.0
+      ]
+    },
+    "skiff_49er": {
+      "label": "49er",
+      "region_scope": "ru_and_international",
+      "crew_count": 2,
+      "hull_mass_kg": 94.0,
+      "weight_basis": "nominal_hull_mass",
+      "loa_m": 4.99,
+      "beam_m": 2.9,
+      "sail_area_m2": 21.2,
+      "downwind_extra_m2": 38.0,
+      "crew_mass_range_kg": [
+        135.0,
+        165.0
+      ]
+    },
+    "skiff_49erfx": {
+      "label": "49erFX",
+      "region_scope": "ru_and_international",
+      "crew_count": 2,
+      "hull_mass_kg": 94.0,
+      "weight_basis": "nominal_hull_mass",
+      "loa_m": 4.99,
+      "beam_m": 2.9,
+      "sail_area_m2": 19.6,
+      "downwind_extra_m2": 25.1,
+      "crew_mass_range_kg": [
+        115.0,
+        140.0
+      ]
+    },
+    "nacra_17": {
+      "label": "Nacra 17",
+      "region_scope": "international_olympic",
+      "crew_count": 2,
+      "hull_mass_kg": 165.0,
+      "weight_basis": "min_dry_platform_appendages_rig_rule_C_6_4",
+      "loa_m": 5.25,
+      "beam_m": 2.59,
+      "sail_area_m2": 20.1,
+      "downwind_extra_m2": 19.5,
+      "crew_mass_range_kg": [
+        125.0,
+        155.0
+      ]
+    }
   }
 }
