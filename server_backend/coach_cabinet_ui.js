@@ -364,18 +364,28 @@ setInterval(function () {
   setInterval(mountCoachTabAnyTag, 350);
 })();
 
+
 window._renderParusCoachHubInto = function (box, selSail) {
   if (!box || document.getElementById("parus-coach-hub")) return;
+  var RC_LS = "parus_rc_boat_presets_v1";
+  var RC_DEF = [
+    { name: "MM #15 — слабый ветер", cls: "MM", a: 100, b: 100, flg: 45, flf: 40 },
+    { name: "DF-65 — свежий ветер", cls: "DF-65", a: 110, b: 105, flg: 42, flf: 36 }
+  ];
+  function loadRc() {
+    try { var x = JSON.parse(localStorage.getItem(RC_LS) || "null"); if (Array.isArray(x) && x.length) return x; } catch (_) {}
+    return RC_DEF.slice();
+  }
   var hub = document.createElement("div");
   hub.id = "parus-coach-hub";
   hub.style.cssText = "margin-top:12px;padding:10px;background:#09111f;border:1px solid #38bdf8;border-radius:6px;color:#e2e8f0;font-size:12px;";
   hub.innerHTML =
     "<div style='display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;'>" +
-    "<b style='color:#38bdf8;'>Кабинет тренера · Инструменты разбора</b>" +
+    "<b style='color:#38bdf8;'>Кабинет тренера · Инструменты разбора и База знаний</b>" +
     "<button type='button' id='pch-mode-crew' class='btn btn-xs btn-primary'>Экипажные яхты</button>" +
     "<button type='button' id='pch-mode-rc' class='btn btn-xs btn-dark'>Тренер РУ-Яхт</button></div>" +
     "<div id='pch-crew-pane'>" +
-    "<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;margin-bottom:8px;'>" +
+    "<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:6px;margin-bottom:8px;'>" +
     "<label>Яхта<select id='pch-sail' class='dark-input'>" +
     ["RUS 101","RUS 102","RUS 103","RUS 104","RUS 105","RUS 106","RUS 107","RUS 108","RUS 109","RUS 110"].map(function (s) {
       return "<option" + (s === selSail ? " selected" : "") + ">" + s + "</option>";
@@ -383,13 +393,24 @@ window._renderParusCoachHubInto = function (box, selSail) {
     "</select></label>" +
     "<label>Период<select id='pch-period' class='dark-input'><option value='last_regatta'>Последняя регата</option><option value='week'>Неделя</option><option value='month'>Месяц</option><option value='year'>Год</option></select></label>" +
     "<label>Класс<select id='pch-cls' class='dark-input'><option>Оптимист</option><option>Луч</option><option>ILCA 4</option><option>Кадет</option><option>420</option><option>29er</option><option>49er</option><option>Финн</option></select></label>" +
-    "<label>Ветер уз<input id='pch-tws' type='number' step='1' value='12' class='dark-input'></label></div>" +
+    "<label>Ветер уз<input id='pch-tws' type='number' step='1' value='12' class='dark-input'></label>" +
+    "<label>Вода<select id='pch-sea' class='dark-input'><option value='smooth'>Гладкая</option><option value='normal' selected>Норма</option><option value='wavy'>Волна</option></select></label>" +
+    "<label>Дист. LOA<input id='pch-gap' type='number' step='0.2' value='2.4' class='dark-input'></label>" +
+    "<label>Руль °<input id='pch-rud' type='number' step='1' value='8' class='dark-input'></label></div>" +
+    "<div id='pch-kb-checks' style='display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;font-size:11.5px;'>" +
+    [["deb19","Дебриф 19 кан. (БД)",1],["up","Лавировка 1×1",0],["dw","Фордевинд 1×1",0],["trim","Настройка и порыв",1],["heavypuff","Порыв >=15 уз",0],["prestart","Предстарт (Перри)",0],["prot","Протест и защита",0],["c7","Штраф C7 / Play 2",0],["drills","27 упражнений",0],["ws","Случаи WS",0],["elv","Эльвстрем",0],["mar","Мархай",0]].map(function (it) {
+      return "<label><input type='checkbox' data-kbt='" + it[0] + "'" + (it[2] ? " checked" : "") + "> " + it[1] + "</label>";
+    }).join("") +
+    "</div>" +
     "<div style='display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;'>" +
-    "<button type='button' id='pch-btn-debrief' class='btn btn-xs btn-success'>Дебриф 19 каналов (БД)</button>" +
+    "<button type='button' id='pch-btn-run' class='btn btn-xs btn-success'>Собрать сводный разбор</button>" +
     "<button type='button' id='pch-btn-batch' class='btn btn-xs btn-warning'>Цикл дебриф → навыки (10 яхт)</button>" +
     "<button type='button' id='pch-btn-hist' class='btn btn-xs btn-primary'>История навыков</button></div>" +
-    "<div id='pch-out' style='line-height:1.45;color:#cbd5e1;'></div></div>" +
+    "<div id='pch-out' style='display:flex;flex-direction:column;gap:6px;line-height:1.45;color:#cbd5e1;'></div></div>" +
     "<div id='pch-rc-pane' style='display:none;padding-top:6px;border-top:1px solid #1e293b;'>" +
+    "<div style='display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;'><select id='rc-preset-sel' class='dark-input' style='min-width:190px;'></select>" +
+    "<input id='rc-preset-name' class='dark-input' style='width:155px;' placeholder='Имя пресета лодки'>" +
+    "<button type='button' id='rc-preset-save' class='btn btn-xs btn-success'>Сохранить пресет</button></div>" +
     "<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:6px;margin-bottom:8px;'>" +
     "<label>РУ-класс<select id='rc-cls' class='dark-input'><option>MM</option><option>DF-65</option><option>F5-65</option><option>F5-E</option><option>F5-M</option><option>F5-10</option></select></label>" +
     "<label>A, мм<input id='rc-a' type='number' value='100' class='dark-input'></label>" +
@@ -400,36 +421,83 @@ window._renderParusCoachHubInto = function (box, selSail) {
     "<div id='rc-calc-out' style='margin-top:6px;color:#cbd5e1;'></div></div>";
   box.appendChild(hub);
 
+  var rcSel = hub.querySelector("#rc-preset-sel");
+  function paintRc() {
+    rcSel.innerHTML = loadRc().map(function (r, idx) { return "<option value='" + idx + "'>" + r.name + " (" + r.cls + ")</option>"; }).join("");
+  }
+  paintRc();
+  rcSel.onchange = function () {
+    var r = loadRc()[Number(rcSel.value)];
+    if (!r) return;
+    hub.querySelector("#rc-cls").value = r.cls;
+    hub.querySelector("#rc-a").value = r.a;
+    hub.querySelector("#rc-b").value = r.b;
+    hub.querySelector("#rc-flg").value = r.flg;
+    hub.querySelector("#rc-flf").value = r.flf;
+  };
+  hub.querySelector("#rc-preset-save").onclick = function () {
+    var list = loadRc();
+    list.push({ name: hub.querySelector("#rc-preset-name").value.trim() || (hub.querySelector("#rc-cls").value + " замер"), cls: hub.querySelector("#rc-cls").value, a: Number(hub.querySelector("#rc-a").value || 100), b: Number(hub.querySelector("#rc-b").value || 100), flg: Number(hub.querySelector("#rc-flg").value || 45), flf: Number(hub.querySelector("#rc-flf").value || 40) });
+    localStorage.setItem(RC_LS, JSON.stringify(list));
+    hub.querySelector("#rc-preset-name").value = "";
+    paintRc();
+    rcSel.value = String(list.length - 1);
+  };
   hub.querySelector("#pch-mode-crew").onclick = function () {
     hub.querySelector("#pch-crew-pane").style.display = "block";
     hub.querySelector("#pch-rc-pane").style.display = "none";
+    this.className = "btn btn-xs btn-primary";
+    hub.querySelector("#pch-mode-rc").className = "btn btn-xs btn-dark";
   };
   hub.querySelector("#pch-mode-rc").onclick = function () {
     hub.querySelector("#pch-crew-pane").style.display = "none";
     hub.querySelector("#pch-rc-pane").style.display = "block";
+    this.className = "btn btn-xs btn-warning";
+    hub.querySelector("#pch-mode-crew").className = "btn btn-xs btn-dark";
   };
-  hub.querySelector("#pch-btn-debrief").onclick = async function () {
-    var s = hub.querySelector("#pch-sail").value;
-    var per = hub.querySelector("#pch-period").value;
-    var cls = hub.querySelector("#pch-cls").value;
-    var d = await fetch("/api/v5/trener_docs/engineering_debrief_from_db?sail_number=" + encodeURIComponent(s) + "&period=" + encodeURIComponent(per) + "&boat_class=" + encodeURIComponent(cls)).then(function (r) { return r.json(); });
-    hub.querySelector("#pch-out").textContent = s + " (" + per + ", строк БД: " + (d.db_rows_loaded || 0) + ", вода: " + (d.water_state || "-") + ", тень: " + ((d.quarantine && d.quarantine.shadow_pct) || 0) + "%) | Рисков: " + ((d.risks || []).length);
+  hub.querySelector("#pch-btn-run").onclick = async function () {
+    var s = encodeURIComponent(hub.querySelector("#pch-sail").value);
+    var per = encodeURIComponent(hub.querySelector("#pch-period").value);
+    var cls = encodeURIComponent(hub.querySelector("#pch-cls").value);
+    var tws = encodeURIComponent(hub.querySelector("#pch-tws").value || 12);
+    var sea = encodeURIComponent(hub.querySelector("#pch-sea").value || "normal");
+    var gap = encodeURIComponent(hub.querySelector("#pch-gap").value || 2.4);
+    var rud = encodeURIComponent(hub.querySelector("#pch-rud").value || 8);
+    var map = {
+      deb19: "/api/v5/trener_docs/engineering_debrief_from_db?sail_number=" + s + "&period=" + per + "&boat_class=" + cls,
+      up: "/api/v5/trener_docs/upwind_1v1_interpret?coach=Ebobo&boat_class=" + cls + "&gap_loa=" + gap + "&rudder_peak_deg=" + rud + "&tws=" + tws,
+      dw: "/api/v5/trener_docs/downwind_1v1_interpret?coach=Ebobo&boat_class=" + cls + "&gap_loa=" + gap + "&rudder_peak_deg=" + rud + "&tws=" + tws,
+      trim: "/api/v5/trener_docs/upwind_trim_card?boat_class=" + cls + "&tws=" + tws + "&sea_state=" + sea,
+      heavypuff: "/api/v5/trener_docs/heavy_puff_card?boat_class=" + cls + "&tws=" + tws,
+      prestart: "/api/v5/trener_docs/prestart_card",
+      prot: "/api/v5/trener_docs/protest_skipper_card?boat_class=" + cls + "&tws=" + tws,
+      c7: "/api/v5/trener_docs/penalty_c7_calc?leg=1&lead_loa=" + gap,
+      drills: "/api/v5/trener_docs/drills_catalog",
+      ws: "/api/v5/trener_docs/ws_casebook_search?rule=18&limit=3",
+      elv: "/api/v5/trener_docs/elvstrom_search?topic=tacking&limit=2",
+      mar: "/api/v5/trener_docs/marchaj_search?topic=sail_aero&limit=2"
+    };
+    var picked = Array.prototype.slice.call(hub.querySelectorAll("input[data-kbt]:checked")).map(function (c) { return c.dataset.kbt; });
+    var res = await Promise.all(picked.map(function (k) {
+      return fetch(map[k]).then(function (r) { return r.json(); }).then(function (d) { return "<b>" + k + ":</b> " + JSON.stringify(d).slice(0, 320); }).catch(function (e) { return "<b>" + k + ":</b> " + e.message; });
+    }));
+    hub.querySelector("#pch-out").innerHTML = res.map(function (h) { return "<div style='padding:6px;background:#060c18;border:1px solid #1e293b;border-radius:4px;'>" + h + "</div>"; }).join("") || "Отметьте хотя бы один инструмент.";
   };
   hub.querySelector("#pch-btn-batch").onclick = async function () {
-    var cls = hub.querySelector("#pch-cls").value;
-    var d = await fetch("/api/v5/trener_docs/apply_debrief_batch_10", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ boat_class: cls }) }).then(function (r) { return r.json(); });
-    hub.querySelector("#pch-out").textContent = "Пересчитано яхт: " + (d.processed || 0) + " / 10 (" + cls + ")";
-  };
-  hub.querySelector("#pch-btn-hist").onclick = async function () {
-    var s = hub.querySelector("#pch-sail").value;
-    var h = await fetch("/api/v5/trener_docs/athlete_skill_history?sail_number=" + encodeURIComponent(s) + "&bucket=day").then(function (r) { return r.json(); });
-    var pf = h.profile || {};
-    hub.querySelector("#pch-out").textContent = s + " (" + (pf.age || "-") + " лет, " + (pf.height_cm || "-") + " см, " + (pf.weight_kg || "-") + " кг, " + (pf.trait || "-") + ") · Дней с записями: " + Object.keys(h.periods || {}).length;
-  };
-  hub.querySelector("#rc-calc-btn").onclick = async function () {
-    var q = "?arm_main_a=" + hub.querySelector("#rc-a").value + "&arm_jib_b=" + hub.querySelector("#rc-b").value + "&free_main_flg=" + hub.querySelector("#rc-flg").value + "&free_jib_flf=" + hub.querySelector("#rc-flf").value;
-    var d = await fetch("/api/v5/trener_docs/rc_rig_card" + q).then(function (r) { return r.json(); });
-    hub.querySelector("#rc-calc-out").textContent = d.sheet_balance || "OK";
-  };
+var cls = hub.querySelector("#pch-cls").value;
+var d = await fetch("/api/v5/trener_docs/apply_debrief_batch_10", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ boat_class: cls }) }).then(function (r) { return r.json(); });
+hub.querySelector("#pch-out").textContent = "Пересчитано яхт: " + (d.processed || 0) + " / 10 (" + cls + ")";
+};
+hub.querySelector("#pch-btn-hist").onclick = async function () {
+var s = hub.querySelector("#pch-sail").value;
+var h = await fetch("/api/v5/trener_docs/athlete_skill_history?sail_number=" + encodeURIComponent(s) + "&bucket=day").then(function (r) { return r.json(); });
+var pf = h.profile || {};
+hub.querySelector("#pch-out").textContent = s + " (" + (pf.age || "-") + " лет, " + (pf.height_cm || "-") + " см, " + (pf.weight_kg || "-") + " кг, " + (pf.trait || "-") + ") · Дней с записями: " + Object.keys(h.periods || {}).length;
+};
+hub.querySelector("#rc-calc-btn").onclick = async function () {
+var q = "?arm_main_a=" + hub.querySelector("#rc-a").value + "&arm_jib_b=" + hub.querySelector("#rc-b").value + "&free_main_flg=" + hub.querySelector("#rc-flg").value + "&free_jib_flf=" + hub.querySelector("#rc-flf").value;
+var d = await fetch("/api/v5/trener_docs/rc_rig_card" + q).then(function (r) { return r.json(); });
+hub.querySelector("#rc-calc-out").textContent = d.sheet_balance || "OK";
+};
 };
 
