@@ -705,6 +705,12 @@ async def api_engineering_debrief_from_db(
     _loss = float((raw_rows[0].get("avg_tack_loss_m") if raw_rows else None) or 1.6)
     res["meta_v5_2"] = {**compute_model_hashes("optimist"), "venue_type": venue_type, "leg_length_m": float(leg_length_m), "dq_eligible_rows": len(dq_rows), "dq_rejected_rows": len(raw_rows) - len(dq_rows), "break_even_shift_deg": tack_break_even_shift_deg(_loss, float(leg_length_m))}
     res["cohort_diagnosis"] = diagnose_cohort_row(raw_rows[0], dq_rows or raw_rows) if raw_rows else {}
+    from sailing_physics_v2 import attach_drills
+    _cd = res["cohort_diagnosis"] or {}
+    _fnd = list(_cd.get("findings") or [])
+    if res["meta_v5_2"]["dq_rejected_rows"] > 0:
+        _fnd.append(["sensor_dq_warning", f"rejected={res['meta_v5_2']['dq_rejected_rows']}"])
+    res["recommended_drills"] = attach_drills(_fnd, _cd.get("schema_era", "full_computed"), _cd.get("distance_impact_m"))
     res["sail_number"] = sail_number
     res["period"] = period
     res["db_rows_loaded"] = len(raw_rows)

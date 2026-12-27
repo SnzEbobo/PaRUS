@@ -119,5 +119,157 @@
         "свежий"
       ]
     }
+  },
+  "drill_rules_matrix_v1": {
+    "fleet_vmg_lag": {
+      "source_type": "measured",
+      "priority": 1,
+      "loss_metric": "vmg_vs_median_m",
+      "conditions": "smooth или normal, wind_shadow = 0",
+      "drill": "Парный ход с кроликом (2x3 мин со сменой лодок) + 2 мин остро / 2 мин полно",
+      "duration_min": 12,
+      "coach_focus": "Отделить скорость корпуса/паруса от угла и работы весом",
+      "pass_criteria": "avg_vmg_pct >= 50 и vmg_vs_median_m >= 0.0"
+    },
+    "technique_or_current": {
+      "source_type": "measured",
+      "priority": 2,
+      "loss_metric": "vmg_vs_median_m",
+      "conditions": "любой режим воды, видимый береговой створ",
+      "drill": "Лавировка 4 мин по колдунчикам со сверкой сноса по береговому створу",
+      "duration_min": 10,
+      "coach_focus": "Удержать оптимальную проекцию курса без зажима и уваливания",
+      "pass_criteria": "avg_vmg / avg_sog >= 0.70"
+    },
+    "trim_or_gust": {
+      "source_type": "measured",
+      "priority": 2,
+      "loss_metric": "vmg_vs_median_m",
+      "conditions": "gust_pct >= 15%, чистый воздух",
+      "drill": "Стакан воды: упреждение порыва шкотом и открениванием за 1-2 с до руля",
+      "duration_min": 10,
+      "coach_focus": "Переводить порыв в ускорение корпуса, а не в боковой навал",
+      "pass_criteria": "heel_std / abs(avg_heel) <= 0.20"
+    },
+    "boat_balance": {
+      "source_type": "measured",
+      "priority": 2,
+      "loss_metric": "vmg_vs_median_m",
+      "conditions": "smooth или normal",
+      "drill": "Два пальца на удлинителе: снятие лишнего приведения весом и гротом",
+      "duration_min": 10,
+      "coach_focus": "Убрать торможение пером руля на прямых участках",
+      "pass_criteria": "2.0 <= abs(avg_rudder) <= 4.0 и dq_score >= 0.80"
+    },
+    "maneuver_technique": {
+      "source_type": "measured",
+      "priority": 1,
+      "loss_metric": "tack_vs_median_m",
+      "conditions": "normal, свободная вода без трафика",
+      "drill": "Серия 8-10 оверштагов по свистку с паузой 30 с и контролем выхода",
+      "duration_min": 12,
+      "coach_focus": "Плавный перенос веса и быстрый возврат хода после смены галса",
+      "pass_criteria": "avg_tack_loss_m <= 2.0 и tack_clean_pct >= 50"
+    },
+    "fleet_tack_loss_lag": {
+      "source_type": "measured",
+      "priority": 2,
+      "loss_metric": "tack_vs_median_m",
+      "conditions": "осциллирующий ветер",
+      "drill": "Повороты только при подтверждённом заходе выше порога delta_theta_min",
+      "duration_min": 15,
+      "coach_focus": "Убрать лишние оверштаги на мелкой ряби курса",
+      "pass_criteria": "tack_vs_median_m >= 0.0"
+    },
+    "wave_mode_drop": {
+      "source_type": "measured",
+      "priority": 2,
+      "loss_metric": "vmg_vs_median_m",
+      "conditions": "wavy (inland_lake или reservoir)",
+      "drill": "Чередование 2 мин узкого угла и 2 мин полного хода через короткую волну",
+      "duration_min": 12,
+      "coach_focus": "Подобрать угол, исключающий остановку носа в гребне",
+      "pass_criteria": "drop(avg_vmg_pct, smooth->wavy) <= 12"
+    },
+    "start_acceleration_lag": {
+      "source_type": "measured",
+      "priority": 1,
+      "loss_metric": "start_penalty_m",
+      "conditions": "стартовая линия, группа от 4 лодок",
+      "drill": "4 учебных старта по 90 с с разгоном за 15-20 с до сигнала",
+      "duration_min": 12,
+      "coach_focus": "Чистый коридор с подветра и полная скорость на выстреле",
+      "pass_criteria": "start_penalty_m >= -5.0"
+    },
+    "wind_shadow_exposure": {
+      "source_type": "measured",
+      "priority": 2,
+      "loss_metric": "vmg_vs_median_m",
+      "conditions": "плотная группа на лавировке",
+      "drill": "Выход из ветровой тени за 15-20 с в чистый коридор",
+      "duration_min": 12,
+      "coach_focus": "Не задерживаться в возмущённом следе соперника",
+      "pass_criteria": "wind_shadow_share_pct < 5.0"
+    },
+    "penalty_turn_loss": {
+      "source_type": "measured",
+      "priority": 1,
+      "loss_metric": "penalty_loss_m",
+      "conditions": "учебный знак в трафике",
+      "drill": "Заход в зону 3 длин корпуса с запасом + 2 чистых оборота 360 град",
+      "duration_min": 10,
+      "coach_focus": "Соблюдение правил у знака и быстрое исполнение штрафа",
+      "pass_criteria": "penalty_turns == 0 и penalty_loss_m == 0.0"
+    },
+    "mark_rounding_arc": {
+      "source_type": "measured",
+      "priority": 3,
+      "loss_metric": "vmg_vs_median_m",
+      "conditions": "верхний и нижний знаки",
+      "drill": "4 огибания по дуге шире вход - плотнее выход с ранней настройкой оттяжки",
+      "duration_min": 12,
+      "coach_focus": "Сохранить инерцию на повороте и быстро разогнать новый курс",
+      "pass_criteria": "recovery_to_95pct_s <= 20"
+    },
+    "sensor_dq_warning": {
+      "source_type": "data_quality",
+      "priority": 0,
+      "loss_metric": null,
+      "conditions": "берег и 2 мин спокойной воды",
+      "drill": "Калибровка нуля rudder и heel, проверка креплений и трека GPS",
+      "duration_min": 8,
+      "coach_focus": "Исключить бракованный лог до тактических выводов",
+      "pass_criteria": "dq_score >= 0.80"
+    },
+    "model_estimated_high_twist": {
+      "source_type": "model_estimated",
+      "priority": 4,
+      "loss_metric": null,
+      "conditions": "свежий ветер (load_ratio > 0.85)",
+      "drill": "Сверка меток оттяжки гика и шкота грота на галсе 3 мин",
+      "duration_min": 10,
+      "coach_focus": "Подтвердить визуально степень открытия верхней шкаторины",
+      "pass_criteria": "стабильный heel_std без падения avg_vmg_pct"
+    },
+    "model_estimated_depower": {
+      "source_type": "model_estimated",
+      "priority": 4,
+      "loss_metric": null,
+      "conditions": "переходный и свежий ветер",
+      "drill": "Проверка уплощения паруса и откренивания по 3 мин на каждом галсе",
+      "duration_min": 10,
+      "coach_focus": "Сравнить баланс тяги и крена на правом и левом галсах",
+      "pass_criteria": "abs(avg_heel_stbd - avg_heel_port) <= 1.5"
+    },
+    "model_estimated_fatigue": {
+      "source_type": "model_estimated",
+      "priority": 4,
+      "loss_metric": null,
+      "conditions": "серия 3 и более гонок в день",
+      "drill": "Чек-лист воды, дыхания и посадки перед стартом 3-й гонки дня",
+      "duration_min": 10,
+      "coach_focus": "Удержать качество откренивания во второй половине дня",
+      "pass_criteria": "delta heel_std (race_num=1 -> race_num>=3) <= 0.5"
+    }
   }
 }
