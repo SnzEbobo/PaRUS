@@ -711,6 +711,12 @@ async def api_engineering_debrief_from_db(
     if res["meta_v5_2"]["dq_rejected_rows"] > 0:
         _fnd.append(["sensor_dq_warning", f"rejected={res['meta_v5_2']['dq_rejected_rows']}"])
     res["recommended_drills"] = attach_drills(_fnd, _cd.get("schema_era", "full_computed"), _cd.get("distance_impact_m"))
+    from sailing_physics_v2 import build_engineering_debrief_response, compute_model_hashes
+    _specs = _cached_json_load("rules_base/class_specs_v5.json", {})
+    _mh = compute_model_hashes("optimist")
+    _rmap = {r["id"]: {"venue_type": venue_type, "season_bucket": "winter_or_offseason", "class_key": "optimist", "physics_model_version": _mh["physics_model_version"], "skill_state_hash": _mh["skill_state_hash"]} for r in raw_rows if "id" in r}
+    _contract = build_engineering_debrief_response(raw_rows[:25], _specs, row_meta_by_id=_rmap, race_minutes=35.0)
+    res.update(_contract)
     res["sail_number"] = sail_number
     res["period"] = period
     res["db_rows_loaded"] = len(raw_rows)

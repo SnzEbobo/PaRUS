@@ -378,3 +378,107 @@ def attach_drills(findings, schema_era: str = "full_computed", distance_impact_m
         candidates.append((rule["priority"], -loss_mag, {"code": code, "evidence": evidence, "estimated_loss_m": round(loss_mag, 1) if loss_key else None, **rule}))
     candidates.sort(key=lambda item: (item[0], item[1]))
     return [item[2] for item in candidates[:max_items]]
+
+DQ_PENALTIES = {
+    "vmg_gt_sog": 0.45,
+    "gps_gap": 0.30,
+    "rudder_stuck": 0.25,
+    "heel_spike": 0.25,
+    "track_len_mismatch": 0.15,
+}
+
+def compute_dq_with_flags(row: Dict, raw_flags=None):
+    flags = []
+    extra = raw_flags or {}
+    avg_sog = row.get("avg_sog")
+    avg_vmg = row.get("avg_vmg")
+    if avg_sog is not None and avg_vmg is not None and float(avg_vmg) > float(avg_sog) * 1.01:
+        flags.append("vmg_gt_sog")
+    if extra.get("gps_gap"):
+        flags.append("gps_gap")
+    if extra.get("rudder_stuck"):
+        flags.append("rudder_stuck")
+    avg_heel = row.get("avg_heel")
+    heel_std = row.get("heel_std")
+    if (avg_heel is not None and abs(float(avg_heel)) > 55.0) or (heel_std is not None and float(heel_std) == 0.0):
+        flags.append("heel_spike")
+    track = row.get("compact_track_json")
+    if isinstance(track, str):
+        try:
+            track = json.loads(track)
+        except Exception:
+            track = None
+    if not isinstance(track, list) or len(track) != 25 or any(v is None for v in track):
+        flags.append("track_len_mismatch")
+    penalty = sum(DQ_PENALTIES[f] for f in flags)
+    return round(max(0.0, min(1.0, 1.0 - penalty)), 2), flags
+
+def build_engineering_debrief_response(rows: List[Dict], specs: Dict, row_meta_by_id=None, race_minutes: float = 35.0) -> Dict:
+    meta_map = row_meta_by_id or {}
+    dq_cache = {}
+    eligible_fleet = []
+    for r in rows:
+        extra = meta_map.get(r["id"], {})
+        score, flags = compute_dq_with_flags(r, extra.get("raw_dq_flags"))
+        dq_cache[r["id"]] = (score, flags)
+        if score >= 0.80:
+            eligible_fleet.append(r)
+
+    classes = (specs or {}).get("classes") or {}
+    arm_profiles = (specs or {}).get("hiking_arm_profiles") or {}
+    items, full_count, legacy_count = [], 0, 0
+    for r in rows:
+        extra = meta_map.get(r["id"], {})
+        score, flags = dq_cache[r["id"]]
+        class_key = str(extra.get("class_key") or "optimist")
+        cls_spec = classes.get(class_key) or {}
+        spec_hash = short_canon_hash({"class": cls_spec, "arm_profile": arm_profiles})
+        diag = diagnose_cohort_row(r, eligible_fleet, race_minutes=race_minutes)
+        era = diag["schema_era"]
+        if era == "full_computed":
+            full_count += 1
+        else:
+            legacy_count += 1
+        findings = list(diag["findings"])
+        if score < 0.80:
+            findings.insert(0, ["sensor_dq_warning", f"dq_score={score}, flags={','.join(flags)}"])
+        distance_impact = {
+            **diag["distance_impact_m"],
+            "start_penalty_m": extra.get("start_penalty_m"),
+            "penalty_loss_m": extra.get("penalty_loss_m"),
+        }
+        drills = attach_drills(findings=findings, schema_era=era, distance_impact_m=distance_impact, max_items=4)
+        items.append({
+            "id": r["id"],
+            "race_num": r.get("race_num"),
+            "sail_number": r.get("sail_number"),
+            "coach_id": r.get("coach_id"),
+            "athlete_name": r.get("athlete_name"),
+            "ts": r.get("ts"),
+            "meta": {
+                "schema_era": era,
+                "computed_cols_source": diag["computed_cols_source"],
+                "physics_model_version": extra.get("physics_model_version") if era == "full_computed" else None,
+                "spec_hash": spec_hash,
+                "skill_state_hash": extra.get("skill_state_hash") if era == "full_computed" else None,
+                "class_key": class_key,
+                "venue_type": extra.get("venue_type", "inland_lake"),
+                "season_bucket": extra.get("season_bucket", "winter_or_offseason"),
+                "dq_score": score,
+                "dq_flags": flags,
+                "eligible_for_cohort": score >= 0.80,
+            },
+            "diagnosis": {
+                "cohort": {"venue_type": extra.get("venue_type", "inland_lake"), **diag["cohort"]},
+                "fleet_percentiles": diag["fleet_percentiles"],
+                "distance_impact_m": distance_impact,
+                "findings": [{"code": c, "evidence": ev} for c, ev in findings],
+            },
+            "drills": drills,
+        })
+    return {
+        "endpoint": "/api/v5/trener_docs/engineering_debrief_from_db",
+        "contract_version": "debrief_v5.2",
+        "counts": {"total": len(rows), "full_computed": full_count, "legacy_partial": legacy_count, "cohort_eligible": len(eligible_fleet)},
+        "items": items,
+    }
