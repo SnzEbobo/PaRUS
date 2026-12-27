@@ -912,7 +912,7 @@ setInterval(function () {
 
 (function () {
   function findVisibleCoachBody() {
-    var direct = document.getElementById("v5-modal-body") || document.getElementById("coach-cabinet-body");
+    var direct = document.getElementById("parus-coach-cab-body") || document.getElementById("v5-modal-body") || document.getElementById("coach-cabinet-body");
     if (direct && direct.offsetParent !== null) return direct;
     var nodes = document.querySelectorAll("div, section, main");
     for (var i = 0; i < nodes.length; i++) {
