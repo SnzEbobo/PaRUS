@@ -698,7 +698,11 @@ async def api_engineering_debrief_from_db(
     from sailing_physics_v2 import build_engineering_debrief_payload
     from sailing_physics_v2 import diagnose_cohort_row
     res["era_debrief"] = build_engineering_debrief_payload(raw_rows[:30])
-    res["cohort_diagnosis"] = diagnose_cohort_row(raw_rows[0], raw_rows) if raw_rows else {}
+    from sailing_physics_v2 import compute_dq_score, compute_model_hashes, tack_break_even_shift_deg
+    dq_rows = [r for r in raw_rows if compute_dq_score(r) >= 0.8]
+    _loss = float((raw_rows[0].get("avg_tack_loss_m") if raw_rows else None) or 1.6)
+    res["meta_v5_2"] = {**compute_model_hashes("optimist"), "venue_type": "inland_lake", "dq_eligible_rows": len(dq_rows), "dq_rejected_rows": len(raw_rows) - len(dq_rows), "break_even_shift_deg_400m": tack_break_even_shift_deg(_loss, 400.0)}
+    res["cohort_diagnosis"] = diagnose_cohort_row(raw_rows[0], dq_rows or raw_rows) if raw_rows else {}
     res["sail_number"] = sail_number
     res["period"] = period
     res["db_rows_loaded"] = len(raw_rows)

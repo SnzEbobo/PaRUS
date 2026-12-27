@@ -184,3 +184,72 @@ def diagnose_cohort_row(row: Dict, fleet_rows: List[Dict], race_minutes: float =
         "findings": findings,
     }
 
+
+import hashlib
+import sqlite3
+from pathlib import Path
+
+PHYSICS_MODEL_VERSION = "v5.2_hiking_arms"
+VENUE_TYPES = ("inland_lake", "reservoir", "coastal_tidal")
+
+def short_canon_hash(obj) -> str:
+    raw = json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()[:12]
+
+def compute_model_hashes(class_key: str = "optimist") -> Dict[str, str]:
+    cs_p = Path("rules_base/class_specs_v5.json")
+    cs = json.loads(cs_p.read_text(encoding="utf-8-sig")) if cs_p.is_file() else {}
+    pair = {"class": (cs.get("classes") or {}).get(class_key, {}), "hiking": cs.get("hiking_arm_profiles") or {}}
+    sk_p = Path("rules_base/athlete_skill_state_v1.json")
+    sk = json.loads(sk_p.read_text(encoding="utf-8-sig")) if sk_p.is_file() else {}
+    return {"physics_model_version": PHYSICS_MODEL_VERSION, "spec_hash": short_canon_hash(pair), "skill_state_hash": short_canon_hash(sk)}
+
+def detect_penalty_turns(hdg_series: Sequence[float]) -> Dict[str, int]:
+    if len(hdg_series) < 3:
+        return {"penalty_turns": 0, "turns_360": 0, "turns_720": 0}
+    acc, t360, t720 = 0.0, 0, 0
+    for a, b in zip(hdg_series, hdg_series[1:]):
+        diff = ((float(b) - float(a) + 540.0) % 360.0) - 180.0
+        if acc != 0.0 and (diff * acc < -15.0):
+            acc = 0.0
+        acc += diff
+        mag = abs(acc)
+        if 640.0 <= mag <= 800.0:
+            t720 += 1
+            acc = 0.0
+        elif 310.0 <= mag <= 420.0:
+            t360 += 1
+            acc = 0.0
+    return {"penalty_turns": t360 + 2 * t720, "turns_360": t360, "turns_720": t720}
+
+def tack_break_even_shift_deg(avg_tack_loss_m: float, leg_length_m: float = 400.0) -> float:
+    ratio = max(0.0, min(0.99, float(avg_tack_loss_m) / max(10.0, float(leg_length_m))))
+    return round(math.degrees(math.asin(ratio)), 2)
+
+def compute_dq_score(row: Dict) -> float:
+    score = 1.0
+    sog = row.get("avg_sog")
+    vmg = row.get("avg_vmg")
+    heel = row.get("avg_heel")
+    rud = row.get("avg_rudder")
+    if sog is None or float(sog) <= 0.0:
+        score -= 0.45
+    elif vmg is not None and float(vmg) > float(sog) * 1.02:
+        score -= 0.35
+    if heel is not None and abs(float(heel)) > 45.0:
+        score -= 0.25
+    if rud is not None and abs(float(rud)) > 35.0:
+        score -= 0.20
+    if row.get("compact_track_json") in (None, "", "[]"):
+        score -= 0.15
+    return round(max(0.0, min(1.0, score)), 3)
+
+def upsert_telemetry_meta(db_path: str, log_id: int, meta: Dict) -> None:
+    conn = sqlite3.connect(db_path)
+    conn.execute("CREATE TABLE IF NOT EXISTS coach_telemetry_meta (log_id INTEGER PRIMARY KEY, physics_model_version TEXT, spec_hash TEXT, skill_state_hash TEXT, venue_type TEXT, dq_score REAL, meta_json TEXT)")
+    conn.execute(
+        "INSERT OR REPLACE INTO coach_telemetry_meta (log_id, physics_model_version, spec_hash, skill_state_hash, venue_type, dq_score, meta_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (int(log_id), str(meta.get("physics_model_version") or PHYSICS_MODEL_VERSION), str(meta.get("spec_hash") or ""), str(meta.get("skill_state_hash") or ""), str(meta.get("venue_type") or "inland_lake"), float(meta.get("dq_score") or 0.0), json.dumps(meta, ensure_ascii=False)),
+    )
+    conn.commit()
+    conn.close()
