@@ -88,7 +88,7 @@
 
         if (boats.length) loadProAnalyticsData();
 
-        else document.getElementById("pa-body").innerHTML = `<div style="color:#94a3b8;padding:12px;">Ожидание телеметрии яхт (нажмите ⚡ Симуляция)...</div>`;
+        else document.getElementById("pa-body").innerHTML = `<div style="color:#94a3b8;padding:12px;">Ожидание телеметрии яхт (запуск и стоп — в разделе Слесарка)...</div>`;
 
     }
 
