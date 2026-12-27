@@ -2,8 +2,7 @@
   var TABS = [
     ["debrief", "Разбор гонки и графики"],
     ["arsenal", "Арсенал методов и БЗ"],
-    ["tuning", "Личная карта настроек"],
-    ["rc", "Тренер РУ-Яхт"]
+    ["tuning", "Личная карта настроек"]
   ];
   var SAILS = ["RUS 101","RUS 102","RUS 103","RUS 104","RUS 105","RUS 106","RUS 107","RUS 108","RUS 109","RUS 110"];
   window._ucSail = window._ucSail || "RUS 110";
@@ -126,8 +125,36 @@
     if (window._ucTab === "debrief") renderDebrief(main);
     else if (window._ucTab === "arsenal") renderArsenal(main);
     else if (window._ucTab === "tuning") renderTuning(main);
-    else renderRc(main);
+    else renderDebrief(main);
   };
   window.openCoachDebriefCabinet = window.openUnifiedCoachShell;
   window.openV5CoachZone = window.openUnifiedCoachShell;
+})();
+;(function () {
+  var busy = false;
+  function lockTwoCoachTabs() {
+    if (busy) return;
+    var bar = document.getElementById("v5-modal-tabs");
+    if (!bar) return;
+    var txt = bar.innerText || "";
+    var isOld = txt.indexOf("17 риборов") !== -1 || txt.indexOf("оляры VMG") !== -1 || txt.indexOf("Тесты С") !== -1 || txt.indexOf("Ebobo") !== -1;
+    if (!isOld) return;
+    busy = true;
+    bar.innerHTML = "";
+    var b1 = document.createElement("button");
+    b1.type = "button";
+    b1.className = "btn btn-primary btn-sm";
+    b1.textContent = "абинет тренера";
+    b1.onclick = function () { if (typeof window.openUnifiedCoachShell === "function") window.openUnifiedCoachShell(); };
+    var b2 = document.createElement("button");
+    b2.type = "button";
+    b2.className = "btn btn-secondary btn-sm";
+    b2.textContent = "Тренер -Яхт";
+    b2.onclick = function () { if (typeof window.openRcCoachWorkspace === "function") window.openRcCoachWorkspace(); };
+    bar.appendChild(b1);
+    bar.appendChild(b2);
+    busy = false;
+    if (typeof window.openUnifiedCoachShell === "function") window.openUnifiedCoachShell();
+  }
+  setInterval(lockTwoCoachTabs, 250);
 })();

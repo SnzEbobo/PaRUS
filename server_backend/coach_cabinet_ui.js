@@ -581,3 +581,26 @@ hub.querySelector("#rc-calc-out").textContent = d.sheet_balance || "OK";
   setTimeout(tidyFloating, 350);
   setInterval(tidyFloating, 1200);
 })();
+;(function () {
+  function enforceTwoCoachTabs() {
+    const bar = document.getElementById("v5-modal-tabs");
+    if (!bar) return;
+    const t = bar.innerText || "";
+    if (!t.includes("17 Приборов") && !t.includes("Поляры VMG") && !t.includes("Тесты ВФПС")) return;
+    bar.innerHTML = "";
+    const b1 = document.createElement("button");
+    b1.type = "button";
+    b1.className = "btn btn-primary btn-sm";
+    b1.textContent = "Кабинет тренера";
+    b1.onclick = () => { if (typeof window.openUnifiedCoachShell === "function") window.openUnifiedCoachShell(); };
+    const b2 = document.createElement("button");
+    b2.type = "button";
+    b2.className = "btn btn-secondary btn-sm";
+    b2.textContent = "Тренер РУ-Яхт";
+    b2.onclick = () => { if (typeof window.openRcCoachWorkspace === "function") window.openRcCoachWorkspace(); };
+    bar.append(b1, b2);
+  }
+  const obs = new MutationObserver(enforceTwoCoachTabs);
+  const start = () => { obs.observe(document.body, { childList: true, subtree: true }); enforceTwoCoachTabs(); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();

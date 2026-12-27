@@ -508,3 +508,5 @@ button[title*="Смена знака"], .course-change-fab, #course-change-btn {
 @media (max-width: 768px) {
   #parus-mob-trk-btn { display: inline-flex !important; bottom: 58px !important; right: 8px !important; z-index: 900 !important; }
 }
+
+#parus-ump-fab, #parus-mark-fab, #parus-mark-sheet { display: none !important; }

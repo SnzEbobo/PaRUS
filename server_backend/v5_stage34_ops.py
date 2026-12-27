@@ -113,35 +113,7 @@ async def api_bilingual_entry_list(regatta_id: int):
     conn.close()
     trs = "".join(f"<tr><td>{r['class_code']}</td><td>{r['noc_code']}</td><td><b>{r['sail_display']}</b></td><td>{r['vfps_id'] or '-'}</td><td>{r['helm_name_ru']} / {r['helm_name_en'] or r['helm_name_ru']}</td><td>{r['fleet_stage']} · {r['fleet_name'] or '-'}</td><td>{r['status']}</td></tr>" for r in rows)
     return f"<!doctype html><html lang='ru'><head><meta charset='utf-8'><title>Entry List RU/EN #{regatta_id}</title><style>body{{font-family:Arial,sans-serif;font-size:11px;margin:12mm}}table{{width:100%;border-collapse:collapse}}th,td{{border:1px solid #334155;padding:4px 6px;text-align:left}}</style></head><body><h2>Список участников / Official Entry List — Регата / Regatta #{regatta_id}</h2><table><tr><th>Класс / Class</th><th>Страна / NOC</th><th>Парус / Sail</th><th>ID ВФПС / WS ID</th><th>Спортсмен / Helm (RU / EN)</th><th>Этап и флот / Stage & Fleet</th><th>Статус / Status</th></tr>{trs}</table></body></html>"
-@router.get("/docs_completeness/{regatta_id}")
-async def api_docs_completeness(regatta_id: int):
-    init_stage34_tables()
-    conn = get_db()
-    conflicts = conn.execute("SELECT COUNT(*) FROM regatta_entries_v2 WHERE regatta_id = ? AND status = 'CONFLICT_SAIL'", (regatta_id,)).fetchone()[0]
-    missing_id = conn.execute("SELECT COUNT(*) FROM regatta_entries_v2 WHERE regatta_id = ? AND TRIM(COALESCE(vfps_id,'')) = '' AND UPPER(noc_code) = 'RUS'", (regatta_id,)).fetchone()[0]
-    open_pk = conn.execute("SELECT COUNT(*) FROM protest_forms WHERE regatta_id = ? AND decision LIKE '%рассмотрении%'", (regatta_id,)).fetchone()[0]
-    areas = conn.execute("SELECT COUNT(*) FROM course_areas WHERE regatta_id = ?", (regatta_id,)).fetchone()[0]
-    flags = conn.execute("SELECT * FROM regatta_doc_flags WHERE regatta_id = ?", (regatta_id,)).fetchone()
-    conn.close()
-    blockers = []
-    if conflicts > 0:
-        blockers.append(f"Конфликты номеров парусов: {conflicts}")
-    if missing_id > 0:
-        blockers.append(f"Участники RUS без ID ВФПС: {missing_id}")
-    if open_pk > 0:
-        blockers.append(f"Незакрытые дела ПК: {open_pk}")
-    if areas < 1:
-        blockers.append("Не заведены дистанции course_areas")
-    return {"ok": True, "ready_for_print": len(blockers) == 0, "blockers": blockers, "flags": dict(flags) if flags else {"nor_ru_en": 1, "si_ru_en": 1, "judges_cert_ok": 1}}
 
-@router.get("/bilingual_entry_list/{regatta_id}", response_class=HTMLResponse)
-async def api_bilingual_entry_list(regatta_id: int):
-    init_stage34_tables()
-    conn = get_db()
-    rows = conn.execute("SELECT class_code, noc_code, sail_display, vfps_id, helm_name_ru, helm_name_en, fleet_stage, fleet_name, status FROM regatta_entries_v2 WHERE regatta_id = ? ORDER BY class_code, fleet_name, sail_display", (regatta_id,)).fetchall()
-    conn.close()
-    trs = "".join(f"<tr><td>{r['class_code']}</td><td>{r['noc_code']}</td><td><b>{r['sail_display']}</b></td><td>{r['vfps_id'] or '-'}</td><td>{r['helm_name_ru']} / {r['helm_name_en'] or r['helm_name_ru']}</td><td>{r['fleet_stage']} · {r['fleet_name'] or '-'}</td><td>{r['status']}</td></tr>" for r in rows)
-    return f"<!doctype html><html lang='ru'><head><meta charset='utf-8'><title>Entry List RU/EN #{regatta_id}</title><style>body{{font-family:Arial,sans-serif;font-size:11px;margin:12mm}}table{{width:100%;border-collapse:collapse}}th,td{{border:1px solid #334155;padding:4px 6px;text-align:left}}</style></head><body><h2>Список участников / Official Entry List — Регата / Regatta #{regatta_id}</h2><table><tr><th>Класс / Class</th><th>Страна / NOC</th><th>Парус / Sail</th><th>ID ВФПС / WS ID</th><th>Спортсмен / Helm (RU / EN)</th><th>Этап и флот / Stage & Fleet</th><th>Статус / Status</th></tr>{trs}</table></body></html>"
 
 @router.post("/area_brigade/{regatta_id}")
 async def api_save_area_brigade(regatta_id: int, payload: dict):

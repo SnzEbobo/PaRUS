@@ -500,34 +500,6 @@ async def api_upwind_1v1_interpret(
         findings.append("Лодка в отработанном воздухе: увалиться на 3–5° для разгона или уйти коротким контргалсом")
     return {"ok": True, "coach": coach, "boat_class": boat_class, "athletes_count": len(roster[:10]), "findings": findings, "checks": g.get("athlete_checks") or [], "source_excerpt": (g.get("source_excerpt") or "")[:900]}
 
-@router.get("/api/v5/trener_docs/upwind_1v1_interpret")
-async def api_upwind_1v1_interpret(
-    coach: str = "Ebobo",
-    boat_class: str = "Оптимист",
-    gap_loa: float = 2.5,
-    rudder_peak_deg: float = 9.0,
-    protect_middle: bool = True,
-    clean_air_ok: bool = True,
-    tws: float = 10.0,
-):
-    g = _cached_json_load("rules_base/upwind_1v1_guide_v1.json", {})
-    roster = (get_trener_roster(coach) or {}).get("athletes") or []
-    findings = []
-    if gap_loa < 1.0:
-        findings.append("Слишком близкий поворот (< 1 LOA): риск нарушения ППГ-25 Пр. 13/15 и потери хода при выходе")
-    elif gap_loa <= 2.0:
-        findings.append("Зона подветренного поворота (lee-bow, 1–2 LOA): важен быстрый разгон, иначе соперник переедет сверху")
-    elif gap_loa <= 5.0 and protect_middle:
-        findings.append("Рабочее свободное прикрытие (2–5 LOA) со стороны центра: контроль дистанции без лишних поворотов")
-    elif not protect_middle:
-        findings.append("Поворот смещён к краю дистанции: соперник получает свободный выход в центр")
-    else:
-        findings.append("Дистанция > 5 LOA: приоритет — скорость и сторона следующего захода ветра, а не дуэль")
-    if rudder_peak_deg > 12.0:
-        findings.append(f"Резкая перекладка руля на оверштаге ({rudder_peak_deg:.0f}°): тормозит корпус в фазе приведения")
-    if not clean_air_ok:
-        findings.append("Лодка в отработанном воздухе: увалиться на 3–5° для разгона или уйти коротким контргалсом")
-    return {"ok": True, "coach": coach, "boat_class": boat_class, "athletes_count": len(roster[:10]), "findings": findings, "checks": g.get("athlete_checks") or [], "source_excerpt": (g.get("source_excerpt") or "")[:900]}
 
 @router.get("/api/v5/trener_docs/prestart_card")
 async def api_prestart_card(phase: str = "all"):
@@ -659,6 +631,7 @@ async def api_engineering_debrief_from_db(
     boat_class: str = "Оптимист",
     venue_type: str = "inland_lake",
     leg_length_m: float = 400.0,
+    era: str = "all",
 ):
     import sqlite3, time as _t
     from race_full_pack_analyzer import enrich_sample, run_engineering_debrief
@@ -683,6 +656,9 @@ async def api_engineering_debrief_from_db(
     sql += " ORDER BY id DESC LIMIT " + ("250" if period == "last_regatta" else "1500")
     raw_rows = [dict(r) for r in conn.execute(sql, tuple(params)).fetchall()]
     conn.close()
+    from sailing_physics_v2 import classify_row_era
+    if era in ("full_computed", "legacy_partial"):
+        raw_rows = [r for r in raw_rows if classify_row_era(r) == era]
     expanded = []
     for r in reversed(raw_rows):
         try:
@@ -863,8 +839,75 @@ async def api_field_experiments_card(sail_number: str = "RUS 110", symptom: str 
         "top_quartile_samples": elite[:5],
     }
 
-@router.get("/api/v5/trener_docs/engineering_debrief_strict", response_model=EngineeringDebriefResponse, tags=["trener_docs"])
+@router.get("/api/v5/trener_docs/engineering_debrief_strict", tags=["trener_docs"])
 async def api_engineering_debrief_strict(sail_number: str = "RUS 110", period: str = "last_regatta", boat_class: str = "Оптимист", venue_type: str = "inland_lake", leg_length_m: float = 400.0):
     d = await api_engineering_debrief_from_db(sail_number=sail_number, period=period, boat_class=boat_class, venue_type=venue_type, leg_length_m=leg_length_m)
     sub = {k: d[k] for k in ("endpoint", "contract_version", "counts", "items") if k in d}
     return EngineeringDebriefResponse.model_validate(sub)
+
+@router.post("/api/v5/trener_docs/rpe_checkin")
+async def api_rpe_checkin(payload: dict):
+    import sqlite3, time as _t
+    rpe = max(1, min(10, int(payload.get("rpe") or 5)))
+    sail = str(payload.get("sail_number") or "RUS 110").strip()
+    rnum = int(payload.get("race_num") or 1)
+    rdate = str(payload.get("race_date") or _t.strftime("%Y-%m-%d"))
+    conn = sqlite3.connect("parus.db")
+    conn.execute("CREATE TABLE IF NOT EXISTS athlete_rpe_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, race_date TEXT, race_num INTEGER, sail_number TEXT, rpe INTEGER, model_stamina_pct REAL, created_at REAL)")
+    conn.execute("INSERT INTO athlete_rpe_logs (race_date, race_num, sail_number, rpe, model_stamina_pct, created_at) VALUES (?, ?, ?, ?, ?, ?)", (rdate, rnum, sail, rpe, payload.get("model_stamina_pct"), _t.time()))
+    recent = conn.execute("SELECT rpe, model_stamina_pct FROM athlete_rpe_logs WHERE sail_number=? ORDER BY id DESC LIMIT 3", (sail,)).fetchall()
+    conn.commit()
+    conn.close()
+    recalibrate = len(recent) == 3 and all(x[0] >= 8 and (x[1] is not None and float(x[1]) > 70.0) for x in recent)
+    return {"ok": True, "sail_number": sail, "rpe": rpe, "recalibrate_fatigue_resistance": recalibrate}
+
+@router.post("/api/v5/trener_docs/wind_map_note")
+async def api_wind_map_note(payload: dict):
+    import sqlite3, time as _t
+    conn = sqlite3.connect("parus.db")
+    conn.execute("CREATE TABLE IF NOT EXISTS prerace_wind_maps (id INTEGER PRIMARY KEY AUTOINCREMENT, race_date TEXT, venue_type TEXT, race_num INTEGER, lane TEXT, twd_avg_deg REAL, shift_span_deg REAL, tws_delta_kts REAL, gust_pct REAL, created_at REAL)")
+    conn.execute(
+        "INSERT INTO prerace_wind_maps (race_date, venue_type, race_num, lane, twd_avg_deg, shift_span_deg, tws_delta_kts, gust_pct, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (str(payload.get("race_date") or _t.strftime("%Y-%m-%d")), str(payload.get("venue_type") or "inland_lake"), int(payload.get("race_num") or 1), str(payload.get("lane") or "center"), payload.get("twd_avg_deg"), payload.get("shift_span_deg"), payload.get("tws_delta_kts"), payload.get("gust_pct"), _t.time()),
+    )
+    conn.commit()
+    conn.close()
+    return {"ok": True}
+
+@router.post("/api/v5/trener_docs/video_clip_mark")
+async def api_video_clip_mark(payload: dict):
+    import sqlite3, time as _t
+    conn = sqlite3.connect("parus.db")
+    conn.execute("CREATE TABLE IF NOT EXISTS stern_video_marks (id INTEGER PRIMARY KEY AUTOINCREMENT, race_num INTEGER, sail_number TEXT, offset_sec REAL, event_tag TEXT, athlete_first_note TEXT, created_at REAL)")
+    conn.execute(
+        "INSERT INTO stern_video_marks (race_num, sail_number, offset_sec, event_tag, athlete_first_note, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        (int(payload.get("race_num") or 1), str(payload.get("sail_number") or "RUS 110").strip(), float(payload.get("offset_sec") or 0.0), str(payload.get("event_tag") or "puff"), str(payload.get("athlete_first_note") or ""), _t.time()),
+    )
+    conn.commit()
+    conn.close()
+    return {"ok": True}
+
+@router.get("/api/v5/trener_docs/realtime_methods_card")
+async def api_realtime_methods_card(sail_number: str = "RUS 110"):
+    import sqlite3
+    kb = _cached_json_load("rules_base/coach_realtime_methods_v1.json", {})
+    conn = sqlite3.connect("parus.db")
+    conn.row_factory = sqlite3.Row
+    rows = [dict(r) for r in conn.execute("SELECT race_num, avg_vmg, heel_std, avg_rudder, date(ts) AS race_date FROM coach_telemetry_logs WHERE avg_hr IS NOT NULL AND sail_number=? AND avg_vmg IS NOT NULL ORDER BY id DESC LIMIT 40", (sail_number,)).fetchall()]
+    conn.close()
+    best = None
+    if rows:
+        in_band = [r for r in rows if r.get("avg_rudder") is not None and 2.0 <= abs(float(r["avg_rudder"])) <= 4.0]
+        pool = in_band or rows
+        best = max(pool, key=lambda r: (float(r.get("avg_vmg") or 0.0), -float(r.get("heel_std") or 99.0)))
+    return {
+        "ok": True,
+        "sail_number": sail_number,
+        "if_then_prestart_max3": (kb.get("if_then_prestart_max3") or [])[:3],
+        "constraints_led_drills": (kb.get("constraints_led_drills") or {}).get("drills") or [],
+        "best_segment": best,
+    }
+
+
+
+
