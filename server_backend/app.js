@@ -317,7 +317,7 @@ window.toggleSim = async function () {
     const btn = document.getElementById("btn-sim");
     const res = await window.apiJson("/api/v5/sim/toggle_live", { method: "POST" });
     if (btn) {
-        btn.textContent = res.running ? "⏹ Стоп Симуляции" : "⚡ Симуляция";
+        if (btn && btn.parentNode) btn.parentNode.removeChild(btn);
         btn.className = res.running ? "btn btn-red btn-sm" : "btn btn-blue btn-sm";
     }
 };

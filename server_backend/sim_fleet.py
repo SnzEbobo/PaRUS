@@ -1,3 +1,13 @@
+import os, sys, fcntl
+ALLOWED_SIMS = ('Simulation_1', 'Sim_10', 'ORIGINAL')
+_lock_fp = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'SIMULATION', 'sim_single.lock'), 'w')
+try:
+    fcntl.flock(_lock_fp.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+except Exception:
+    sys.exit(0)
+_stop_flag = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'SIMULATION', 'stop.flag')
+if os.path.exists(_stop_flag):
+    sys.exit(0)
 from physics_telemetry_loop import build_full_telemetry_row
 import os, json, sys, asyncio, importlib.util
 

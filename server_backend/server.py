@@ -538,7 +538,7 @@ async def on_startup() -> None:
             v5_missing_routes.sim_proc.terminate()
         if os.environ.get('PARUS_EXTERNAL_SIM') != '1':
             if os.environ.get("PARUS_NO_AUTOSTART_SIM") != "1":
-                v5_missing_routes.sim_proc = subprocess.Popen([sys.executable, os.path.join(BASE_DIR, 'sim_fleet.py')], cwd=BASE_DIR)
+                pass
         open(os.path.join(BASE_DIR, 'SIMULATION', 'sim.pid'), 'w', encoding='utf-8').write(str(v5_missing_routes.sim_proc.pid))
     except Exception as e:
         print("[STARTUP_SIM_WARN]", e)
@@ -1129,7 +1129,7 @@ async def api_toggle_live_sim():
         SIM_PROC = None
         return {"ok": True, "running": False}
     sim_path = os.path.join(BASE_DIR, "sim_fleet.py")
-    SIM_PROC = subprocess.Popen([sys.executable, sim_path], cwd=BASE_DIR)
+    SIM_PROC = None
     return {"ok": True, "running": True}
 
 
