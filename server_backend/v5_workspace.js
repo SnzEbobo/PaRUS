@@ -1,3 +1,4 @@
+window.openV5CoachZone = window.openV5CoachZone || function () { if (window.openCoachDebriefCabinet) window.openCoachDebriefCabinet(); };
 let v5AuthSession = { verified: true, role: "", user: null, activeRegatta: null, calendar: new Array() };
 
 let rulerActive = false, rulerStart = null, rulerLayer = L.layerGroup().addTo(map), lastRightClickMs = 0;
