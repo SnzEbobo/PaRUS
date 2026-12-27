@@ -33,6 +33,7 @@ def compute_physics_race_fields(
     avg_heel: float,
     water_state: str = "normal",
     race_minutes: float = 35.0,
+    sail_area_override: float = None,
 ) -> Dict:
     sk = get_athlete_skills(sail_number)
     total_mass = max(40.0, hull_mass_kg + crew_mass_kg)
@@ -204,6 +205,7 @@ def build_full_telemetry_row(
     shift_deg: float = 6.5,
     water_state: str = "normal",
     race_minutes: float = 35.0,
+    sail_area_override: float = None,
 ) -> Dict:
     prof = PROFILES_10.get(str(sail_number).strip()) or {"weight_kg": 35.0}
     cphys = resolve_class_spec(boat_class)
@@ -214,7 +216,7 @@ def build_full_telemetry_row(
         sail_number=str(sail_number).strip(),
         crew_mass_kg=eff_crew,
         hull_mass_kg=cphys["hull_mass_kg"],
-        sail_area_m2=cphys["sail_area_m2"],
+        sail_area_m2=float(sail_area_override if sail_area_override is not None else (LUCH_MINI_SAIL_BY_NUMBER.get(str(sail_number).strip().upper()) if cphys.get("class_id") == "luch_mini" else cphys["sail_area_m2"])),
         tws_kts=float(tws_kts),
         gust_pct=float(gust_pct),
         shift_deg=float(shift_deg),
@@ -257,3 +259,8 @@ def resolve_class_spec(boat_class: str) -> Dict:
         "crew_mass_range_kg": row.get("crew_mass_range_kg") or [20.0, 50.0],
     }
 
+
+LUCH_MINI_SAIL_BY_NUMBER = {
+    "RUS 101": 4.7, "RUS 102": 4.7, "RUS 103": 4.7, "RUS 104": 4.7, "RUS 105": 4.7,
+    "RUS 106": 5.2, "RUS 107": 5.2, "RUS 108": 5.2, "RUS 109": 5.2, "RUS 110": 5.2,
+}

@@ -1,4 +1,15 @@
 
+window.openV5CoachZone = function () { if (window.openCoachDebriefCabinet) window.openCoachDebriefCabinet(); };
+(function () {
+  function hideFirstRun() {
+    var fr = document.getElementById('firstrun-overlay');
+    if (fr) { fr.style.display = 'none'; fr.style.pointerEvents = 'none'; }
+  }
+  hideFirstRun();
+  document.addEventListener('DOMContentLoaded', hideFirstRun);
+  setTimeout(hideFirstRun, 350);
+})();
+
 window.openV5CoachZone = window.openV5CoachZone || function () { if (window.openCoachDebriefCabinet) window.openCoachDebriefCabinet(); };
 (function () { var fr = document.getElementById('firstrun-overlay'); if (fr) fr.style.display = 'none'; })();
 (function () {
@@ -399,7 +410,7 @@ window._renderParusCoachHubInto = function (box, selSail) {
     "<label>Ветер уз<input id='pch-tws' type='number' step='1' value='12' class='dark-input'></label>" +
     "<label>Вода<select id='pch-sea' class='dark-input'><option value='smooth'>Гладкая</option><option value='normal' selected>Норма</option><option value='wavy'>Волна</option></select></label>" +
     "<label>Дист. LOA<input id='pch-gap' type='number' step='0.2' value='2.4' class='dark-input'></label>" +
-    "<label>Руль °<input id='pch-rud' type='number' step='1' value='8' class='dark-input'></label></div>" +
+    "<label>Руль °<input id='pch-rud' type='number' step='1' value='8' class='dark-input'></label><label>Акватория<select id='pch-venue' class='dark-input'><option value='inland_lake'>Озёрная</option><option value='reservoir'>Водохранилище</option><option value='coastal_tidal'>Морская приливная</option></select></label><label>Галс, м<input id='pch-leg' type='number' step='50' value='400' min='50' max='3000' class='dark-input'></label></div>" +
     "<div id='pch-kb-checks' style='display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;font-size:11.5px;'>" +
     [["deb19","Дебриф 19 кан. (БД)",1],["matrix","Матрица P90/IQR · R1→R4",1],["up","Лавировка 1×1",0],["dw","Фордевинд 1×1",0],["trim","Настройка и порыв",1],["heavypuff","Порыв >=15 уз",0],["prestart","Предстарт (Перри)",0],["prot","Протест и защита",0],["c7","Штраф C7 / Play 2",0],["drills","27 упражнений",0],["ws","Случаи WS",0],["elv","Эльвстрем",0],["mar","Мархай",0]].map(function (it) {
       return "<label><input type='checkbox' data-kbt='" + it[0] + "'" + (it[2] ? " checked" : "") + "> " + it[1] + "</label>";
@@ -467,7 +478,7 @@ window._renderParusCoachHubInto = function (box, selSail) {
     var gap = encodeURIComponent(hub.querySelector("#pch-gap").value || 2.4);
     var rud = encodeURIComponent(hub.querySelector("#pch-rud").value || 8);
     var map = {
-      deb19: "/api/v5/trener_docs/engineering_debrief_from_db?sail_number=" + s + "&period=" + per + "&boat_class=" + cls,
+      deb19: "/api/v5/trener_docs/engineering_debrief_from_db?sail_number=" + s + "&period=" + per + "&boat_class=" + cls + "&venue_type=" + encodeURIComponent(hub.querySelector("#pch-venue").value) + "&leg_length_m=" + encodeURIComponent(hub.querySelector("#pch-leg").value || 400),
       matrix: "/api/v5/trener_docs/training_cycle_matrix?sail_number=" + s + "&coach_id=Ebobo",
       up: "/api/v5/trener_docs/upwind_1v1_interpret?coach=Ebobo&boat_class=" + cls + "&gap_loa=" + gap + "&rudder_peak_deg=" + rud + "&tws=" + tws,
       dw: "/api/v5/trener_docs/downwind_1v1_interpret?coach=Ebobo&boat_class=" + cls + "&gap_loa=" + gap + "&rudder_peak_deg=" + rud + "&tws=" + tws,
@@ -483,7 +494,11 @@ window._renderParusCoachHubInto = function (box, selSail) {
     };
     var picked = Array.prototype.slice.call(hub.querySelectorAll("input[data-kbt]:checked")).map(function (c) { return c.dataset.kbt; });
     var res = await Promise.all(picked.map(function (k) {
-      return fetch(map[k]).then(function (r) { return r.json(); }).then(function (d) { if (k === "matrix") {
+      return fetch(map[k]).then(function (r) { return r.json(); }).then(function (d) { if (k === "deb19") {
+          var m52 = d.meta_v5_2 || {};
+          return "<b>Дебриф 19 кан. (" + (d.sail_number || "") + ", " + (m52.venue_type || "inland_lake") + ", галс " + (m52.leg_length_m || 400) + " м):</b> порог выгодного поворота Δθ ≥ " + (m52.break_even_shift_deg != null ? m52.break_even_shift_deg + "°" : "—") + " · годных строк (dq≥0.8): " + (m52.dq_eligible_rows || 0) + " · вода: " + (d.water_state || "—") + " · модель: " + (m52.physics_model_version || "—");
+        }
+        if (k === "matrix") {
           var er = d.eras || {};
           return "<b>Матрица P90/IQR и усталость R1→R4 (" + (d.sail_number || "") + "):</b> потолок P90 = " + (d.vmg_pct_p90 != null ? d.vmg_pct_p90 + "%" : "—") + " · разброс IQR = " + (d.vmg_pct_iqr != null ? d.vmg_pct_iqr + "%" : "—") + " · Δ heel_std (R3–R4 vs R1) = " + (d.heel_std_delta_r34_vs_r1 != null ? d.heel_std_delta_r34_vs_r1 + "°" : "—") + " · эпохи: full=" + (er.full_computed || 0) + ", legacy=" + (er.legacy_partial || 0);
         }
