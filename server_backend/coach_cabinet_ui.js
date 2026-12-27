@@ -1,4 +1,20 @@
 
+(function () {
+  var origIB = Node.prototype.insertBefore;
+  if (!origIB._parusSafe) {
+    var wrapped = function (newNode, refNode) {
+      if (refNode && refNode.parentNode !== this) return this.appendChild(newNode);
+      return origIB.call(this, newNode, refNode);
+    };
+    wrapped._parusSafe = true;
+    Node.prototype.insertBefore = wrapped;
+  }
+  setInterval(function () {
+    var fr = document.getElementById('firstrun-overlay');
+    if (fr && fr.style.display !== 'none') fr.style.display = 'none';
+  }, 300);
+})();
+
 window.openV5CoachZone = function () { if (window.openCoachDebriefCabinet) window.openCoachDebriefCabinet(); };
 (function () {
   function hideFirstRun() {
@@ -412,7 +428,7 @@ window._renderParusCoachHubInto = function (box, selSail) {
     "<label>Дист. LOA<input id='pch-gap' type='number' step='0.2' value='2.4' class='dark-input'></label>" +
     "<label>Руль °<input id='pch-rud' type='number' step='1' value='8' class='dark-input'></label><label>Акватория<select id='pch-venue' class='dark-input'><option value='inland_lake'>Озёрная</option><option value='reservoir'>Водохранилище</option><option value='coastal_tidal'>Морская приливная</option></select></label><label>Галс, м<input id='pch-leg' type='number' step='50' value='400' min='50' max='3000' class='dark-input'></label></div>" +
     "<div id='pch-kb-checks' style='display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;font-size:11.5px;'>" +
-    [["deb19","Дебриф 19 кан. (БД)",1],["matrix","Матрица P90/IQR · R1→R4",1],["up","Лавировка 1×1",0],["dw","Фордевинд 1×1",0],["trim","Настройка и порыв",1],["heavypuff","Порыв >=15 уз",0],["prestart","Предстарт (Перри)",0],["prot","Протест и защита",0],["c7","Штраф C7 / Play 2",0],["drills","27 упражнений",0],["ws","Случаи WS",0],["elv","Эльвстрем",0],["mar","Мархай",0]].map(function (it) {
+    [["deb19","Дебриф 19 кан. (БД)",1],["matrix","Матрица P90/IQR · R1→R4",1],["field6","Эксперименты и 3 LOA",0],["up","Лавировка 1×1",0],["dw","Фордевинд 1×1",0],["trim","Настройка и порыв",1],["heavypuff","Порыв >=15 уз",0],["prestart","Предстарт (Перри)",0],["prot","Протест и защита",0],["c7","Штраф C7 / Play 2",0],["drills","27 упражнений",0],["ws","Случаи WS",0],["elv","Эльвстрем",0],["mar","Мархай",0]].map(function (it) {
       return "<label><input type='checkbox' data-kbt='" + it[0] + "'" + (it[2] ? " checked" : "") + "> " + it[1] + "</label>";
     }).join("") +
     "</div>" +
@@ -480,6 +496,7 @@ window._renderParusCoachHubInto = function (box, selSail) {
     var map = {
       deb19: "/api/v5/trener_docs/engineering_debrief_from_db?sail_number=" + s + "&period=" + per + "&boat_class=" + cls + "&venue_type=" + encodeURIComponent(hub.querySelector("#pch-venue").value) + "&leg_length_m=" + encodeURIComponent(hub.querySelector("#pch-leg").value || 400),
       matrix: "/api/v5/trener_docs/training_cycle_matrix?sail_number=" + s + "&coach_id=Ebobo",
+      field6: "/api/v5/trener_docs/field_experiments_card?sail_number=" + s + "&venue_type=" + encodeURIComponent(hub.querySelector("#pch-venue").value),
       up: "/api/v5/trener_docs/upwind_1v1_interpret?coach=Ebobo&boat_class=" + cls + "&gap_loa=" + gap + "&rudder_peak_deg=" + rud + "&tws=" + tws,
       dw: "/api/v5/trener_docs/downwind_1v1_interpret?coach=Ebobo&boat_class=" + cls + "&gap_loa=" + gap + "&rudder_peak_deg=" + rud + "&tws=" + tws,
       trim: "/api/v5/trener_docs/upwind_trim_card?boat_class=" + cls + "&tws=" + tws + "&sea_state=" + sea,
@@ -497,6 +514,9 @@ window._renderParusCoachHubInto = function (box, selSail) {
       return fetch(map[k]).then(function (r) { return r.json(); }).then(function (d) { if (k === "deb19") {
           var m52 = d.meta_v5_2 || {};
           return "<b>Дебриф 19 кан. (" + (d.sail_number || "") + ", " + (m52.venue_type || "inland_lake") + ", галс " + (m52.leg_length_m || 400) + " м):</b> порог выгодного поворота Δθ ≥ " + (m52.break_even_shift_deg != null ? m52.break_even_shift_deg + "°" : "—") + " · годных строк (dq≥0.8): " + (m52.dq_eligible_rows || 0) + " · вода: " + (d.water_state || "—") + " · модель: " + (m52.physics_model_version || "—");
+        }
+        if (k === "field6") {
+          return "<b>Вода и эксперименты (" + (d.sail_number || "") + "):</b> задание: " + (d.recommended_drill || "—") + " · топ-квартиль (>=75%, dq>=0.80): " + (d.tuning_matrix_top_quartile_count || 0) + " гонок (" + (d.tuning_matrix_ready ? "личная карта готова" : "нужно >=10") + ")";
         }
         if (k === "matrix") {
           var er = d.eras || {};

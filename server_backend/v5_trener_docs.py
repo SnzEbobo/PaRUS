@@ -656,6 +656,8 @@ async def api_engineering_debrief_from_db(
     sail_number: str = "RUS 101",
     period: str = "last_regatta",
     boat_class: str = "Оптимист",
+    venue_type: str = "inland_lake",
+    leg_length_m: float = 400.0,
 ):
     import sqlite3, time as _t
     from race_full_pack_analyzer import enrich_sample, run_engineering_debrief
@@ -701,7 +703,7 @@ async def api_engineering_debrief_from_db(
     from sailing_physics_v2 import compute_dq_score, compute_model_hashes, tack_break_even_shift_deg
     dq_rows = [r for r in raw_rows if compute_dq_score(r) >= 0.8]
     _loss = float((raw_rows[0].get("avg_tack_loss_m") if raw_rows else None) or 1.6)
-    res["meta_v5_2"] = {**compute_model_hashes("optimist"), "venue_type": "inland_lake", "dq_eligible_rows": len(dq_rows), "dq_rejected_rows": len(raw_rows) - len(dq_rows), "break_even_shift_deg_400m": tack_break_even_shift_deg(_loss, 400.0)}
+    res["meta_v5_2"] = {**compute_model_hashes("optimist"), "venue_type": venue_type, "leg_length_m": float(leg_length_m), "dq_eligible_rows": len(dq_rows), "dq_rejected_rows": len(raw_rows) - len(dq_rows), "break_even_shift_deg": tack_break_even_shift_deg(_loss, float(leg_length_m))}
     res["cohort_diagnosis"] = diagnose_cohort_row(raw_rows[0], dq_rows or raw_rows) if raw_rows else {}
     res["sail_number"] = sail_number
     res["period"] = period
@@ -798,3 +800,51 @@ async def api_training_cycle_matrix(sail_number: str = "RUS 110", coach_id: str 
     fatigue_delta = round((sum(r34) / len(r34)) - (sum(r1) / len(r1)), 2) if (r1 and r34) else None
     eras = {e: sum(1 for r in mine if classify_row_era(r) == e) for e in ("full_computed", "legacy_partial")}
     return {"ok": True, "sail_number": sail_number, "coach_id": coach_id, "eras": eras, "vmg_pct_p90": p90, "vmg_pct_iqr": iqr, "heel_std_delta_r34_vs_r1": fatigue_delta, "ab_notes": ab_notes}
+
+@router.post("/api/v5/trener_docs/post_finish_voice")
+async def api_post_finish_voice(payload: dict):
+    import sqlite3, time as _t
+    conn = sqlite3.connect("parus.db")
+    conn.execute("CREATE TABLE IF NOT EXISTS post_finish_voice_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, race_date TEXT, race_num INTEGER, sail_number TEXT, speed_feel TEXT, worked_decision TEXT, external_blocker TEXT, created_at REAL)")
+    conn.execute(
+        "INSERT INTO post_finish_voice_notes (race_date, race_num, sail_number, speed_feel, worked_decision, external_blocker, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (str(payload.get("race_date") or _t.strftime("%Y-%m-%d")), int(payload.get("race_num") or 1), str(payload.get("sail_number") or "RUS 101").strip(), str(payload.get("speed_feel") or ""), str(payload.get("worked_decision") or ""), str(payload.get("external_blocker") or ""), _t.time()),
+    )
+    conn.commit()
+    conn.close()
+    return {"ok": True}
+
+@router.get("/api/v5/trener_docs/field_experiments_card")
+async def api_field_experiments_card(sail_number: str = "RUS 110", symptom: str = "unstable_heel_cv", venue_type: str = "inland_lake"):
+    import sqlite3
+    from sailing_physics_v2 import compute_dq_score, percentile_rank
+    kb = _cached_json_load("rules_base/coach_field_experiments_v1.json", {})
+    drills = kb.get("trigger_drills_10_15m") or {}
+    drill_text = drills.get(symptom) or next(iter(drills.values()), "")
+    conn = sqlite3.connect("parus.db")
+    conn.row_factory = sqlite3.Row
+    rows = [dict(r) for r in conn.execute("SELECT id, race_num, sail_number, avg_sog, avg_vmg, avg_heel, avg_rudder, sail_camber_pct, sail_twist_deg, compact_track_json, date(ts) AS race_date FROM coach_telemetry_logs").fetchall()]
+    conn.close()
+    by_race = {}
+    for r in rows:
+        if r.get("avg_vmg") is not None and compute_dq_score(r) >= 0.80:
+            by_race.setdefault((r["race_date"], r["race_num"]), []).append(float(r["avg_vmg"]))
+    elite = []
+    for r in rows:
+        if r.get("sail_number") != sail_number or compute_dq_score(r) < 0.80:
+            continue
+        p = percentile_rank(r.get("avg_vmg"), by_race.get((r["race_date"], r["race_num"]), []))
+        if p is not None and p >= 75.0:
+            elite.append({"race_num": r["race_num"], "vmg_pct": p, "camber": r.get("sail_camber_pct"), "twist": r.get("sail_twist_deg")})
+    return {
+        "ok": True,
+        "sail_number": sail_number,
+        "venue_type": venue_type,
+        "recommended_drill": drill_text,
+        "pair_rabbit_swap": kb.get("pair_rabbit_swap") or {},
+        "mark_zone_3loa": kb.get("mark_zone_3loa") or {},
+        "blind_instruments_cycle": kb.get("blind_instruments_cycle") or {},
+        "tuning_matrix_top_quartile_count": len(elite),
+        "tuning_matrix_ready": len(elite) >= 10,
+        "top_quartile_samples": elite[:5],
+    }

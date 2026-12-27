@@ -53,5 +53,71 @@
       "max_sog зависит от ветра (tws_kts / 12.0)^0.35 и gust_pct без штрафа за средний крен avg_heel"
     ],
     "anti_circularity_rule": "9 расчётных столбцов помечаются model_estimated и не трактуются как независимое подтверждение поломки паруса или усталости"
+  },
+  "coach_field_experiments_v1": {
+    "doc_id": "coach_field_experiments_v1",
+    "status": "canon_truth",
+    "pair_rabbit_swap": {
+      "lateral_gap_loa": [
+        3,
+        4
+      ],
+      "leg_minutes": 3,
+      "swap_helm_without_retrim": true,
+      "rule": "Если прирост avg_vmg и avg_heel переехал со спортсменом — причина в технике; если остался за корпусом — проверять парус, шверт, перо руля и днище"
+    },
+    "mark_zone_3loa": {
+      "entry_loa": 3,
+      "exit_after_sec": 20,
+      "metrics": [
+        "arc_speed_retention",
+        "sail_reset_to_95pct_sec",
+        "port_approach_traffic_share"
+      ]
+    },
+    "blind_instruments_cycle": {
+      "segments": 3,
+      "segment_minutes": 4,
+      "target_rudder_deg": [
+        2.0,
+        4.0
+      ],
+      "steps": [
+        "Открытый экран: запомнить колдунчики, звук воды и усилие на румпеле",
+        "Закрытый экран: устная оценка крена, порывов и фазы shift_deg",
+        "На берегу: сверка самооценки с фактическим логом"
+      ]
+    },
+    "trigger_drills_10_15m": {
+      "unstable_heel_cv": "Стакан воды (5 мин лавировки, коридор крена ±2° за счёт шкота и корпуса раньше руля)",
+      "heavy_helm_deg": "Два пальца на удлинителе (спокойная вода, выравнивание весом и подтравливание грота вместо борьбы рулём)",
+      "late_shift_reaction": "Компасный коридор (оверштаг только по команде или при подтверждённом заходе > Δθ_min)",
+      "wavy_vmg_drop": "Чередование 2 мин острого угла и 2 мин полного хода через волну со сравнением avg_vmg"
+    },
+    "post_finish_voice_5min": {
+      "window_minutes": 5,
+      "key": [
+        "race_date",
+        "race_num",
+        "sail_number"
+      ],
+      "fields": [
+        "speed_feel",
+        "worked_decision",
+        "external_blocker"
+      ]
+    },
+    "personal_tuning_matrix": {
+      "min_clean_races": 10,
+      "target_clean_races": 15,
+      "min_dq_score": 0.8,
+      "min_vmg_percentile": 75.0,
+      "wind_bands": [
+        "слабый",
+        "средний",
+        "переходный",
+        "свежий"
+      ]
+    }
   }
 }
