@@ -696,7 +696,9 @@ async def api_engineering_debrief_from_db(
     enriched = expanded
     res = run_engineering_debrief(enriched, boat_class)
     from sailing_physics_v2 import build_engineering_debrief_payload
+    from sailing_physics_v2 import diagnose_cohort_row
     res["era_debrief"] = build_engineering_debrief_payload(raw_rows[:30])
+    res["cohort_diagnosis"] = diagnose_cohort_row(raw_rows[0], raw_rows) if raw_rows else {}
     res["sail_number"] = sail_number
     res["period"] = period
     res["db_rows_loaded"] = len(raw_rows)

@@ -43,7 +43,8 @@ def compute_physics_race_fields(
     heel_rad = math.radians(max(2.0, abs(avg_heel)))
     aero_moment_nm = q_dyn * 1.25 * sail_area_m2 * 1.85 * math.cos(heel_rad)
     righting_cap_nm = (hull_mass_kg * 0.28 + crew_mass_kg * 0.72) * 0.70 * 9.81
-    load_ratio = min(1.6, aero_moment_nm / max(40.0, righting_cap_nm))
+    _raw_lr = aero_moment_nm / max(40.0, righting_cap_nm)
+    load_ratio = _raw_lr if _raw_lr <= 1.4 else (1.4 + math.log1p(_raw_lr - 1.4))
 
     light_depower = max(0.0, load_ratio - 0.85) * (0.85 + 0.35 * sk["gust_trim"])
     wave_draft = 1.4 if water_state == "wavy" else (-0.6 if water_state == "smooth" else 0.0)

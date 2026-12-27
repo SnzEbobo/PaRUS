@@ -1,3 +1,6 @@
+
+window.openV5CoachZone = window.openV5CoachZone || function () { if (window.openCoachDebriefCabinet) window.openCoachDebriefCabinet(); };
+(function () { var fr = document.getElementById('firstrun-overlay'); if (fr) fr.style.display = 'none'; })();
 (function () {
   var NAMES = {
     "RUS 101": "Соколов Егор",
@@ -330,7 +333,7 @@ setInterval(function () {
   tb.style.marginLeft = '6px';
   tb.textContent = 'Кабинет тренера (Ebobo)';
   tb.onclick = function () { if (window.openCoachDebriefCabinet) window.openCoachDebriefCabinet(); };
-  anchor.parentNode.insertBefore(tb, anchor.nextSibling);
+  if (anchor.nextSibling && anchor.nextSibling.parentNode === anchor.parentNode) anchor.parentNode.insertBefore(tb, anchor.nextSibling); else anchor.parentNode.appendChild(tb);
 }, 400);
 
 (function(){
@@ -359,7 +362,7 @@ setInterval(function () {
       if (typeof window.openCoachDebriefCabinet === 'function') window.openCoachDebriefCabinet();
       else if (typeof window.openTrenerCabinet === 'function') window.openTrenerCabinet('Ebobo');
     };
-    anchor.parentNode.insertBefore(b, anchor.nextSibling);
+    if (anchor.nextSibling && anchor.nextSibling.parentNode === anchor.parentNode) anchor.parentNode.insertBefore(b, anchor.nextSibling); else anchor.parentNode.appendChild(b);
   }
   setInterval(mountCoachTabAnyTag, 350);
 })();

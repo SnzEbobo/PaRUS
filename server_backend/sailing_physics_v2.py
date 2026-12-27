@@ -127,3 +127,60 @@ def build_engineering_debrief_payload(rows: List[Dict]) -> Dict:
         "physics_model_rows": len(full_rows),
         "debrief_rows": [{"id": r.get("id"), "race_num": r.get("race_num"), **r["_diag"]} for r in tagged],
     }
+
+KTS_TO_MS = 0.5144
+DEFAULT_RACE_SECONDS = 2100.0
+
+def cohort_key(row: Dict) -> tuple:
+    return (row.get("race_num"), row.get("water_state") or "unknown")
+
+def percentile_rank(value, peer_values: List[float]):
+    if value is None or not peer_values:
+        return None
+    v_f = float(value)
+    below = sum(1 for v in peer_values if v < v_f)
+    equal = sum(1 for v in peer_values if v == v_f)
+    return round(100.0 * (below + 0.5 * equal) / len(peer_values), 1)
+
+def median_or_none(values: List[float]):
+    if not values:
+        return None
+    ordered = sorted(values)
+    mid = len(ordered) // 2
+    if len(ordered) % 2 == 1:
+        return float(ordered[mid])
+    return 0.5 * (ordered[mid - 1] + ordered[mid])
+
+def diagnose_cohort_row(row: Dict, fleet_rows: List[Dict], race_minutes: float = 35.0) -> Dict:
+    era = classify_row_era(row)
+    key = cohort_key(row)
+    peers = [r for r in fleet_rows if cohort_key(r) == key]
+    race_seconds = race_minutes * 60.0 if race_minutes > 0 else DEFAULT_RACE_SECONDS
+    peer_vmg = [float(r["avg_vmg"]) for r in peers if r.get("avg_vmg") is not None]
+    peer_tack_loss = [float(r["avg_tack_loss_m"]) for r in peers if r.get("avg_tack_loss_m") is not None]
+    peer_tacks = [float(r["tacks_count"]) for r in peers if classify_row_era(r) == "full_computed" and r.get("tacks_count") is not None]
+    vmg_pct = percentile_rank(row.get("avg_vmg"), peer_vmg)
+    raw_tack_pct = percentile_rank(row.get("avg_tack_loss_m"), peer_tack_loss)
+    tack_clean_pct = None if raw_tack_pct is None else round(100.0 - raw_tack_pct, 1)
+    vmg_ref = median_or_none(peer_vmg)
+    vmg_delta_m = round((float(row["avg_vmg"]) - vmg_ref) * KTS_TO_MS * race_seconds, 1) if (row.get("avg_vmg") is not None and vmg_ref is not None) else None
+    tack_loss_ref = median_or_none(peer_tack_loss)
+    tacks_used = row.get("tacks_count") if era == "full_computed" else median_or_none(peer_tacks)
+    tack_loss_source = "row_tacks_count" if (era == "full_computed" and row.get("tacks_count") is not None) else "fleet_median_tacks"
+    tack_delta_m = round((tack_loss_ref - float(row["avg_tack_loss_m"])) * float(tacks_used), 1) if (row.get("avg_tack_loss_m") is not None and tack_loss_ref is not None and tacks_used is not None) else None
+    findings = []
+    if vmg_pct is not None and vmg_pct < 25.0:
+        findings.append(["fleet_vmg_lag", f"p={vmg_pct}, delta_m={vmg_delta_m}"])
+    if tack_clean_pct is not None and tack_clean_pct < 25.0:
+        findings.append(["fleet_tack_loss_lag", f"p={tack_clean_pct}, delta_m={tack_delta_m}"])
+    if era == "full_computed" and row.get("sail_twist_deg") is not None and float(row["sail_twist_deg"]) > 15.0:
+        findings.append(["model_estimated_high_twist", f"sail_twist_deg={row['sail_twist_deg']}"])
+    return {
+        "schema_era": era,
+        "cohort": {"race_num": key[0], "water_state": key[1], "cohort_n": len(peers)},
+        "fleet_percentiles": {"avg_vmg_pct": vmg_pct, "tack_clean_pct": tack_clean_pct},
+        "distance_impact_m": {"vmg_vs_median_m": vmg_delta_m, "tack_vs_median_m": tack_delta_m, "tack_loss_source": tack_loss_source},
+        "computed_cols_source": "none_legacy_null" if era == "legacy_partial" else "model_estimated",
+        "findings": findings,
+    }
+
