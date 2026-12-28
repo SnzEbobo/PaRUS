@@ -691,7 +691,9 @@ async def api_engineering_debrief_from_db(
     from sailing_physics_v2 import detect_tactical_episodes, compute_clean_balance_breakdown
     from sailing_physics_v2 import extract_judge_tactical_context, evaluate_assigned_drills
     _jctx = extract_judge_tactical_context("parus.db", sail_number, raw_rows[0].get("race_num")) if raw_rows else {}
-    _jctx["shift_deg"] = 6.5
+    _wcfg = _cached_json_load("SIMULATION/wind_config.json", {})
+    if _wcfg.get("shift_deg") is not None:
+        _jctx["shift_deg"] = float(_wcfg["shift_deg"])
     _eps = detect_tactical_episodes(raw_rows[0], _jctx, leg_length_m=float(leg_length_m)) if raw_rows else []
     res["judge_context"] = _jctx
     res["drill_verification"] = evaluate_assigned_drills(raw_rows, res.get("recommended_drills") or [])
