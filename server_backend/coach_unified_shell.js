@@ -166,7 +166,7 @@
     .then(function (d) { if (d && typeof d === "object") window.__parusBaseMath = d; })
     .catch(function () {});
 
-  window.compareSailSetsMN = function (rows, setA, setB, metricKey) {
+  window._compareSailSetsMN_prev = function (rows, setA, setB, metricKey) {
     var pick = function (ids) {
       var map = {};
       ids.forEach(function (x) { map[String(x).trim().toUpperCase()] = true; });
@@ -671,8 +671,10 @@ window.__parusKbIndex = {"abc_cruising_basics_part1.json":{"title":"abc cruising
       d.textContent = line;
       card.appendChild(d);
     });
-    card.style.left = Math.min(window.innerWidth - 332, Math.max(8, x + 10)) + "px";
-    card.style.top = Math.min(window.innerHeight - 150, Math.max(8, y + 10)) + "px";
+    card.style.left = "auto";
+    card.style.top = "auto";
+    card.style.right = "14px";
+    card.style.bottom = "14px";
     card.style.display = "block";
   }
   document.addEventListener("pointerenter", function (e) {
@@ -736,3 +738,25 @@ window.__parusKbIndex = {"abc_cruising_basics_part1.json":{"title":"abc cruising
   };
 })();
 
+
+window._parusRuCol = function (k) {
+  var m = {
+    avg_sog: 'SOG ср., уз', max_sog: 'SOG макс., уз', avg_vmg: 'VMG ср., уз',
+    avg_heel: 'рен, °', heel_std: 'С крена, °', avg_rudder: 'уль ср., °',
+    tacks_count: 'овороты, шт', avg_tack_loss_m: 'отеря/пов., м',
+    avg_hr: 'ульс ср.', max_hr: 'ульс макс.', avg_power_w: 'ощность, т',
+    stamina_end_pct: 'апас сил, %', pumping_count: 'ампинг, шт', pump: 'ампинг, шт'
+  };
+  return m[k] || k;
+};
+(function () {
+  function fixRawHeaders() {
+    document.querySelectorAll('th').forEach(function (th) {
+      var k = (th.textContent || '').trim();
+      var ru = window._parusRuCol(k);
+      if (ru !== k) th.textContent = ru;
+    });
+  }
+  setTimeout(fixRawHeaders, 300);
+  setInterval(fixRawHeaders, 900);
+})();
