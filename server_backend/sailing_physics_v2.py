@@ -222,27 +222,13 @@ def detect_penalty_turns(hdg_series: Sequence[float]) -> Dict[str, int]:
             acc = 0.0
     return {"penalty_turns": t360 + 2 * t720, "turns_360": t360, "turns_720": t720}
 
-def tack_break_even_shift_deg(avg_tack_loss_m: float, leg_length_m: float = 400.0) -> float:
-    ratio = max(0.0, min(0.99, float(avg_tack_loss_m) / max(10.0, float(leg_length_m))))
+def tack_break_even_shift_deg(avg_tack_loss_m: float, leg_length_m: float = 400.0, beat_angle_deg: float = 44.8) -> float:
+    sin_b = max(0.35, math.sin(math.radians(float(beat_angle_deg))))
+    ratio = max(0.0, min(0.99, float(avg_tack_loss_m) / (max(10.0, float(leg_length_m)) * sin_b)))
     return round(math.degrees(math.asin(ratio)), 2)
 
 def compute_dq_score(row: Dict) -> float:
-    score = 1.0
-    sog = row.get("avg_sog")
-    vmg = row.get("avg_vmg")
-    heel = row.get("avg_heel")
-    rud = row.get("avg_rudder")
-    if sog is None or float(sog) <= 0.0:
-        score -= 0.45
-    elif vmg is not None and float(vmg) > float(sog) * 1.02:
-        score -= 0.35
-    if heel is not None and abs(float(heel)) > 45.0:
-        score -= 0.25
-    if rud is not None and abs(float(rud)) > 35.0:
-        score -= 0.20
-    if row.get("compact_track_json") in (None, "", "[]"):
-        score -= 0.15
-    return round(max(0.0, min(1.0, score)), 3)
+    return compute_dq_with_flags(row)[0]
 
 def upsert_telemetry_meta(db_path: str, log_id: int, meta: Dict) -> None:
     conn = sqlite3.connect(db_path)
@@ -475,10 +461,199 @@ def build_engineering_debrief_response(rows: List[Dict], specs: Dict, row_meta_b
                 "findings": [{"code": c, "evidence": ev} for c, ev in findings],
             },
             "drills": drills,
+            **({"coach_notes": extra["coach_notes"]} if extra.get("coach_notes") is not None else {}),
         })
     return {
         "endpoint": "/api/v5/trener_docs/engineering_debrief_from_db",
         "contract_version": "debrief_v5.2",
         "counts": {"total": len(rows), "full_computed": full_count, "legacy_partial": legacy_count, "cohort_eligible": len(eligible_fleet)},
         "items": items,
+    }
+# PARUS_CLEAN_BALANCE_V1
+import math
+
+KTS_TO_MS = 0.5144
+TACTICAL_KB_MAP = {
+    "start": ("RRS 26, 27.1, 29.1, 30.1-30.4", "prestart_guide_v1.json", "ws_casebook_index_v1.json"),
+    "shifts": ("RRS 10, 11", "meteo_wind_analytics_2026.json", "BASE_SAILING_MATH_1.json"),
+    "laylines": ("RRS 18.2, 18.3", "upwind_1v1_guide_v1.json", "ws_casebook_index_v1.json"),
+    "upwind_downwind": ("RRS 10, 11, 12, 17", "downwind_1v1_guide_v1.json", "elvstrom_technique_index_v1.json"),
+    "marks_gates": ("RRS 18.1-18.4, 28", "ws_casebook_index_v1.json", "drill_rules_matrix_v1.json"),
+    "finish": ("RRS 28, Definition Finish", "match_playbook_4ed_v1.json", "ws_casebook_index_v1.json"),
+    "team_match": ("RRS Appendix C, Appendix D", "ws_team_racing_callbook_2025.json", "ws_match_racing_callbook_2025.json"),
+}
+
+def _to_float(val, default=0.0):
+    if val is None or isinstance(val, bool):
+        return float(default)
+    try:
+        num = float(val)
+        return num if math.isfinite(num) else float(default)
+    except (TypeError, ValueError):
+        return float(default)
+
+def _median(vals):
+    clean = sorted(v for v in vals if math.isfinite(v))
+    if not clean:
+        return 0.0
+    m = len(clean) // 2
+    return clean[m] if len(clean) % 2 == 1 else 0.5 * (clean[m - 1] + clean[m])
+
+def compute_break_even_shift(avg_tack_loss_m, leg_length_m=120.0, beat_angle_deg=44.8):
+    loss = max(0.0, _to_float(avg_tack_loss_m, 1.6))
+    leg = max(10.0, _to_float(leg_length_m, 120.0))
+    sin_b = max(0.35, math.sin(math.radians(_to_float(beat_angle_deg, 44.8))))
+    return round(math.degrees(math.asin(max(0.0, min(0.99, loss / (leg * sin_b))))), 2)
+
+def detect_tactical_episodes(row, context=None, leg_length_m=120.0):
+    ctx = context if isinstance(context, dict) else {}
+    leg = max(10.0, _to_float(ctx.get("leg_length_m", leg_length_m), 120.0))
+    beat = _to_float(ctx.get("beat_angle_deg", 44.8), 44.8)
+    tack_loss = max(0.0, _to_float(row.get("avg_tack_loss_m"), 1.6))
+    race_s = max(60.0, _to_float(ctx.get("race_seconds"), 2100.0))
+    be_deg = compute_break_even_shift(tack_loss, leg, beat)
+    eps = []
+    def push(mod, dm, em, ev, drill):
+        rrs, kb_doc, cb_doc = TACTICAL_KB_MAP[mod]
+        eps.append({
+            "module": mod,
+            "polarity": "good" if dm >= 0.0 else "risk",
+            "delta_m": round(dm, 2),
+            "expected_delta_m": round(em, 2),
+            "delta_kts_equiv": round(dm / (KTS_TO_MS * race_s), 3),
+            "evidence": ev,
+            "rrs_ref": rrs,
+            "kb_doc": kb_doc,
+            "casebook_doc": cb_doc,
+            "drill_code": drill,
+        })
+    if ctx.get("start_penalty_m") is not None:
+        sp = _to_float(ctx.get("start_penalty_m"), 0.0)
+        push("start", sp, max(sp, -4.0), f"start_penalty_m={sp}", "start_acceleration_lag")
+    if ctx.get("shift_deg") is not None:
+        sh = abs(_to_float(ctx.get("shift_deg"), 0.0))
+        gain = round(leg * math.sin(math.radians(beat)) * math.radians(sh) - tack_loss, 2)
+        tacks = int(_to_float(row.get("tacks_count"), 0.0))
+        rec_t = int(_to_float(ctx.get("recommended_tacks"), 10.0))
+        if sh >= be_deg:
+            push("shifts", max(0.0, gain), max(0.0, gain), f"|shift_deg|={sh}>={be_deg}", "fleet_tack_loss_lag")
+        elif tacks > rec_t:
+            pen = -round((tacks - rec_t) * tack_loss, 2)
+            push("shifts", pen, pen, f"extra_tacks={tacks - rec_t}", "fleet_tack_loss_lag")
+    for key, mod, drill, sgn in (("overstand_m", "laylines", "mark_rounding_arc", -1.0), ("gate_side_gain_m", "marks_gates", "mark_rounding_arc", 1.0), ("finish_bias_gain_m", "finish", "technique_or_current", 1.0), ("penalty_loss_m", "team_match", "penalty_turn_loss", -1.0)):
+        if ctx.get(key) is not None:
+            v = _to_float(ctx.get(key), 0.0)
+            if sgn > 0.0 or v > 0.0:
+                push(mod, sgn * v, sgn * v, f"{key}={v}", drill)
+    if ctx.get("wind_shadow_sec") is not None and _to_float(ctx.get("wind_shadow_sec"), 0.0) > 15.0:
+        ws = _to_float(ctx.get("wind_shadow_sec"), 0.0)
+        loss = -round(ws * 0.22, 2)
+        push("upwind_downwind", loss, round(loss * 0.6, 2), f"wind_shadow_sec={ws}", "wind_shadow_exposure")
+    return eps
+
+def compute_clean_balance_breakdown(row, fleet_rows, tactical_episodes, race_minutes=35.0):
+    race_s = max(60.0, _to_float(race_minutes, 35.0) * 60.0)
+    peers = [r for r in (fleet_rows or []) if isinstance(r, dict)]
+    vmgs = [_to_float(r.get("avg_vmg")) for r in peers if r.get("avg_vmg") is not None]
+    t_losses = [_to_float(r.get("avg_tack_loss_m")) for r in peers if r.get("avg_tack_loss_m") is not None]
+    t_counts = [_to_float(r.get("tacks_count")) for r in peers if r.get("tacks_count") is not None]
+    row_vmg = _to_float(row.get("avg_vmg"), 0.0)
+    vmg_med = _median(vmgs) if vmgs else row_vmg
+    tl_med = _median(t_losses) if t_losses else _to_float(row.get("avg_tack_loss_m"), 1.6)
+    tacks_used = _to_float(row.get("tacks_count"), _median(t_counts) if t_counts else 10.0)
+    total_m = (row_vmg - vmg_med) * KTS_TO_MS * race_s
+    tactics_m = sum(_to_float(ep.get("delta_m"), 0.0) for ep in (tactical_episodes or []))
+    tactics_exp_m = sum(_to_float(ep.get("expected_delta_m"), 0.0) for ep in (tactical_episodes or []))
+    tack_m = (tl_med - _to_float(row.get("avg_tack_loss_m"), tl_med)) * tacks_used
+    heel_cv = abs(_to_float(row.get("heel_std"), 0.0)) / max(1.0, abs(_to_float(row.get("avg_heel"), 0.0)))
+    heel_m = -max(0.0, heel_cv - 0.20) * 120.0
+    rudder = abs(_to_float(row.get("avg_rudder"), 3.0))
+    rudder_m = -(max(0.0, rudder - 4.0) + max(0.0, 1.5 - rudder)) * 8.0
+    tech_m = tack_m + heel_m + rudder_m
+    hull_m = total_m - tech_m - tactics_m
+    clean_m = hull_m + tech_m + tactics_m
+    return {"replaces_metric": "athlete_xp", "clean_balance_m": round(clean_m, 2), "components_m": {"hull_m": round(hull_m, 2), "technique_m": round(tech_m, 2), "tactics_m": round(tactics_m, 2)}, "tactics_expected_m": round(tactics_exp_m, 2), "identity_check_err_m": round(clean_m - total_m, 9)}
+
+CID_TO_SAIL = {f"OPTI_{100 + i}": f"RUS {100 + i}" for i in range(1, 11)}
+SAIL_TO_CID = {v: k for k, v in CID_TO_SAIL.items()}
+
+TACTICAL_KB_MAP = {
+    "start": {"rrs_ref": "RRS 26, 27.1, 29.1, 30.1-30.4", "kb_doc": "prestart_guide_v1.json", "casebook_doc": "ws_casebook_index_v1.json", "model_choice": "ценить Bias линии к TWD и заходить в чистый коридор за 15-20 с до сигнала."},
+    "shifts": {"rrs_ref": "RRS 10, 11", "kb_doc": "meteo_wind_analytics_2026.json", "casebook_doc": "BASE_SAILING_MATH_1.json", "model_choice": "оворачивать на заходе только при |shift_deg| > break_even_shift_deg."},
+    "laylines": {"rrs_ref": "RRS 18.2, 18.3", "kb_doc": "upwind_1v1_guide_v1.json", "casebook_doc": "ws_casebook_index_v1.json", "model_choice": "е уходить за луч знака раньше подхода к зоне 3 LOA с запасом на заход ветра."},
+    "upwind_downwind": {"rrs_ref": "RRS 10, 11, 12, 17", "kb_doc": "downwind_1v1_guide_v1.json", "casebook_doc": "elvstrom_technique_index_v1.json", "model_choice": "ыходить из конуса wind_shadow за 15-20 с в чистую полосу ветра."},
+    "marks_gates": {"rrs_ref": "RRS 18.1-18.4, 28", "kb_doc": "ws_casebook_index_v1.json", "casebook_doc": "drill_rules_matrix_v1.json", "model_choice": "ыбирать буй ворот под следующий выгодный галс и входить по дуге шире-плотнее."},
+    "finish": {"rrs_ref": "RRS 28, Definition Finish", "kb_doc": "match_playbook_4ed_v1.json", "casebook_doc": "ws_casebook_index_v1.json", "model_choice": "елиться в ближний по оси ветра и течения конец финишной линии."},
+    "team_match": {"rrs_ref": "RRS Appendix C, Appendix D", "kb_doc": "ws_team_racing_callbook_2025.json", "casebook_doc": "ws_match_racing_callbook_2025.json", "model_choice": "онтролировать сумму мест команды (рил. D) и позицию между соперником и знаком."},
+}
+
+def compute_break_even_shift(avg_tack_loss_m: float, leg_length_m: float = 120.0, beat_angle_deg: float = 44.8) -> float:
+    sin_b = max(0.35, math.sin(math.radians(float(beat_angle_deg))))
+    ratio = max(0.0, min(0.99, float(avg_tack_loss_m) / (max(10.0, float(leg_length_m)) * sin_b)))
+    return round(math.degrees(math.asin(ratio)), 2)
+
+def detect_tactical_episodes(row: Dict, context=None, leg_length_m: float = 120.0) -> List[Dict]:
+    ctx = context or {}
+    tack_loss_m = float(row.get("avg_tack_loss_m") or 1.6)
+    be_deg = compute_break_even_shift(tack_loss_m, leg_length_m=leg_length_m)
+    episodes = []
+    def _push(module, label, delta_m, expected_m, evidence, drill_code):
+        kb = TACTICAL_KB_MAP[module]
+        episodes.append({"module": module, "polarity": "good" if delta_m >= 0.0 else "risk", "label": label, "delta_m": round(float(delta_m), 2), "expected_delta_m": round(float(expected_m), 2), "delta_kts_equiv": round(float(delta_m) / (KTS_TO_MS * max(60.0, float(ctx.get("race_seconds", 2100.0)))), 3), "evidence": evidence, "rrs_ref": kb["rrs_ref"], "kb_doc": kb["kb_doc"], "casebook_doc": kb["casebook_doc"], "model_choice": kb["model_choice"], "drill_code": drill_code})
+    if ctx.get("start_penalty_m") is not None:
+        sp = float(ctx["start_penalty_m"])
+        _push("start", "ыход со старта (первые 60 с)", sp, max(sp, -4.0), f"start_penalty_m={sp}", "start_acceleration_lag")
+    if ctx.get("shift_deg") is not None:
+        sh = float(ctx["shift_deg"])
+        gain_m = round(leg_length_m * math.sin(math.radians(44.8)) * math.radians(abs(sh)) - tack_loss_m, 2)
+        if abs(sh) >= be_deg:
+            _push("shifts", "правданный поворот по заходу", max(0.0, gain_m), max(0.0, gain_m), f"|shift_deg|={abs(sh)} >= {be_deg}", "fleet_tack_loss_lag")
+        elif row.get("tacks_count") and int(row["tacks_count"]) > int(ctx.get("recommended_tacks", 10)):
+            extra = int(row["tacks_count"]) - int(ctx.get("recommended_tacks", 10))
+            pen = -round(extra * tack_loss_m, 2)
+            _push("shifts", "ишние повороты ниже порога окупаемости", pen, pen, f"extra_tacks={extra}, threshold={be_deg}", "fleet_tack_loss_lag")
+    if ctx.get("overstand_m") is not None and float(ctx["overstand_m"]) > 0.0:
+        ov = float(ctx["overstand_m"])
+        _push("laylines", "ерелёт лейлайна у знака", -ov, -ov, f"overstand_m={ov}", "mark_rounding_arc")
+    if ctx.get("wind_shadow_sec") is not None and float(ctx["wind_shadow_sec"]) > 15.0:
+        ws_sec = float(ctx["wind_shadow_sec"])
+        loss = -round(ws_sec * 0.22, 2)
+        _push("upwind_downwind", "адержка в ветровой тени", loss, loss * 0.6, f"wind_shadow_sec={ws_sec}", "wind_shadow_exposure")
+    if ctx.get("gate_side_gain_m") is not None:
+        gg = float(ctx["gate_side_gain_m"])
+        _push("marks_gates", "ыбор буя подветренных ворот", gg, gg, f"gate_side_gain_m={gg}", "mark_rounding_arc")
+    if ctx.get("finish_bias_gain_m") is not None:
+        fg = float(ctx["finish_bias_gain_m"])
+        _push("finish", "ыбор выгодного конца финишной линии", fg, fg, f"finish_bias_gain_m={fg}", "technique_or_current")
+    if ctx.get("penalty_loss_m") is not None and float(ctx["penalty_loss_m"]) > 0.0:
+        pl = float(ctx["penalty_loss_m"])
+        _push("team_match", "сполнение штрафа / расхождение по ", -pl, -pl, f"penalty_loss_m={pl}", "penalty_turn_loss")
+    return episodes
+
+def compute_clean_balance_breakdown(row: Dict, fleet_rows: List[Dict], tactical_episodes: List[Dict], race_minutes: float = 35.0) -> Dict:
+    race_s = max(60.0, float(race_minutes) * 60.0)
+    vmgs = [float(r["avg_vmg"]) for r in fleet_rows if r.get("avg_vmg") is not None]
+    tack_losses = [float(r["avg_tack_loss_m"]) for r in fleet_rows if r.get("avg_tack_loss_m") is not None]
+    tacks_known = [float(r["tacks_count"]) for r in fleet_rows if r.get("tacks_count") is not None]
+    vmg_med = median_or_none(vmgs) or 0.0
+    tack_loss_med = median_or_none(tack_losses) or 0.0
+    tacks_used = float(row["tacks_count"]) if row.get("tacks_count") is not None else (median_or_none(tacks_known) or 10.0)
+    total_delta_m = (float(row.get("avg_vmg") or 0.0) - vmg_med) * KTS_TO_MS * race_s
+    tactics_m = sum(float(ep["delta_m"]) for ep in tactical_episodes)
+    tactics_expected_m = sum(float(ep["expected_delta_m"]) for ep in tactical_episodes)
+    tack_m = (tack_loss_med - float(row.get("avg_tack_loss_m", tack_loss_med))) * tacks_used
+    avg_heel = abs(float(row.get("avg_heel") or 0.0))
+    heel_std = float(row.get("heel_std") or 0.0)
+    heel_m = -max(0.0, (heel_std / max(1.0, avg_heel)) - 0.20) * 120.0
+    rudder = abs(float(row.get("avg_rudder") or 3.0))
+    rudder_m = -(max(0.0, rudder - 4.0) + max(0.0, 1.5 - rudder)) * 8.0
+    technique_m = tack_m + heel_m + rudder_m
+    hull_m = total_delta_m - technique_m - tactics_m
+    clean_balance_m = hull_m + technique_m + tactics_m
+    return {
+        "clean_balance_m": round(clean_balance_m, 2),
+        "components_m": {"hull_m": round(hull_m, 2), "technique_m": round(technique_m, 2), "tactics_m": round(tactics_m, 2)},
+        "technique_subcomponents_m": {"tack_m": round(tack_m, 2), "heel_stability_m": round(heel_m, 2), "rudder_balance_m": round(rudder_m, 2)},
+        "tactics_expected_m": round(tactics_expected_m, 2),
+        "identity_check_err_m": round(clean_balance_m - total_delta_m, 9),
     }

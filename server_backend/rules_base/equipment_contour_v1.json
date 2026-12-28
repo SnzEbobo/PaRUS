@@ -1,0 +1,25 @@
+{
+  "doc_id": "equipment_contour_v1",
+  "status": "canon_truth",
+  "profiles": {
+    "dinghy_16_monotypes": {
+      "classes": ["optimist", "zoom8", "cadet", "luch_mini", "luch_radial", "luch_standard", "ilca_4", "ilca_6", "ilca_7", "finn", "int_420", "int_470", "skiff_29er", "skiff_49er", "skiff_49erfx", "nacra_17"],
+      "sensors": ["gps_sog_cog_1_to_5hz", "compass_hdg", "imu_heel_pitch", "rudder_angle_deg", "hr_bpm", "paddlewheel_stw_optional"],
+      "rig_controls": ["mainsheet_traveler_or_bridle", "boom_vang", "cunningham", "outhaul", "sprit_tension", "daggerboard_depth"]
+    },
+    "cruiser_full_instruments": {
+      "processor_class": "B&G H5000 / Hercules equivalent",
+      "wind_aero": ["awa_deg", "aws_kts", "twa_deg", "tws_kts", "twd_deg", "upwash_corr", "wind_shear_corr", "mast_motion_comp"],
+      "hydro_nav": ["stw_bsp_kts", "sog_kts", "cog_deg", "hdg_deg", "leeway_deg", "vmg_kts", "vmc_kts", "barometer_hpa"],
+      "load_cells_kgf": ["backstay_kgf", "forestay_sag_kgf", "upper_shrouds_kgf", "lower_shrouds_kgf", "halyards_kgf", "sheets_kgf", "vang_kgf"],
+      "sail_inventory": ["genoa_1", "genoa_2", "genoa_3", "jib", "code_0", "asym_a1_a2_a3", "sym_s1_s2_s4", "reef_1", "reef_2"],
+      "handicap_and_routing": ["orc_irc_tod", "orc_irc_tot", "grib_isochrones_15_30m"]
+    },
+    "rc_yachts_isolated": {
+      "workspace": "rc_coach_standalone.js",
+      "classes": ["MM", "DF-65", "F5-65", "F5-10", "F5-E", "F5-M", "RUBIN", "IOM"],
+      "shore_measurements_mm": ["arm_main_a", "arm_jib_b", "free_main_flg", "free_jib_flf"]
+    }
+  },
+  "data_quality": { "min_cohort_dq_score": 0.80, "track_bins": 25, "stream_hz": [0.5, 1.0], "pull_window_mode": "PULL_WINDOW [t1..t2]" }
+}

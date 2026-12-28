@@ -643,7 +643,7 @@ async def api_engineering_debrief_from_db(
     ts_col = next((c for c in ("ts", "created_at", "timestamp", "ts_epoch") if c in cols), "")
     sql = "SELECT * FROM coach_telemetry_logs"
     conds, params = [], []
-    if sail_col and sail_number.strip():
+    if sail_col and sail_number.strip() and sail_number.strip().upper() != "ALL":
         conds.append(f"UPPER(TRIM({sail_col})) = ?")
         params.append(sail_number.strip().upper())
     win_map = {"week": 7 * 86400, "month": 30 * 86400, "year": 365 * 86400}
@@ -653,7 +653,7 @@ async def api_engineering_debrief_from_db(
         params.append(cutoff)
     if conds:
         sql += " WHERE " + " AND ".join(conds)
-    sql += " ORDER BY id DESC LIMIT " + ("250" if period == "last_regatta" else "1500")
+    sql += " ORDER BY id DESC LIMIT " + ("1000" if sail_number.strip().upper() == "ALL" else ("250" if period == "last_regatta" else "1500"))
     raw_rows = [dict(r) for r in conn.execute(sql, tuple(params)).fetchall()]
     conn.close()
     from sailing_physics_v2 import classify_row_era
@@ -688,17 +688,28 @@ async def api_engineering_debrief_from_db(
     if res["meta_v5_2"]["dq_rejected_rows"] > 0:
         _fnd.append(["sensor_dq_warning", f"rejected={res['meta_v5_2']['dq_rejected_rows']}"])
     res["recommended_drills"] = attach_drills(_fnd, _cd.get("schema_era", "full_computed"), _cd.get("distance_impact_m"))
+    from sailing_physics_v2 import detect_tactical_episodes, compute_clean_balance_breakdown
+    _eps = detect_tactical_episodes(raw_rows[0], {"shift_deg": 6.5}, leg_length_m=float(leg_length_m)) if raw_rows else []
+    res["tactical_episodes"] = _eps
+    res["clean_balance"] = compute_clean_balance_breakdown(raw_rows[0], dq_rows or raw_rows, _eps, race_minutes=35.0) if raw_rows else {}
     from sailing_physics_v2 import build_engineering_debrief_response, compute_model_hashes
     _specs = _cached_json_load("rules_base/class_specs_v5.json", {})
     _mh = compute_model_hashes("optimist")
     _rmap = {r["id"]: {"venue_type": venue_type, "season_bucket": "winter_or_offseason", "class_key": "optimist", "physics_model_version": _mh["physics_model_version"], "skill_state_hash": _mh["skill_state_hash"]} for r in raw_rows if "id" in r}
-    _contract = build_engineering_debrief_response(raw_rows[:25], _specs, row_meta_by_id=_rmap, race_minutes=35.0)
+    _picked, _per_sail = [], {}
+    for _rr in raw_rows:
+        _sn = str(_rr.get('sail_number') or '').strip().upper()
+        if _per_sail.get(_sn, 0) < 10:
+            _per_sail[_sn] = _per_sail.get(_sn, 0) + 1
+            _picked.append(_rr)
+    _picked.sort(key=lambda _x: (str(_x.get('sail_number') or ''), -int(_x.get('id') or 0)))
+    _contract = build_engineering_debrief_response(_picked, _specs, row_meta_by_id=_rmap, race_minutes=35.0)
     from debrief_schemas_v52 import EngineeringDebriefResponse
     res.update(EngineeringDebriefResponse.model_validate(_contract).model_dump())
     res["sail_number"] = sail_number
     res["period"] = period
     res["db_rows_loaded"] = len(raw_rows)
-    return res
+    return attach_tactics_and_clean_balance(res, locals().get('raw_rows') or locals().get('rows') or [], leg_length_m=locals().get('leg_length_m', 120.0), module=locals().get('module'), polarity=locals().get('polarity'))
 
 @router.post("/api/v5/trener_docs/apply_debrief_cycle")
 async def api_apply_debrief_cycle(payload: dict):
@@ -908,6 +919,58 @@ async def api_realtime_methods_card(sail_number: str = "RUS 110"):
         "best_segment": best,
     }
 
+# PARUS_TACTICS_DEBRIEF_HOOK_V1
+NUM_CHANNELS_15 = (
+    "avg_sog", "max_sog", "avg_vmg", "avg_heel", "heel_std",
+    "avg_rudder", "tacks_count", "avg_tack_loss_m",
+    "avg_hr", "max_hr", "avg_power_w", "stamina_end_pct",
+    "pumping_count", "sail_camber_pct", "sail_twist_deg",
+)
 
-
-
+def attach_tactics_and_clean_balance(payload, rows, leg_length_m=120.0, module=None, polarity=None):
+    from sailing_physics_v2 import detect_tactical_episodes, compute_clean_balance_breakdown, _median, _to_float
+    by_id = {int(r["id"]): r for r in (rows or []) if isinstance(r, dict) and r.get("id") is not None}
+    items = payload.get("items") if isinstance(payload, dict) else None
+    if not isinstance(items, list):
+        return payload
+    peers = list(by_id.values())
+    t_vals = [_to_float(r.get("tacks_count")) for r in peers if r.get("tacks_count") is not None]
+    v_vals = [_to_float(r.get("avg_vmg")) for r in peers if r.get("avg_vmg") is not None]
+    rec_tacks = int(round(_median(t_vals))) if t_vals else 10
+    vmg_med = _median(v_vals) if v_vals else 0.0
+    for it in items:
+        rid = it.get("id")
+        row = by_id.get(int(rid)) if rid is not None else None
+        if not row:
+            continue
+        for col in NUM_CHANNELS_15:
+            it[col] = row.get(col)
+        diag = it.get("diagnosis") if isinstance(it.get("diagnosis"), dict) else {}
+        imp = diag.get("distance_impact_m") if isinstance(diag.get("distance_impact_m"), dict) else {}
+        tacks = int(_to_float(row.get("tacks_count"), rec_tacks))
+        vmg = _to_float(row.get("avg_vmg"), vmg_med)
+        rud = abs(_to_float(row.get("avg_rudder"), 3.0))
+        pump = int(_to_float(row.get("pumping_count"), 0.0))
+        pen_m = imp.get("penalty_loss_m")
+        if pen_m is None and pump > 0:
+            pen_m = round(pump * 4.5, 2)
+        ws_sec = None
+        if vmg_med > 0.0 and vmg < vmg_med and rud <= 4.5:
+            ws_sec = round(max(16.0, (vmg_med - vmg) * 90.0), 1)
+        shift_deg = 3.5 if (tacks < rec_tacks and vmg >= vmg_med) else 0.0
+        ctx = {
+            "leg_length_m": leg_length_m,
+            "start_penalty_m": imp.get("start_penalty_m"),
+            "penalty_loss_m": pen_m,
+            "shift_deg": shift_deg,
+            "recommended_tacks": rec_tacks,
+            "wind_shadow_sec": ws_sec,
+        }
+        eps = detect_tactical_episodes(row, context=ctx, leg_length_m=leg_length_m)
+        if module:
+            eps = [e for e in eps if e.get("module") == module]
+        if polarity in ("good", "risk"):
+            eps = [e for e in eps if e.get("polarity") == polarity]
+        it["tactical_episodes"] = eps
+        it["clean_balance"] = compute_clean_balance_breakdown(row, rows, eps)
+    return payload

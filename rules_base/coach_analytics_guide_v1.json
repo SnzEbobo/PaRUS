@@ -1,0 +1,28 @@
+{
+  "doc_id": "coach_analytics_guide_v1",
+  "status": "canon_truth",
+  "primary_progress_metric": "clean_balance",
+  "replaced_metric": "athlete_xp",
+  "identity": "clean_balance_m = hull_m + technique_m + tactics_m",
+  "audience_modes": {
+    "coach": "олный слой: 19 каналов, 7 тактических модулей, сравнения 1 vs 1 и руппа vs руппа, ссылки -25 и нигу случаев WS",
+    "kids": "1 зелёный эталонный отрезок + 1 упражнение на 10 мин + 1 правило сли-То (model_estimated скрыто)"
+  },
+  "tooltip_1500ms": {
+    "hover_and_touch_ms": 1500,
+    "move_cancel_px": 8,
+    "card_lines": ["Термин RU / EN", "то означает простым языком", "ак применять и с чем сочетать", "жидаемый результат"]
+  },
+  "between_races_60s": [
+    "1. роверить dq_score >= 0.80 (при < 0.80 сначала выполнить sensor_dq_warning)",
+    "2. азделить знак hull_m, technique_m и tactics_m относительно медианы когорты",
+    "3. ри отрицательном hull_m в 3-5 гонках одного water_state провести парный тест кролик + смена лодок (2x3 мин, 3-4 LOA)",
+    "4. а 5 мин после финиша записать 3-строчную карточку голосом и балл RPE 1-10"
+  ],
+  "instrument_combos": {
+    "false_lift": "TWD + shift_deg + AWA + heel (порыв или выход из wind_shadow без смены фазы у соседей)",
+    "hidden_brake": "STW + rudder + leeway + heel (ровный крен при |rudder| > 6 град. и росте leeway)",
+    "current_gift": "SOG + COG + STW + HDG (высокий SOG при процентиле STW < 40 в когорте)",
+    "smooth_to_wavy": "water_state + pitch + TWA + VMG (переход из pointing в footing на +1.5..3 град.)"
+  }
+}
