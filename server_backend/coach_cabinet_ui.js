@@ -202,8 +202,8 @@ window.openV5CoachZone = window.openV5CoachZone || function () { if (window.open
       type: "button",
       class: "btn btn-success btn-sm",
       style: "margin:0 0 10px 0;",
-      text: "Кабинет тренера (Ebobo)",
-      onclick: window.openCoachDebriefCabinet
+      text: localStorage.getItem("parus_coach_name") || "Кабинет тренера",
+      onclick: function () { return window.openCoachFullDeskV7("", "speed"); }
     }));
   }, 600);
 
@@ -358,8 +358,8 @@ setInterval(function () {
   tb.type = 'button';
   tb.className = 'btn btn-success btn-xs';
   tb.style.marginLeft = '6px';
-  tb.textContent = 'Кабинет тренера (Ebobo)';
-  tb.onclick = function () { if (window.openCoachDebriefCabinet) window.openCoachDebriefCabinet(); };
+  tb.textContent = localStorage.getItem('parus_coach_name') || 'Кабинет тренера';
+  tb.onclick = function () { return window.openCoachFullDeskV7('', 'speed'); };
   if (anchor.nextSibling && anchor.nextSibling.parentNode === anchor.parentNode) anchor.parentNode.insertBefore(tb, anchor.nextSibling); else anchor.parentNode.appendChild(tb);
 }, 400);
 
@@ -383,11 +383,10 @@ setInterval(function () {
     b.type = 'button';
     b.className = 'btn btn-success btn-xs';
     b.style.cssText = 'margin-left:6px;background:#11572d;border:1px solid #4ade80;color:#ecfdf5;padding:3px 8px;font-size:11.5px;cursor:pointer;';
-    b.textContent = 'Кабинет тренера (Ebobo)';
+    b.textContent = localStorage.getItem('parus_coach_name') || 'Кабинет тренера';
     b.onclick = function(ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
-      if (typeof window.openCoachDebriefCabinet === 'function') window.openCoachDebriefCabinet();
-      else if (typeof window.openTrenerCabinet === 'function') window.openTrenerCabinet('Ebobo');
+      return window.openCoachFullDeskV7('', 'speed');
     };
     if (anchor.nextSibling && anchor.nextSibling.parentNode === anchor.parentNode) anchor.parentNode.insertBefore(b, anchor.nextSibling); else anchor.parentNode.appendChild(b);
   }
@@ -582,25 +581,50 @@ hub.querySelector("#rc-calc-out").textContent = d.sheet_balance || "OK";
   setInterval(tidyFloating, 1200);
 })();
 ;(function () {
-  function enforceTwoCoachTabs() {
-    const bar = document.getElementById("v5-modal-tabs");
-    if (!bar) return;
-    const t = bar.innerText || "";
-    if (!t.includes("17 Приборов") && !t.includes("Поляры VMG") && !t.includes("Тесты ВФПС")) return;
-    bar.innerHTML = "";
-    const b1 = document.createElement("button");
-    b1.type = "button";
-    b1.className = "btn btn-primary btn-sm";
-    b1.textContent = "Кабинет тренера";
-    b1.onclick = () => { if (typeof window.openUnifiedCoachShell === "function") window.openUnifiedCoachShell(); };
-    const b2 = document.createElement("button");
-    b2.type = "button";
-    b2.className = "btn btn-secondary btn-sm";
-    b2.textContent = "Тренер РУ-Яхт";
-    b2.onclick = () => { if (typeof window.openRcCoachWorkspace === "function") window.openRcCoachWorkspace(); };
-    bar.append(b1, b2);
+  if (window.__parusLiveCoachTabsReady) return;
+  window.__parusLiveCoachTabsReady = true;
+
+  function renderKbCards(body, filterFn, heading) {
+    var docs = window.__parusKbIndex || {};
+    var keys = Object.keys(docs).filter(function (k) { return filterFn(k, docs[k]); }).slice(0, 18);
+    var html = "<div style='padding:10px;font:13px/1.45 sans-serif;color:#e2e8f0'>" +
+      "<div style='font-weight:700;color:#7dd3fc;margin-bottom:8px'>" + heading + " (" + keys.length + ")</div>" +
+      "<div style='display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px'>";
+    keys.forEach(function (k) {
+      var d = docs[k];
+      var refs = (d.links || []).map(function (l) { return l.doc + " [" + l.weight + "]"; }).join(" · ");
+      html += "<div data-kb-key='" + k + "' style='background:#0f172a;border:1px solid #334155;border-radius:6px;padding:8px'>" +
+        "<div style='font-weight:600;color:#f8fafc'>" + d.title + "</div>" +
+        "<div style='font-size:12px;color:#cbd5e1;margin-top:4px'>" + (d.short || "").slice(0, 140) + "</div>" +
+        (refs ? "<div style='font-size:11px;color:#38bdf8;margin-top:5px'>Связи: " + refs + "</div>" : "") +
+        "</div>";
+    });
+    html += "</div></div>";
+    body.innerHTML = html;
   }
-  const obs = new MutationObserver(enforceTwoCoachTabs);
-  const start = () => { obs.observe(document.body, { childList: true, subtree: true }); enforceTwoCoachTabs(); };
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+
+  document.addEventListener("click", function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest("#v5-modal-tabs button") : null;
+    if (!btn) return;
+    var label = (btn.innerText || "").trim();
+    var body = document.getElementById("v5-modal-body");
+    if (!body) return;
+    if (label.indexOf("Методика швертботов") !== -1) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      renderKbCards(body, function (k) {
+        return /drill|coach|dinghy|optimist|trim|puff|upwind|downwind|elvstrom|marchaj/i.test(k);
+      }, "Методика швертботов и упражнения (rules_base)");
+    } else if (label.indexOf("Тесты ВФПС") !== -1) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      renderKbCards(body, function (k) {
+        return /vfps|rrs|casebook|protest|match|team|umpire|rule42/i.test(k);
+      }, "Регламенты ВФПС, ППГ-25 и Книга случаев WS");
+    } else if (label.indexOf("Разбор гонки") !== -1) {
+      body.style.fontSize = "13px";
+      body.style.lineHeight = "1.45";
+      body.style.overflowX = "auto";
+    }
+  }, true);
 })();
