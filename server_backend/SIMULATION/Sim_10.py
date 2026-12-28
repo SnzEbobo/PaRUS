@@ -201,7 +201,7 @@ async def run_simulation():
                 sockets[_b['cid']] = await websockets.connect(f"{WS_BASE}/{_b['cid']}", ping_interval=None)
             except Exception:
                 sockets[_b['cid']] = None
-        for r_num in range(1, 6):
+        for r_num in range(1, max(1, min(15, int(_load_sim_cfg()['races_count']))) + 1):
             conn = get_db()
             race_id = safe_insert(conn, "races", {"sync_uuid": new_uuid(), "updated_at_ms": now_ms(), "regatta_id": rid, "name": f"Гонка #{r_num}", "race_order": r_num, "included": 1, "prep_flag": _load_sim_cfg()["prep_flag"]})
             conn.execute("UPDATE regatta_state SET race_number=?, prep_flag=?, prep_duration_sec=20 WHERE id=1", (r_num, _load_sim_cfg()["prep_flag"]))
@@ -274,7 +274,7 @@ async def run_simulation():
                     try:
                         _fstates = [_bs_cls(x["cid"], "optimist", (x["lon"] - float(m["sp"]["lon"])) * 62000.0, (x["lat"] - float(m["sp"]["lat"])) * 111132.0, x["sog"] * 0.5144 * math.sin(math.radians(x["hdg"])), x["sog"] * 0.5144 * math.cos(math.radians(x["hdg"])), x["tack"]) for x in boats]
                         _me = next(fs for fs in _fstates if fs.boat_id == b["cid"])
-                        _, _eta, _bw = wsh.evaluate_wind_shadow(_me, _fstates, (-ws_eff * 0.5144 * math.sin(math.radians(wd)), -ws_eff * 0.5144 * math.cos(math.radians(wd))), "rss")
+                        _sh_map = wsh.evaluate_wind_shadow(boats, twd_deg=wd, tws_kts=ws_eff); _eta = float((_sh_map.get(b["cid"]) or {}).get("eta_shadow", 1.0)); _bw = 0.0
                     except Exception:
                         _eta, _bw = 1.0, 0.0
                     base_v = sm.bilinear_polar_speed(ws_eff * loc_gust, max(35.0, min(175.0, twa + _bw * 0.4)), _pol["tws_grid"], _pol["twa_grid"], _pol["speed_matrix"]) * 1.05 * b["skill"] * max(0.55, _eta)
@@ -312,7 +312,7 @@ async def run_simulation():
                 avg_s = round(statistics.mean(bt["sog_log"]), 2) if bt["sog_log"] else 3.8
                 _ah = round(statistics.mean(bt["heel_log"]), 1) if bt.get("heel_log") else 10.0
                 _ph = build_full_telemetry_row(bt["sail"], _load_sim_cfg()["boat_class"], avg_s, _ah, tws_kts=ws_base, gust_pct=float(m.get("_gust_pct", 15.0)), shift_deg=float(m.get("_shift_deg", 6.5)))
-                safe_insert(c_log, "coach_telemetry_logs", {"race_num": r_num, "sail_number": bt["sail"], "coach_id": bt["coach_id"], "athlete_name": bt["helm"], "avg_sog": avg_s, "max_sog": _ph["max_sog"], "avg_vmg": round(avg_s * 0.71, 2), "avg_heel": _ah, "heel_std": round(statistics.pstdev(bt["heel_log"]), 2) if len(bt.get("heel_log", [])) > 1 else 1.2, "avg_rudder": 3.1, "tacks_count": _ph["tacks_count"], "avg_tack_loss_m": 1.6, "avg_hr": _ph["avg_hr"], "max_hr": _ph["max_hr"], "avg_power_w": _ph["avg_power_w"], "stamina_end_pct": _ph["stamina_end_pct"], "pumping_count": _ph["pumping_count"], "sail_camber_pct": _ph["sail_camber_pct"], "sail_twist_deg": _ph["sail_twist_deg"], "compact_track_json": json.dumps([round(v, 1) for v in (bt.get("heel_log") or [])[::max(1, len(bt.get("heel_log") or []) // 24)]])})
+                safe_insert(c_log, "coach_telemetry_logs", {"race_num": r_num, "sail_number": bt["sail"], "coach_id": bt["coach_id"], "athlete_name": bt["helm"], "avg_sog": avg_s, "max_sog": _ph["max_sog"], "avg_vmg": round(max(0.0, (float(round(avg_s) * float(locals().get("_eta", 1.0))) * math.cos(math.radians(max(5.0, abs(float(locals().get("twa", 44.0))) - min(12.0, 12.0 * abs(float(locals().get("avg_heel", 10.0))) / max(1.0, float(round(avg_s) ** 2))))) + float(locals().get("current_vmg_kts", 0.0)))), 2), 2), "avg_heel": _ah, "heel_std": round(statistics.pstdev(bt["heel_log"]), 2) if len(bt.get("heel_log", [])) > 1 else 1.2, "avg_rudder": round(max(1.2, min(9.5, 1.6 + 0.11 * _ah + 0.18 * (statistics.pstdev(bt["heel_log"]) if len(bt.get("heel_log", [])) > 1 else 1.2))), 1), "tacks_count": _ph["tacks_count"], "avg_tack_loss_m": float(_ph.get("avg_tack_loss_m", 1.6)), "avg_hr": _ph["avg_hr"], "max_hr": _ph["max_hr"], "avg_power_w": _ph["avg_power_w"], "stamina_end_pct": _ph["stamina_end_pct"], "pumping_count": _ph["pumping_count"], "sail_camber_pct": _ph["sail_camber_pct"], "sail_twist_deg": _ph["sail_twist_deg"], "compact_track_json": json.dumps([round(float((bt.get("heel_log") or [10.0])[min(len(bt.get("heel_log") or [10.0]) - 1, int(i * len(bt.get("heel_log") or [10.0]) / 25))]), 1) for i in range(25)])})
             c_log.commit(); c_log.close()
             _br = _update_fleet_brain(boats, m, wd)
             _bdeg, _bgain, _bfrac = _compute_line_bias(m, wd)

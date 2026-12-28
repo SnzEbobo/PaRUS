@@ -15,9 +15,6 @@ DEFAULT_SKILLS = {
 def load_skills() -> Dict:
     if SKILL_PATH.is_file():
         return json.loads(SKILL_PATH.read_text(encoding="utf-8-sig"))
-    _sk_t = get_athlete_skills(str(sail_number).strip())
-    _wave_m = 0.55 if water_state == "wavy" else (-0.2 if water_state == "smooth" else 0.0)
-    _tack_loss = round(max(0.8, 3.1 - 1.45 * _sk_t["tack_precision"] + 0.04 * abs(shift_deg) + _wave_m), 2)
     return {}
 
 def get_athlete_skills(sail_number: str) -> Dict:
@@ -62,7 +59,7 @@ def compute_physics_race_fields(
     wave_tack_factor = 0.82 if water_state == "wavy" else 1.0
     tacks_count = max(4, int(round((race_minutes / 3.2) * (0.75 + abs(shift_deg) / 14.0) * wave_tack_factor)))
 
-    avg_power_w = round(max(18.0, min(260.0, crew_mass_kg * (1.15 + 1.55 * load_ratio) * (1.12 - 0.18 * sk["hike_efficiency"]))), 1)
+    avg_power_w = round(max(18.0, min(260.0, crew_mass_kg * (0.62 + 0.48 * load_ratio) * (1.12 - 0.18 * sk["hike_efficiency"]))), 1)
     w_per_kg = avg_power_w / max(18.0, crew_mass_kg)
     avg_hr = int(round(max(105, min(192, 98 + 22.0 * w_per_kg + 0.45 * tacks_count))))
     max_hr = int(round(min(204, avg_hr + 12 + 0.28 * gust_pct + (6 if water_state == "wavy" else 0))))
@@ -71,8 +68,11 @@ def compute_physics_race_fields(
     stamina_end_pct = round(max(18.0, min(98.0, 100.0 - drain)), 1)
     pumping_count = int(round(max(0.0, (stamina_end_pct / 100.0) * (tacks_count * 0.6 + (4.0 if water_state == "wavy" else 1.0)) * (1.1 - 0.5 * sk["gust_trim"]))))
 
+    _wave_m = 0.55 if water_state == "wavy" else (-0.2 if water_state == "smooth" else 0.0)
+    _tack_loss = round(max(0.8, 3.1 - 1.45 * sk["tack_precision"] + 0.04 * abs(shift_deg) + _wave_m), 2)
     return {
         "max_sog": max_sog,
+        "avg_tack_loss_m": _tack_loss,
         "tacks_count": tacks_count,
         "avg_hr": avg_hr,
         "max_hr": max_hr,
@@ -267,3 +267,20 @@ LUCH_MINI_SAIL_BY_NUMBER = {
     "RUS 101": 4.7, "RUS 102": 4.7, "RUS 103": 4.7, "RUS 104": 4.7, "RUS 105": 4.7,
     "RUS 106": 5.2, "RUS 107": 5.2, "RUS 108": 5.2, "RUS 109": 5.2, "RUS 110": 5.2,
 }
+def record_post_race_debrief_snapshot(row_id: int, row: dict) -> dict:
+    from sailing_physics_v2 import classify_row_era, compute_dq_with_flags, upsert_telemetry_meta
+    score, flags = compute_dq_with_flags(row)
+    era = classify_row_era(row)
+    snap = {
+        "trigger": "race_finish_insert",
+        "schema_era": era,
+        "dq_score": score,
+        "dq_flags": flags,
+        "vmg_to_sog": round(float(row["avg_vmg"]) / float(row["avg_sog"]), 3)
+        if row.get("avg_sog") and row.get("avg_vmg") is not None else None,
+    }
+    try:
+        upsert_telemetry_meta(int(row_id), snap)
+    except Exception:
+        pass
+    return snap
