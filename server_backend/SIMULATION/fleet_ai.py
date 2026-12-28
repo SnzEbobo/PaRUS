@@ -29,8 +29,8 @@ def learn_after_race(fin_rows, boats):
     br = load_brain()
     places = {r["sail_number"]: r["row_order"] for r in fin_rows}
     for b in boats:
-        s = b["sail"]
-        p = places.get(s, 10)
+        s = b.get("cid") or b["sail"]
+        p = places.get(b["sail"], places.get(s, 10))
         g = br.get(s, get_boat_genes(s))
         g["races"] = g.get("races", 0) + 1
         g["best_place"] = min(g.get("best_place", 10), p)
