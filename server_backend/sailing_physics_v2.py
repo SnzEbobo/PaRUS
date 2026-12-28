@@ -657,3 +657,55 @@ def compute_clean_balance_breakdown(row: Dict, fleet_rows: List[Dict], tactical_
         "tactics_expected_m": round(tactics_expected_m, 2),
         "identity_check_err_m": round(clean_balance_m - total_delta_m, 9),
     }
+
+JUDGE_PENALTY_CODES = ("OCS", "ZFP", "UFD", "BFD", "NSC", "RRS42")
+
+def extract_judge_tactical_context(db_path: str, sail_number: str, race_num=None) -> Dict:
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    tbls = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+    ctx = {"judge_codes": []}
+    if "race_protocols" in tbls:
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(race_protocols)").fetchall()}
+        blob_rows = conn.execute("SELECT * FROM race_protocols ORDER BY id DESC LIMIT 40").fetchall()
+        sail_up = str(sail_number or "").strip().upper()
+        for r in blob_rows:
+            rd = dict(r)
+            if race_num is not None and "race_num" in cols and rd.get("race_num") not in (None, race_num):
+                continue
+            txt = json.dumps(rd, ensure_ascii=False).upper()
+            if sail_up and sail_up not in txt:
+                continue
+            for code in JUDGE_PENALTY_CODES:
+                if code in txt and code not in ctx["judge_codes"]:
+                    ctx["judge_codes"].append(code)
+    conn.close()
+    if any(c in ctx["judge_codes"] for c in ("OCS", "ZFP", "UFD", "BFD")):
+        ctx["start_penalty_m"] = -18.0
+    if any(c in ctx["judge_codes"] for c in ("NSC", "RRS42")):
+        ctx["penalty_loss_m"] = 14.0
+    return ctx
+
+def evaluate_assigned_drills(rows: List[Dict], drills: List[Dict]) -> List[Dict]:
+    if not rows or not drills:
+        return []
+    cur = rows[0]
+    sog = float(cur.get("avg_sog") or 0.0)
+    vmg = float(cur.get("avg_vmg") or 0.0)
+    heel = abs(float(cur.get("avg_heel") or 0.0))
+    heel_std = float(cur.get("heel_std") or 0.0)
+    rud = abs(float(cur.get("avg_rudder") or 0.0))
+    tack_loss = float(cur.get("avg_tack_loss_m") or 99.0)
+    checks = {
+        "technique_or_current": sog > 0.0 and (vmg / sog) >= 0.70,
+        "trim_or_gust": heel > 0.0 and (heel_std / max(1.0, heel)) <= 0.20,
+        "boat_balance": 2.0 <= rud <= 4.0 and compute_dq_with_flags(cur)[0] >= 0.80,
+        "maneuver_technique": tack_loss <= 2.0,
+        "penalty_turn_loss": not bool(cur.get("penalty_turns")),
+    }
+    out = []
+    for d in drills:
+        code = str(d.get("code") or "")
+        ok = checks[code] if code in checks else (compute_dq_with_flags(cur)[0] >= 0.80)
+        out.append({"code": code, "status": "PASSED" if ok else "RETRY", "pass_criteria": d.get("pass_criteria", "")})
+    return out

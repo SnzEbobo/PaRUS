@@ -689,7 +689,12 @@ async def api_engineering_debrief_from_db(
         _fnd.append(["sensor_dq_warning", f"rejected={res['meta_v5_2']['dq_rejected_rows']}"])
     res["recommended_drills"] = attach_drills(_fnd, _cd.get("schema_era", "full_computed"), _cd.get("distance_impact_m"))
     from sailing_physics_v2 import detect_tactical_episodes, compute_clean_balance_breakdown
-    _eps = detect_tactical_episodes(raw_rows[0], {"shift_deg": 6.5}, leg_length_m=float(leg_length_m)) if raw_rows else []
+    from sailing_physics_v2 import extract_judge_tactical_context, evaluate_assigned_drills
+    _jctx = extract_judge_tactical_context("parus.db", sail_number, raw_rows[0].get("race_num")) if raw_rows else {}
+    _jctx["shift_deg"] = 6.5
+    _eps = detect_tactical_episodes(raw_rows[0], _jctx, leg_length_m=float(leg_length_m)) if raw_rows else []
+    res["judge_context"] = _jctx
+    res["drill_verification"] = evaluate_assigned_drills(raw_rows, res.get("recommended_drills") or [])
     res["tactical_episodes"] = _eps
     res["clean_balance"] = compute_clean_balance_breakdown(raw_rows[0], dq_rows or raw_rows, _eps, race_minutes=35.0) if raw_rows else {}
     from sailing_physics_v2 import build_engineering_debrief_response, compute_model_hashes
