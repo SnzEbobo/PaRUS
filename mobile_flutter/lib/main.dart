@@ -37,7 +37,7 @@ class _HomeSetupScreenState extends State<HomeSetupScreen> {
   final _hostCtrl = TextEditingController(), _portCtrl = TextEditingController(), _sailCtrl = TextEditingController(), _helmCtrl = TextEditingController(), _pinCtrl = TextEditingController();
   String _group = 'racer', _judgeRole = 'chief_judge', _boatClass = 'Оптимист';
   bool _loading = true;
-  static const _classes = ['Оптимист', 'Кадет', 'Луч', '420', 'ILCA 4', 'ILCA 6', 'ILCA 7', '29er', 'Финн', '470', 'Микро', 'SB20', 'MX700', 'Open 800'];
+  static const _classes = ['Оптимист', 'Кадет', 'Луч', '420', 'ILCA 4', 'ILCA 6', 'ILCA 7', '29er', '49er', '49er FX', 'Финн', '470', 'Микро', 'SB20', 'MX700', 'Open 800'];
   static const _judgeRoles = {'chief_judge': 'Главный судья (ГК)', 'course_setter': 'Установщик дистанции', 'start_judge': 'Стартовое судно ГК', 'finish_judge': 'Финишное судно ГК', 'umpire': 'Ампайр на воде', 'measurer': 'Судья-меритель ВФПС', 'shore_judge': 'Береговой судья'};
 
   @override

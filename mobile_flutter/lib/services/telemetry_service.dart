@@ -30,6 +30,8 @@ class TelemetryService extends ChangeNotifier {
     'ILCA 6': {'loa': 4.23, 'beam': 1.39, 'opt': 42.0, 'target_kmh': 10.1},
     'ILCA 7': {'loa': 4.23, 'beam': 1.39, 'opt': 42.0, 'target_kmh': 10.6},
     '29er': {'loa': 4.40, 'beam': 1.70, 'opt': 40.0, 'target_kmh': 13.0},
+    '49er': {'loa': 4.99, 'beam': 2.90, 'opt': 50.0, 'target_kmh': 19.4},
+    '49er FX': {'loa': 4.99, 'beam': 2.90, 'opt': 50.0, 'target_kmh': 18.2},
     'Финн': {'loa': 4.50, 'beam': 1.49, 'opt': 42.0, 'target_kmh': 11.0},
     '470': {'loa': 4.70, 'beam': 1.72, 'opt': 40.0, 'target_kmh': 11.8},
     'Микро': {'loa': 5.50, 'beam': 2.45, 'opt': 41.0, 'target_kmh': 11.5},
@@ -53,7 +55,7 @@ class TelemetryService extends ChangeNotifier {
   String helmName = '';
   String vfpsId = '';
   String clubSchool = '';
-  String coachName = 'Ebobo';
+  String coachName = '';
   String birthYear = '2015';
   String rankTitle = '1 юн.';
   String regionRf = 'УРФО';
@@ -141,6 +143,7 @@ class TelemetryService extends ChangeNotifier {
   double get sogKmh => sogKnots * 1.852;
   double get vmgKmh => vmgKnots * 1.852;
   double get hullLoa => boatClasses[boatClass]?['loa'] ?? 2.31;
+  double get zone3LoaM => hullLoa * 3.0;
   double get distLineHulls => distToStartLineM / hullLoa;
   double get distMark1Hulls => distToMark1M / hullLoa;
 
@@ -405,7 +408,7 @@ await p.setString('rusadaOk', rusadaOk);
   Future<bool> fetchOrcCertificate() async {
     try {
       final cleanSail = Uri.encodeComponent(sailNumber);
-      final uri = Uri.parse('https://orc.org');
+      final uri = Uri.parse('https://orc.org' + '/sail/$cleanSail');
       final res = await http.get(uri).timeout(const Duration(seconds: 8));
       if (res.statusCode == 200 && res.body.contains('{')) {
         orcCert = {'sail_number': sailNumber, 'raw_source': 'orc.org', 'loaded_at': DateTime.now().toIso8601String()};
@@ -718,13 +721,13 @@ final pt = {
 'delta_vmg': double.parse(deltaVmgKts.toStringAsFixed(2)),
 'birth_year': birthYear,
 'rank_title': rankTitle,
-'coach_name': coachName.isEmpty ? 'Ebobo' : coachName,
+'coach_name': coachName,
 'club_name': clubSchool,
 'region_rf': regionRf,
 'insurance_info': insuranceInfo,
 'rusada_ok': rusadaOk,
-'polar_pct': 96.0,
-'hr_bpm': 142,
+'polar_pct': null,
+'hr_bpm': null,
 'stage': regattaLocked ? 'LEG1_BEAT' : 'PRESTART',
 'sail_mode': 'TRIMMED',
 'session_mode': sessionMode,

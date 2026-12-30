@@ -132,4 +132,15 @@ class SailingMath {
     }
     return points;
   }
+  static double basePolarKnots(String boatClass, double twsKts, double absTwa) {
+    final c = boatClass.trim().toLowerCase();
+    if (c.contains('49') || c.contains('29') || c.contains('nacra')) {
+      final w = (twsKts / 12.0).clamp(0.32, 1.75).toDouble();
+      final a = absTwa.abs();
+      final k = c.contains('49') ? 1.0 : (c.contains('nacra') ? 1.12 : 0.78);
+      final b = a < 55 ? 6.8 : (a < 85 ? 8.4 : (a < 120 ? 11.2 : (a < 155 ? 12.2 : 9.8)));
+      return double.parse((b * w * k).toStringAsFixed(2));
+    }
+    return double.parse((3.7 * (twsKts / 11.5).clamp(0.28, 1.18)).toStringAsFixed(2));
+  }
 }
