@@ -144,15 +144,28 @@ class TelemetryService extends ChangeNotifier {
   double get vmgKmh => vmgKnots * 1.852;
   double get hullLoa => boatClasses[boatClass]?['loa'] ?? 2.31;
   double get zone3LoaM => hullLoa * 3.0;
+  bool flagO = false;
+  double heelStdDeg = 0.0;
+  int pumpCount = 0;
+  final List<double> _heelHist = [];
   bool get inZone3Loa => distToMark1M > 0 && distToMark1M <= zone3LoaM;
   double get targetPolarKnots => SailingMath.basePolarKnots(boatClass, liveWindSpeedKts, SailingMath.angleDiffSigned(compassDeg, targetWindDirDeg).abs());
   final Map<String, DateTime> _lastRuleTs = {};
   void evaluateAndQueueRaceEvents() {
+    _heelHist.add(heelDeg);
+    if (_heelHist.length > 15) _heelHist.removeAt(0);
+    final mean = _heelHist.fold(0.0, (a, b) => a + b) / _heelHist.length;
+    final varSum = _heelHist.fold(0.0, (a, b) => a + (b - mean) * (b - mean)) / _heelHist.length;
+    heelStdDeg = varSum > 0 ? (varSum < 0.0001 ? 0.0 : varSum) : 0.0;
     final now = DateTime.now();
     bool ok(String k) { final p = _lastRuleTs[k]; if (p != null && now.difference(p).inSeconds < 45) return false; _lastRuleTs[k] = now; return true; }
-    if (inZone3Loa && ok('R18')) offlineRule42Queue.add({'sail_number': sailNumber, 'flag_num': 1, 'action_taken': 'RRS 18 (3L)'});
-    final lim = liveWindSpeedKts <= 7.0 ? 7.0 : 10.0;
-    if (rudderDeg.abs() > lim && ok('R42')) offlineRule42Queue.add({'sail_number': sailNumber, 'flag_num': 2, 'action_taken': 'RRS 42'});
+    if (inZone3Loa && ok('R18')) offlineRule42Queue.add({'sail_number': sailNumber, 'race_name': 'Гонка $raceNumber', 'judge_name': 'auto_mobile', 'flag_num': 1, 'action_taken': 'RRS 18 (3L)'});
+    final maxRud = flagO ? 14.0 : (liveWindSpeedKts <= 7.0 ? 7.0 : 10.0);
+    final maxHs = flagO ? 20.0 : (liveWindSpeedKts <= 7.0 ? 2.6 : 6.8);
+    final maxPmp = flagO ? 99 : (liveWindSpeedKts <= 7.0 ? 1 : 2);
+    if ((rudderDeg.abs() > maxRud || heelStdDeg > maxHs || pumpCount > maxPmp) && ok('R42')) {
+      offlineRule42Queue.add({'sail_number': sailNumber, 'race_name': 'Гонка $raceNumber', 'judge_name': 'auto_mobile', 'flag_num': 2, 'action_taken': 'RRS 42 (O=${flagO ? 1 : 0})'});
+    }
   }
   Future<Map<String, dynamic>?> fetchProAnalytics() async {
     try { final r = await http.get(buildHttpUri('/api/v5/pro_analytics/$boatId')).timeout(const Duration(seconds: 4)); if (r.statusCode == 200) return jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>; } catch (_) {}

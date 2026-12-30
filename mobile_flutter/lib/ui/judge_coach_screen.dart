@@ -156,7 +156,7 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
         point: LatLng(s.lat, s.lon),
         width: 34,
         height: 34,
-        child: const Icon(Icons.navigation, color: Colors.cyanAccent, size: 28),
+        child: BoatPlanformWidget(boatClass: s.boatClass, headingDeg: s.compassDeg, size: 28),
       ),
     ];
     s.marks.forEach((k, m) {
@@ -221,7 +221,7 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
           // Верхняя часть: Карта акватории (общая для всех судейских ролей)
           Expanded(
             flex: 4,
-            child: FlutterMap(
+            child: Stack(children: [FlutterMap(
               mapController: _mapCtrl,
               options: MapOptions(initialCenter: LatLng(s.lat, s.lon), initialZoom: 15.0),
               children: [
@@ -261,7 +261,7 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
       child: Text('Ebobo · TWS ${m['tws'] ?? 12} уз · Рейк ${m['rake_cm'] ?? 279} см · Сезинги ${m['sail_ties_mm'] ?? '0-2-2-2-3-3-2-1'} мм\n$ban', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFBAE6FD))),
     );
   },
-), ListTile(dense: true, tileColor: const Color(0xFF0F172A), title: const Text('Кабинет Тренера: RUS 101 vs RUS 102', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)), subtitle: const Text('3 фазы: Старт 60 с · Лавировка (8–12°) · Огибания 3×LOA', style: TextStyle(fontSize: 11)), trailing: const Icon(Icons.analytics_outlined), onTap: () async { try { final m = jsonDecode((await http.get(s.buildHttpUri('/api/v5/trener_docs/mobile_summary'))).body); final st = jsonDecode((await http.get(s.buildHttpUri('/api/v5/standings/${s.activeRegattaId}/1'))).body); final ban = (st['series_status']?['banner'] ?? 'Серия зачётна (IODA 2024)').toString(); if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 7), content: Text('TWS ${m['tws']} уз · Рейк ${m['rake_cm']} см · Сезинги ${m['sail_ties_mm']} мм · $ban'))); } catch (_) {} }), ParusTacticsPanel(service: s), WindRibbonsOverlay(twdDeg: s.targetWindDirDeg, twsKts: s.liveWindSpeedKts), SailingInstrumentsGrid8(
+), ListTile(dense: true, tileColor: const Color(0xFF0F172A), title: const Text('Кабинет Тренера: RUS 101 vs RUS 102', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)), subtitle: const Text('3 фазы: Старт 60 с · Лавировка (8–12°) · Огибания 3×LOA', style: TextStyle(fontSize: 11)), trailing: const Icon(Icons.analytics_outlined), onTap: () async { try { final m = jsonDecode((await http.get(s.buildHttpUri('/api/v5/trener_docs/mobile_summary'))).body); final st = jsonDecode((await http.get(s.buildHttpUri('/api/v5/standings/${s.activeRegattaId}/1'))).body); final ban = (st['series_status']?['banner'] ?? 'Серия зачётна (IODA 2024)').toString(); if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 7), content: Text('TWS ${m['tws']} уз · Рейк ${m['rake_cm']} см · Сезинги ${m['sail_ties_mm']} мм · $ban'))); } catch (_) {} }), ParusTacticsPanel(service: s), SailingInstrumentsGrid8(
       awa: s.appWindDeg, twa: (s.compassDeg - s.targetWindDirDeg + 540) % 360 - 180,
       aws: s.appWindKts, tws: s.liveWindSpeedKts, hdg: s.compassDeg, cog: s.cogDeg,
       twd: s.targetWindDirDeg, bs: s.sogKnots, sog: s.sogKnots, vmg: s.vmgKnots,

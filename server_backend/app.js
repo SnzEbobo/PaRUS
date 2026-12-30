@@ -8,7 +8,7 @@ window.calcBoatMetric = function (b, idx, list) {
     const tLbl = stg === "PRESTART" ? "старт" : (stg === "LEG3_FINISH" ? "финиш" : (stg.startsWith("LEG2") ? "Зн.2" : "Зн.1"));
     const kmh = `${(Number(t.sog || 0) * 1.852).toFixed(1)} км/ч`;
     const twa = Math.abs(Number(t.twa ?? t.twa_deg ?? 45));
-    const opt = twa < 95 ? 45.0 : 155.0;
+    const _sk = String(b.boat_class || '').toLowerCase().includes('49'); const opt = twa < 95 ? (_sk ? 50.0 : 45.0) : (_sk ? 142.0 : 155.0);
     const twaCol = Math.abs(twa - opt) <= 4.5 ? "#4ade80" : "#f87171";
     let gapTxt = `${Math.round(distM(t, targ))} м ${tLbl}`;
     if (idx > 0 && list && list[idx - 1]) {
@@ -29,6 +29,173 @@ window.autoCentered = false;
 window.isDraggingMark = false;
 window.classFilter = {};
 window.classCollapsed = {};
+
+const SPINNAKER_CLASSES = new Set(['cadet', '420', '470']);
+
+function renderSpinnaker(sailAngle, bowY, halfWidth) {
+  const dir = sailAngle < 0 ? 1 : -1;
+  const sideX = 32 + dir * halfWidth;
+  const peakY = bowY - 8;
+  const footY = bowY + 12;
+  return `
+    <g class="boat-spinnaker" transform="rotate(${sailAngle * 0.45} 32 ${bowY})">
+      <line x1="32" y1="${bowY}" x2="${32 + dir * 4}" y2="${peakY}"
+            stroke="var(--boat-stroke, #0f172a)" stroke-width="1.3" opacity="0.6" />
+      <path d="M32 ${peakY} Q${sideX + dir * 7} ${bowY + 1} ${32 + dir * 6} ${footY}
+               Q${sideX - dir * 3} ${bowY + 2} 32 ${peakY} Z"
+            fill="var(--boat-spin, #f97316)" fill-opacity="0.82"
+            stroke="var(--boat-stroke, #0f172a)" stroke-width="1.4" stroke-linejoin="round" />
+    </g>
+  `;
+}
+
+const BOAT_TEMPLATES = {};
+
+window.renderBoatSvg = function renderBoatSvg(boatClass = 'optimist', opts = {}) {
+  const key = boatClass in BOAT_TEMPLATES ? boatClass : 'optimist';
+  const tpl = BOAT_TEMPLATES[key];
+  const sailAngle = Number.isFinite(opts.sailAngle) ? opts.sailAngle : -22;
+  const jibAngle = Number.isFinite(opts.jibAngle) ? opts.jibAngle : sailAngle;
+  const spinnaker = Boolean(opts.spinnaker) && SPINNAKER_CLASSES.has(key);
+  const styles = [
+    opts.hull ? `--boat-hull:${opts.hull}` : '',
+    opts.stroke ? `--boat-stroke:${opts.stroke}` : '',
+    opts.sail ? `--boat-sail:${opts.sail}` : '',
+    opts.jib ? `--boat-jib:${opts.jib}` : '',
+    opts.spin ? `--boat-spin:${opts.spin}` : '',
+  ].filter(Boolean).join(';');
+  return `
+    <svg class="boat-svg boat-${key}"
+         viewBox="0 0 64 112" width="${opts.width || 22}" height="${opts.height || 38}"
+         style="${styles};display:block" aria-label="${opts.label || tpl.label}">
+      ${tpl.body}
+      ${tpl.sails(sailAngle, jibAngle, [tpl.mast.x, tpl.mast.y], spinnaker)}
+    </svg>
+  `.trim();
+};
+
+const MARK_TEMPLATES = {
+  pin: {
+    w: 36, h: 36, viewBox: '0 0 36 36', label: 'Стартовый буй',
+    svg: `
+      <circle cx="18" cy="18" r="11" fill="#f97316" stroke="#0f172a" stroke-width="2.5" />
+      <circle cx="18" cy="18" r="4" fill="#fff7ed" stroke="#0f172a" stroke-width="1.5" />
+    `,
+  },
+  windward: {
+    w: 36, h: 36, viewBox: '0 0 36 36', label: 'Наветренный знак',
+    svg: `
+      <polygon points="18,4 31,29 5,29" fill="#facc15" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round" />
+      <circle cx="18" cy="21" r="2.6" fill="#0f172a" />
+    `,
+  },
+  finishPin: {
+    w: 36, h: 36, viewBox: '0 0 36 36', label: 'Финишный буй',
+    svg: `
+      <circle cx="18" cy="18" r="11" fill="#2563eb" stroke="#0f172a" stroke-width="2.5" />
+      <path d="M12 18 H24 M18 12 V24" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" />
+    `,
+  },
+  wind: {
+    w: 44, h: 64, viewBox: '0 0 44 64', label: 'Ветер',
+    svg: `
+      <line x1="22" y1="6" x2="22" y2="50" stroke="#0284c7" stroke-width="5" stroke-linecap="round" />
+      <polyline points="11,39 22,54 33,39" fill="none" stroke="#0284c7" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+      <line x1="15" y1="12" x2="29" y2="12" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" opacity="0.5" />
+    `,
+  },
+  startBoat: {
+    w: 52, h: 96, viewBox: '0 0 52 96', label: 'Стартовое судно',
+    svg: `
+      <path d="M26 5 Q44 22 43 86 L9 86 Q8 22 26 5 Z"
+            fill="#e2e8f0" stroke="#0f172a" stroke-width="2.8" stroke-linejoin="round" />
+      <rect x="15" y="28" width="22" height="32" rx="4"
+            fill="#ffffff" stroke="#0f172a" stroke-width="2" />
+      <rect x="19" y="32" width="14" height="7" rx="2" fill="#38bdf8" opacity="0.7" />
+      <line x1="12" y1="22" x2="12" y2="54" stroke="#0f172a" stroke-width="2" />
+      <polygon points="12,22 29,27 12,33" fill="#f97316" stroke="#0f172a" stroke-width="1.4" stroke-linejoin="round" />
+      <rect x="20" y="86" width="12" height="6" rx="2" fill="#334155" />
+    `,
+  },
+  finishBoat: {
+    w: 52, h: 96, viewBox: '0 0 52 96', label: 'Финишное судно',
+    svg: `
+      <path d="M26 5 Q44 22 43 86 L9 86 Q8 22 26 5 Z"
+            fill="#e2e8f0" stroke="#0f172a" stroke-width="2.8" stroke-linejoin="round" />
+      <rect x="15" y="28" width="22" height="32" rx="4"
+            fill="#ffffff" stroke="#0f172a" stroke-width="2" />
+      <rect x="19" y="32" width="14" height="7" rx="2" fill="#38bdf8" opacity="0.7" />
+      <line x1="12" y1="22" x2="12" y2="54" stroke="#0f172a" stroke-width="2" />
+      <polygon points="12,22 29,27 12,33" fill="#2563eb" stroke="#0f172a" stroke-width="1.4" stroke-linejoin="round" />
+      <rect x="20" y="86" width="12" height="6" rx="2" fill="#334155" />
+    `,
+  },
+};
+
+window.renderMarkSvg = function renderMarkSvg(type, opts = {}) {
+  const tpl = MARK_TEMPLATES[type] || MARK_TEMPLATES.pin;
+  const angle = Number.isFinite(opts.angle) ? opts.angle : 0;
+  const w = opts.w || tpl.w;
+  const h = opts.h || tpl.h;
+  return `
+    <svg class="mag-mark-svg mag-mark-${type}"
+         viewBox="${tpl.viewBox}" width="${w}" height="${h}"
+         style="transform:rotate(${angle}deg)" aria-label="${opts.label || tpl.label}">
+      ${tpl.svg}
+    </svg>
+  `.trim();
+};
+
+window.createMagToolbar = function createMagToolbar({ onClassChange, onFlipTack, onToggleSpinnaker }) {
+  const bar = document.createElement('div');
+  bar.className = 'mag-toolbar';
+  bar.innerHTML = `
+    <select class="mag-ctrl" data-role="class" aria-label="Класс яхты">
+      <option value="optimist">Оптимист</option>
+      <option value="ilca">ILCA / Лазер</option>
+      <option value="cadet">Кадет</option>
+      <option value="420">420</option>
+      <option value="470">470</option>
+      <option value="finn">Finn</option>
+      <option value="zoom8">Zoom 8</option>
+    </select>
+    <button type="button" class="mag-ctrl" data-role="tack">Сменить галс</button>
+    <button type="button" class="mag-ctrl" data-role="spin" disabled>Спинакер</button>
+  `;
+  const sel = bar.querySelector('[data-role="class"]');
+  const tackBtn = bar.querySelector('[data-role="tack"]');
+  const spinBtn = bar.querySelector('[data-role="spin"]');
+  const syncSpinState = () => {
+    const allowed = SPINNAKER_CLASSES.has(sel.value);
+    spinBtn.disabled = !allowed;
+    if (!allowed) spinBtn.setAttribute('aria-pressed', 'false');
+  };
+  sel.addEventListener('change', () => { syncSpinState(); onClassChange?.(sel.value); });
+  tackBtn.addEventListener('click', () => onFlipTack?.());
+  spinBtn.addEventListener('click', () => {
+    const next = spinBtn.getAttribute('aria-pressed') !== 'true';
+    spinBtn.setAttribute('aria-pressed', String(next));
+    onToggleSpinnaker?.(next);
+  });
+  syncSpinState();
+  return bar;
+};
+
+window.CLASS_LOA_M = {
+  optimist: 2.31, 'Оптимист': 2.31,
+  zoom8: 2.65, 'Zoom 8': 2.65, 'Зум 8': 2.65,
+  cadet: 3.22, 'Кадет': 3.22,
+  '420': 4.20,
+  ilca: 4.23, ILCA: 4.23, 'Луч': 4.23,
+  finn: 4.50, Finn: 4.50, 'Финн': 4.50,
+  '470': 4.70,
+  '49er': 4.99
+};
+window.boatScaleRatio = function boatScaleRatio(boatClass) {
+  const k = String(boatClass || 'optimist').trim();
+  const loa = window.CLASS_LOA_M[k] || window.CLASS_LOA_M[k.toLowerCase()] || 2.31;
+  return loa / 2.31;
+};
 
 window.COLORS = {
     "Оптимист": "#38bdf8", "Кадет": "#84cc16", "Луч": "#22c55e",
@@ -237,11 +404,9 @@ window.redraw = function () {
 
     Object.entries(m).forEach(([k, pt]) => {
         if (!pt || !pt.lat) return;
-        const isRc = k.includes("rc");
-        const col = k.includes("start") ? "#ef4444" : (k.includes("finish") ? "#3b82f6" : "#f59e0b");
-        const html = isRc
-            ? `<div style="background:#0f172a;border:2px solid #38bdf8;color:#38bdf8;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:900;white-space:nowrap;cursor:grab;">🚤 ${pt.name || k}</div>`
-            : `<div style="display:flex;flex-direction:column;align-items:center;cursor:grab;"><div style="width:14px;height:14px;border-radius:50%;background:${col};border:2px solid #fff;box-shadow:0 0 8px ${col};"></div><span style="background:rgba(0,0,0,0.85);color:#fff;font-size:9px;padding:0 4px;border-radius:3px;margin-top:2px;white-space:nowrap;">${pt.name || k}</span></div>`;
+        const mType = k === "finish_rc" ? "finishBoat" : (k.includes("rc") ? "startBoat" : (k.includes("finish") ? "finishPin" : (k.includes("start") ? "pin" : "windward")));
+        const mSz = mType.endsWith("Boat") ? { w: 24, h: 44, angle: wDir } : { w: 22, h: 22 };
+        const html = `<div style="display:flex;flex-direction:column;align-items:center;cursor:grab;">${window.renderMarkSvg(mType, mSz)}<span style="background:rgba(0,0,0,0.85);color:#fff;font-size:9px;padding:0 4px;border-radius:3px;margin-top:1px;white-space:nowrap;">${pt.name || k}</span></div>`;
         const mk = L.marker([pt.lat, pt.lon], { draggable: true, icon: L.divIcon({ className: "", html, iconSize: new Array(60, 26), iconAnchor: new Array(30, 13) }) }).addTo(window.drawLayer);
         mk.on("dragstart", () => { window.isDraggingMark = true; });
         mk.on("dragend", async (ev) => {
@@ -250,8 +415,8 @@ window.redraw = function () {
             setTimeout(() => { window.isDraggingMark = false; }, 600);
         });
         if (document.getElementById("chk-zones").checked && k.startsWith("mark_")) {
-            const busy = Object.values(window.lastState.boats || {}).some(bt => bt.telemetry && bt.telemetry.lat && Math.hypot((bt.telemetry.lat - pt.lat) * 111132, (bt.telemetry.lon - pt.lon) * 111320 * Math.cos(pt.lat * Math.PI / 180)) <= 6.93);
-            L.circle([pt.lat, pt.lon], { radius: 6.93, color: busy ? "#4ade80" : "#fde047", weight: busy ? 2.4 : 1.5, fillColor: busy ? "#22c55e" : "#fde047", fillOpacity: busy ? 0.22 : 0.08 }).addTo(window.drawLayer);
+            const busy = Object.values(window.lastState.boats || {}).some(bt => bt.telemetry && bt.telemetry.lat && Math.hypot((bt.telemetry.lat - pt.lat) * 111132, (bt.telemetry.lon - pt.lon) * 111320 * Math.cos(pt.lat * Math.PI / 180)) <= (3.0 * Math.max(2.31, ...Object.values(window.lastState.boats || {}).map(x => 2.31 * window.boatScaleRatio(x.boat_class)))));
+            L.circle([pt.lat, pt.lon], { radius: 3.0 * Math.max(2.31, ...Object.values(window.lastState.boats || {}).map(x => 2.31 * window.boatScaleRatio(x.boat_class))), color: busy ? "#4ade80" : "#fde047", weight: busy ? 2.4 : 1.5, fillColor: busy ? "#22c55e" : "#fde047", fillOpacity: busy ? 0.22 : 0.08 }).addTo(window.drawLayer);
         }
     });
 
@@ -266,7 +431,7 @@ window.redraw = function () {
         
         const cog = Number(t.cog || 0), sog = Number(t.sog || 0);
         const app = window.calcApparentWind(wSpd, wDir, sog, cog);
-        const sailAng = Math.max(-65, Math.min(65, app.awaDeg * 0.65));
+        const sailAng = Math.max(-65, Math.min(65, -app.awaDeg * 0.65));
         const bIdx = (window._placedLabelBoxes || []).length;
         window._placedLabelBoxes = window._placedLabelBoxes || [];
         const ptPx = window.map.latLngToContainerPoint([t.lat, t.lon]);
@@ -277,7 +442,11 @@ window.redraw = function () {
         window._placedLabelBoxes.push({ x: ptPx.x, y: ptPx.y + dy });
         const metricHtml = window._boatMetricMap[b.client_id] || `${(sog * 1.852).toFixed(1)} км/ч`;
         const lbl = showLabels ? `<div style="position:absolute;left:18px;top:${dy}px;background:rgba(9,13,22,0.86);border:1px solid ${col};color:#f8fafc;font-size:8.5px;font-weight:800;padding:0 4px;border-radius:3px;white-space:nowrap;pointer-events:none;line-height:1.25;">${metricHtml}</div>` : "";
-        const boatHtml = `<div style="position:relative;width:24px;height:24px;"><svg width="24" height="24" viewBox="-15 -15 30 30"><g transform="rotate(${cog})"><polygon points="-3,10 3,10 11,44 -11,44" fill="rgba(226,232,240,0.13)"/><path d="M 0,-13 C 6,-6 6,5 4,12 L -4,12 C -6,5 -6,-6 0,-13 Z" fill="${col}" stroke="#fff" stroke-width="1.2"/><path d="M 0,-9 Q ${sailAng > 0 ? 11 : -11},2 ${sailAng > 0 ? 7 : -7},12 L 0,4 Z" fill="${sailAng > 0 ? "#22c55e" : "#ef4444"}" fill-opacity="0.88" stroke="#fff" stroke-width="1.3"/></g></svg>${lbl}</div>`;
+        const isOpti = (b.boat_class || "Оптимист") === "Оптимист";
+        const loaK = window.boatScaleRatio(b.boat_class);
+        const bw = Math.round(20 * loaK), bh = Math.round(36 * loaK);
+        const shapeHtml = `<div style="width:${bw}px;height:${bh}px;margin:${Math.round(12 - bh / 2)}px 0 0 ${Math.round(12 - bw / 2)}px;transform:rotate(${cog}deg);transform-origin:${(bw / 2).toFixed(1)}px ${(bh / 2).toFixed(1)}px;">${((window.PARUS_UI && window.PARUS_UI.renderBoatSvg) || window.renderBoatSvg)(({ "Кадет": "cadet", "Луч": "ilca", "ILCA": "ilca", "420": "420", "470": "470", "Finn": "finn", "Финн": "finn", "Zoom 8": "zoom8", "Зум 8": "zoom8" })[b.boat_class] || "optimist", { width: bw, height: bh, hull: col, sail: sailAng > 0 ? "#22c55e" : "#ef4444", sailAngle: sailAng, spinnaker: Math.abs(app.awaDeg) > 105, label: b.boat_class })}</div>`;
+        const boatHtml = `<div style="position:relative;width:24px;height:24px;">${shapeHtml}${lbl}</div>`;
         L.marker([t.lat, t.lon], { icon: L.divIcon({ className: "", html: boatHtml, iconSize: new Array(24, 24), iconAnchor: new Array(12, 12) }) }).addTo(window.drawLayer);
     });
 };
@@ -295,8 +464,8 @@ window.openRoleZone = function (zone) {
 
 window._legacyOpenSlesarka_app = function () {
     document.getElementById("v5-modal-overlay").classList.remove("hidden");
-    if (typeof openV5SlesarkaModal === "function") {
-        openV5SlesarkaModal();
+    if (typeof openSlesarka === "function") {
+        openSlesarka();
     }
 };
 
@@ -317,7 +486,7 @@ window.toggleSim = async function () {
     const btn = document.getElementById("btn-sim");
     const res = await window.apiJson("/api/v5/sim/toggle_live", { method: "POST" });
     if (btn) {
-        if (btn && btn.parentNode) btn.parentNode.removeChild(btn);
+        btn.dataset.simRunning = res.running ? String(1) : String(0);
         btn.className = res.running ? "btn btn-red btn-sm" : "btn btn-blue btn-sm";
     }
 };
