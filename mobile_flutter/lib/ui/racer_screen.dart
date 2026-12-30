@@ -1,8 +1,8 @@
+// PARUS_MAG_BOARD_BRIDGE: toggleMagneticBoard('coach' | 'umpire' | 'start' | 'finish' | 'pk' | 'course' | 'measurer' | 'racer' | 'locker')
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -281,7 +281,6 @@ class _RacerScreenState extends State<RacerScreen> {
     );
   }
 
-  @override
     Widget _buildMiniMap() {
     return Container(
       height: MediaQuery.of(context).size.height * miniMapHeight,
@@ -289,6 +288,7 @@ class _RacerScreenState extends State<RacerScreen> {
       child: Center(child: Text('MINIMAP · Пр.42: ' + (isRaceCompliant ? 'BLACK BOX' : 'FULL'), style: TextStyle(color: Colors.cyanAccent, fontSize: 12))),
     );
   }
+@override
 Widget build(BuildContext context) {
     final s = widget.service;
 
@@ -358,11 +358,11 @@ Widget build(BuildContext context) {
                     Expanded(
                       child: Container(
                         padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(color: s.sunMode ? const Color(0xFFF1F5F9) : const Color(0xFF111827), borderRadius: BorderRadius.circular(10), border: Border.all(color: s.distToStartLineM < 0 ? Colors.red : const Color(0xFF0284C7))),
+                        decoration: BoxDecoration(color: s.sunMode ? const Color(0xFFF1F5F9) : const Color(0xFF111827), borderRadius: BorderRadius.circular(10), border: Border.all(color: s.distToStartLineM > 0 ? Colors.red : const Color(0xFF0284C7))),
                         child: Column(children: [
-                          Text(s.distToStartLineM < 0 ? 'OCS (ЗА ЛИНИЕЙ)' : 'ДО ЛИНИИ СТАРТА', style: const TextStyle(fontSize: 11, color: Colors.white60)),
+                          Text(s.distToStartLineM > 0 ? 'OCS (ЗА ЛИНИЕЙ)' : 'ДО ЛИНИИ СТАРТА', style: const TextStyle(fontSize: 11, color: Colors.white60)),
                           const SizedBox(height: 4),
-                          Text('${s.distToStartLineM.abs().toStringAsFixed(1)} м', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: s.distToStartLineM < 0 ? Colors.redAccent : Colors.white)),
+                          Text('${s.distToStartLineM.abs().toStringAsFixed(1)} м', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: s.distToStartLineM > 0 ? Colors.redAccent : Colors.white)),
                         ]),
                       ),
                     ),
@@ -497,7 +497,7 @@ addTile('heel', 'КРЕН (${s.mountMode == 'VERTICAL' ? 'Мачта' : 'Пал�
 addTile('rudder', 'РУЛЬ (ESP32)', '${s.rudderDeg.toStringAsFixed(1)}°');
 addTile('wind_esp', 'ВЫМП. ВЕТЕР / ШКОТ', '${s.appWindDeg.round()}° · ${s.sheetLoadKg.toStringAsFixed(0)} кг');
 addTile('tacks', 'ОВЕРШТАГ / ФОРД', '${s.tackCount} / ${s.gybeCount}');
-addTile('mark1', 'ДО ЗНАКА 1', '${s.distToMark1M.round()} м (${s.distMark1Hulls.toStringAsFixed(1)} LOA)');
+addTile('mark1', 'ДО ЗНАКА 1', '${s.distToMark1M.round()} м (${s.zone3LoaM.toStringAsFixed(1)} m VPP ${s.targetPolarKnots.toStringAsFixed(1)})');
 addTile('engine', 'ДВИГАТЕЛЬ (RPM)', '${s.engineRpm} об/м');
 // Маркеры для интерактивной мини-карты флота
 final mapMarkers = [
