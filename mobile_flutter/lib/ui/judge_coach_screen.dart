@@ -229,7 +229,7 @@ class _JudgeCoachScreenState extends State<JudgeCoachScreen> {
                 TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'ru.parus.app'),
                 MarkerLayer(markers: markers),
               ],
-            ), WindRibbonsOverlay(twdDeg: s.targetWindDirDeg, twsKts: s.liveWindSpeedKts, fillParent: true)]),
+            ), WindRibbonsOverlay(twdDeg: s.targetWindDirDeg, twsKts: s.liveWindSpeedKts, fillParent: true)]), WindRibbonsOverlay(twdDeg: s.targetWindDirDeg, twsKts: s.liveWindSpeedKts, fillParent: true)]),
           ),
 
           // Нижняя часть: Специализированный пульт выбранной судейской роли
