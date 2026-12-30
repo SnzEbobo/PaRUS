@@ -1,3 +1,4 @@
+import '../widgets/parus_role_console.dart';
 // PARUS_MAG_BOARD_BRIDGE: toggleMagneticBoard('coach' | 'umpire' | 'start' | 'finish' | 'pk' | 'course' | 'measurer' | 'racer' | 'locker')
 import 'dart:convert';
 import 'package:http/http.dart' as http;
